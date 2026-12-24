@@ -1,0 +1,6 @@
+{"info":true,"unity":"6000.7.1f1","editor":true,"gpu":"NVIDIA GeForce RTX 3050","api":"Direct3D12","vramMB":6002,"cpu":"12th Gen Intel(R) Core(TM) i5-12400F","utas":12,"kualitas":"PC","rp":"PC_RPAsset","kaskade":4,"jarakBayangan":50,"bayanganLembut":true,"petaBayangan":2048,"msaa":1,"srpBatcher":true,"skinWeights":"FourBones","refreshHz":60.0,"frameTiming":true,"utc":"2026-12-24T15:57:52.2813299Z"}
+{"varian":"dasar","n":50,"res":"3440x1440","layarNyata":"3440x1440","bingkai":1668,"detik":10.01,"fps":166.7,"msRata":6.00,"msP99":7.50,"msMaks":10.27,"cpuMs":6.00,"cpuMainMs":4.54,"cpuRenderMs":2.40,"gpuMs":5.57,"waktuUtc":"15:58:05"}
+{"varian":"dasar","n":100,"res":"3440x1440","layarNyata":"3440x1440","bingkai":1416,"detik":10.00,"fps":141.5,"msRata":7.07,"msP99":8.44,"msMaks":12.44,"cpuMs":7.07,"cpuMainMs":5.66,"cpuRenderMs":2.85,"gpuMs":6.48,"waktuUtc":"15:58:18"}
+{"varian":"dasar","n":200,"res":"3440x1440","layarNyata":"3440x1440","bingkai":1078,"detik":10.00,"fps":107.8,"msRata":9.28,"msP99":13.71,"msMaks":42.70,"cpuMs":9.28,"cpuMainMs":7.51,"cpuRenderMs":3.88,"gpuMs":8.10,"waktuUtc":"15:58:31"}
+{"varian":"dasar","n":400,"res":"3440x1440","layarNyata":"3440x1440","bingkai":763,"detik":10.02,"fps":76.2,"msRata":13.13,"msP99":15.07,"msMaks":19.85,"cpuMs":13.12,"cpuMainMs":11.30,"cpuRenderMs":4.81,"gpuMs":11.63,"waktuUtc":"15:58:44"}
+{"selesai":true}
