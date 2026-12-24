@@ -364,8 +364,11 @@ func _hias_landmark(b: Bangunan) -> void:
 	var tugu := CylinderMesh.new()
 	tugu.top_radius = 0.15
 	tugu.bottom_radius = 0.45
-	tugu.height = 4.0
-	b._tambah_mesh(tugu, Vector3(b.ukuran * 0.42, 4.0, b.ukuran * 0.42), Color(0.95, 0.8, 0.25))
+	tugu.height = 6.0
+	var m := b._tambah_mesh(tugu, Vector3(b.ukuran * 0.42, 3.0, b.ukuran * 0.42), Color(0.95, 0.8, 0.25))
+	# Ikut "tumbuh" bersama bangunan selama didirikan.
+	b.remove_child(m)
+	b._badan.add_child(m)
 
 
 ## Seruduk Kebo Kicak.
@@ -557,6 +560,9 @@ func _buat_label() -> void:
 ## Menang: daerah jadi milik pemain dan disimpan. Menang atau kalah, bisa kembali ke peta.
 func _selesai(pemain_menang: bool) -> void:
 	_mode_tempat = ""
+	for r in _rudal:  # rudal yang masih di udara dibatalkan
+		r.tanda.queue_free()
+	_rudal.clear()
 	if pemain_menang:
 		Kampanye.rebut(Sesi.daerah_lawan)
 		dunia.pesan.emit("%s kini milikmu!" % Data.DAERAH[Sesi.daerah_lawan].nama)
