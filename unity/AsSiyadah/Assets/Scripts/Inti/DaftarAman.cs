@@ -9,7 +9,7 @@ namespace AsSiyadah.Inti
     /// perulangan (mis. Kena() membunuh unit) tanpa melempar InvalidOperationException seperti List biasa.
     /// Penghapusan membuat larik baru (salinan-saat-tulis), jadi enumerator yang berjalan tetap melihat
     /// isi lama; yang sudah dihapus dicek lewat <c>Hidup</c>. Penambahan di ekor tidak terlihat enumerator berjalan.
-    /// Hanya Dunia yang mengubah isinya; modul membaca.
+    /// Hanya Dunia yang mengubah isinya (Tambah/Hapus publik untuk uji); modul membaca.
     /// </summary>
     public sealed class DaftarAman<T> : IReadOnlyList<T> where T : class
     {
@@ -27,7 +27,7 @@ namespace AsSiyadah.Inti
             }
         }
 
-        internal void Tambah(T x)
+        public void Tambah(T x)
         {
             if (_jumlah == _isi.Length)
             {
@@ -38,7 +38,7 @@ namespace AsSiyadah.Inti
             _isi[_jumlah++] = x;
         }
 
-        internal bool Hapus(T x)
+        public bool Hapus(T x)
         {
             int i = Array.IndexOf(_isi, x, 0, _jumlah);
             if (i < 0) return false;
