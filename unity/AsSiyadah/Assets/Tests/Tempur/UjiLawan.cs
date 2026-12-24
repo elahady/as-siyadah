@@ -273,6 +273,47 @@ namespace AsSiyadah.Tests
             Assert.AreEqual(dilatih, m.Dilatih.Count, "bangunan beranrean tidak dilatih lagi");
         }
 
+        private Dictionary<Unit, Tugas> TugasBangunWarga()
+        {
+            var hasil = new Dictionary<Unit, Tugas>();
+            foreach (var u in Musuh(x => x.Jenis == "warga"))
+                if (u.Tugas is AsSiyadah.Lawan.TugasBangunLawan) hasil[u] = u.Tugas;
+            return hasil;
+        }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator Bangun_TanpaMarkas_PekerjaTerdeteksiDanTidakDitugasiUlang()
+        {
+            yield return Mulai();
+            Dunia.BuatBangunan("rumah", Dunia.Musuh, new Vector3(20, 0, -30), sudahJadi: false);
+            yield return Tunggu(1.5f);
+            var awal = TugasBangunWarga();
+            Assert.AreEqual(2, awal.Count, "dua warga ditugasi ke bangunan yang belum rampung");
+            foreach (var kv in awal) Assert.IsTrue(((AsSiyadah.Lawan.TugasBangunLawan)kv.Value).Terhitung);
+            yield return Tunggu(3f);
+            foreach (var kv in awal)
+                Assert.AreSame(kv.Value, kv.Key.Tugas, "pekerja terdeteksi membangun: tidak ditugasi ulang");
+        }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator Bangun_DenganMarkas_MeniruGodot_PekerjaTidakTerdeteksiDanDitugasiUlangTiapDetik()
+        {
+            // Bug Godot yang SENGAJA dipertahankan: tugas bangun milik markas tidak terdeteksi oleh lawan
+            // ("sasaran" in tugas selalu salah), jadi 2 warga ditugasi ulang ke bangunan yang belum rampung tiap detik.
+            yield return Mulai();
+            _h.PasangTiruan("markas");
+            Dunia.BuatBangunan("rumah", Dunia.Musuh, new Vector3(20, 0, -30), sudahJadi: false);
+            yield return Tunggu(1.5f);
+            var awal = TugasBangunWarga();
+            Assert.AreEqual(2, awal.Count);
+            foreach (var kv in awal) Assert.IsFalse(((AsSiyadah.Lawan.TugasBangunLawan)kv.Value).Terhitung, "tidak terhitung membangun (meniru Godot)");
+            yield return Tunggu(3f);
+            var kemudian = TugasBangunWarga();
+            int sama = 0;
+            foreach (var kv in awal) if (ReferenceEquals(kv.Value, kv.Key.Tugas)) sama++;
+            Assert.AreEqual(0, sama, "tugas diganti baru tiap detik (" + kemudian.Count + " pekerja)");
+        }
+
         [UnityTest, Timeout(300000)]
         public IEnumerator Peradaban_NaikZamanLandmarkDanRiset()
         {

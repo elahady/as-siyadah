@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using AsSiyadah.Inti;
 using AsSiyadah.Kontrak;
 using UnityEngine;
@@ -97,10 +96,10 @@ namespace AsSiyadah.Lawan
 
         private Tim Pihak => Dunia.Musuh;
 
-        private IEkonomi Ekonomi => Dunia.AmbilModul("ekonomi") as IEkonomi;
-        private IMarkas Markas => Dunia.AmbilModul("markas") as IMarkas;
+        private IEkonomi ModulEkonomi => Dunia.AmbilModul("ekonomi") as IEkonomi;
+        private IMarkas ModulMarkas => Dunia.AmbilModul("markas") as IMarkas;
         private ITempur TempurModul => Dunia.AmbilModul("tempur") as ITempur;
-        private IPeradaban Peradaban => Dunia.AmbilModul("peradaban") as IPeradaban;
+        private IPeradaban ModulPeradaban => Dunia.AmbilModul("peradaban") as IPeradaban;
 
         private List<Unit> Warga()
         {
@@ -163,7 +162,7 @@ namespace AsSiyadah.Lawan
             _sisaBahan[bahan] = sisa;
         }
 
-        private bool EkonomiNyata() => Ekonomi != null && Dunia.DaftarSumber.Count > 0;
+        private bool EkonomiNyata() => ModulEkonomi != null && Dunia.DaftarSumber.Count > 0;
 
         private void Pasokan()
         {
@@ -184,7 +183,7 @@ namespace AsSiyadah.Lawan
         private void AturWarga()
         {
             if (!EkonomiNyata()) return;
-            var ekonomi = Ekonomi;
+            var ekonomi = ModulEkonomi;
             var t = Pihak;
             // Daftar bahan beserta bobotnya menurut zaman (urutan Godot: pangan, kayu, emas, batu, minyak, uranium).
             int n = Bobot.Length + (t.Zaman >= 3 ? 1 : 0) + (t.Zaman >= 4 ? 1 : 0);
@@ -268,8 +267,7 @@ namespace AsSiyadah.Lawan
                 foreach (var u in Warga())
                 {
                     if (!Membangun(u)) continue;
-                    var s = SasaranTugas(u.Tugas);
-                    if (s is IEnumerable<Bangunan> daftar ? Berisi(daftar, b) : ReferenceEquals(s, b)) { dikerjakan = true; break; }
+                    if (ReferenceEquals(((TugasBangunLawan)u.Tugas).Sasaran, b)) { dikerjakan = true; break; }
                 }
                 if (!dikerjakan)
                     foreach (var u in Pekerja(2)) u.BeriTugas(TugasBangunUntuk(b));
@@ -290,38 +288,20 @@ namespace AsSiyadah.Lawan
                 Dirikan("menara");
         }
 
-        private static bool Berisi(IEnumerable<Bangunan> daftar, Bangunan b)
-        {
-            foreach (var x in daftar) if (ReferenceEquals(x, b)) return true;
-            return false;
-        }
-
-        // Padanan duck-typing Godot ("sasaran" in u.tugas): tugas apa pun yang punya anggota publik "Sasaran".
-        private static readonly Dictionary<Type, MemberInfo> _anggotaSasaran = new Dictionary<Type, MemberInfo>();
-
-        private static MemberInfo CariAnggotaSasaran(Type tipe)
-        {
-            if (_anggotaSasaran.TryGetValue(tipe, out var m)) return m;
-            m = (MemberInfo)tipe.GetField("Sasaran", BindingFlags.Public | BindingFlags.Instance)
-                ?? tipe.GetProperty("Sasaran", BindingFlags.Public | BindingFlags.Instance);
-            _anggotaSasaran[tipe] = m;
-            return m;
-        }
-
-        /// <summary>Berlaku untuk tugas bangun milik markas maupun cadangan.</summary>
-        private static bool Membangun(Unit u) => u.Tugas != null && CariAnggotaSasaran(u.Tugas.GetType()) != null;
-
-        private static object SasaranTugas(Tugas tugas)
-        {
-            var m = CariAnggotaSasaran(tugas.GetType());
-            return m is FieldInfo f ? f.GetValue(tugas) : m is PropertyInfo p ? p.GetValue(tugas) : null;
-        }
+        /// <summary>
+        /// Padanan <c>_membangun(u)</c> Godot (<c>"sasaran" in u.tugas</c>). SENGAJA sama dengan Godot: hanya tugas bangun cadangan
+        /// (<see cref="TugasBangunLawan"/> yang <c>Terhitung</c>) yang dianggap sedang membangun. Tugas bangun milik modul markas
+        /// TIDAK terdeteksi (di Godot <c>tugas_bangun.gd</c> hanya punya <c>_sasaran</c> privat, jadi pemeriksaan itu selalu salah).
+        /// Jangan mendeteksinya lewat properti publik <c>Sasaran</c> milik markas: itu akan memperbaiki bug Godot secara diam-diam.
+        /// </summary>
+        private static bool Membangun(Unit u) => u.Tugas is TugasBangunLawan t && t.Terhitung;
 
         /// <summary>
-        /// Godot memakai tugas_bangun.gd milik modul markas bila markas ada. Kontrak <see cref="IMarkas"/> tidak membuka tugas itu,
-        /// jadi di sini selalu dipakai tugas bangun sendiri (perilaku setara: berjalan ke tepi alas lalu membangun).
+        /// Godot memakai tugas_bangun.gd milik modul markas bila markas ada, dan tugas itu tidak terdeteksi oleh <see cref="Membangun"/>.
+        /// Di sini tugasnya selalu <see cref="TugasBangunLawan"/> (kontrak IMarkas lama tidak membuka tugas markas); bila markas ada,
+        /// <c>Terhitung = false</c> supaya hasil deteksinya sama dengan Godot (tiap detik 2 warga ditugasi ulang ke bangunan yang belum rampung).
         /// </summary>
-        private static Tugas TugasBangunUntuk(Bangunan b) => new TugasBangunLawan(b);
+        private Tugas TugasBangunUntuk(Bangunan b) => new TugasBangunLawan(b) { Terhitung = ModulMarkas == null };
 
         private List<Unit> Pekerja(int n)
         {
@@ -343,11 +323,11 @@ namespace AsSiyadah.Lawan
             if (pekerja.Count == 0 || !t.BisaBayar(biaya)) return null;
             var titik = CariTempat(jenis);
             if (titik == null) return null;
-            var markas = Markas;
+            var markas = ModulMarkas;
             if (markas != null) return markas.Dirikan(t, jenis, titik.Value, pekerja);
             t.Bayar(biaya);
             var baru = Dunia.BuatBangunan(jenis, t, titik.Value, false);
-            foreach (var u in pekerja) u.BeriTugas(new TugasBangunLawan(baru));
+            foreach (var u in pekerja) u.BeriTugas(new TugasBangunLawan(baru));   // markas == null di sini: Terhitung = true
             return baru;
         }
 
@@ -357,7 +337,7 @@ namespace AsSiyadah.Lawan
             float ukuran = Data.Bangunan[jenis].Ukuran;
             var pusat = MarkasPusat();
             float arahAwal = jenis == "menara" ? Mathf.PI * 0.5f : -Mathf.PI * 0.5f;
-            var markas = Markas;
+            var markas = ModulMarkas;
             for (int cincin = jenis != "menara" ? 10 : 14; cincin < 40; cincin += 2)
             {
                 for (int i = 0; i < 16; i++)
@@ -402,7 +382,7 @@ namespace AsSiyadah.Lawan
                 default: ambang = double.PositiveInfinity; break;
             }
             if (Waktu < ambang) return;
-            var peradaban = Peradaban;
+            var peradaban = ModulPeradaban;
             if (peradaban != null)
             {
                 if (!peradaban.LandmarkDibangun(t))
@@ -422,7 +402,7 @@ namespace AsSiyadah.Lawan
 
         private void Meriset()
         {
-            var peradaban = Peradaban;
+            var peradaban = ModulPeradaban;
             if (_menabung || Tingkat == 0 || Waktu < 150.0 || peradaban == null) return;
             foreach (var nama in Data.Riset.Kunci)
                 if (peradaban.Riset(Pihak, nama)) return;
@@ -431,7 +411,7 @@ namespace AsSiyadah.Lawan
         /// <summary>Rudal hanya dipakai lawan yang berat, dan tidak ke dekat bangunannya sendiri.</summary>
         private void Nuklir()
         {
-            var peradaban = Peradaban;
+            var peradaban = ModulPeradaban;
             if (Tingkat < 3 || peradaban == null || !peradaban.BisaNuklir(Pihak)) return;
             var titik = Sasaran(MarkasPusat());
             if (titik == null) return;
@@ -446,7 +426,7 @@ namespace AsSiyadah.Lawan
         {
             var t = Pihak;
             int targetWarga = Math.Min(16, BarisWarga + Tingkat * 2);
-            var markas = Markas;
+            var markas = ModulMarkas;
             // Sedang menabung dan sudah punya penjaga: tahan pasukan baru.
             bool tahan = _menabung && Pasukan().Count >= 4;
             foreach (var b in BangunanMilik())
@@ -480,7 +460,7 @@ namespace AsSiyadah.Lawan
             var t = Pihak;
             var d = Data.Unit[jenis];
             if (t.Pop + d.Pop > t.PopBatas) return false;
-            var markas = Markas;
+            var markas = ModulMarkas;
             if (markas != null) return markas.Latih(b, jenis);
             if (!t.Bayar(d.Biaya)) return false;
             _antre.Add(new Antrean { Asal = b, Jenis = jenis, Siap = Waktu + d.Waktu / t.Kali(KunciPengubah.Latih) });
@@ -603,6 +583,8 @@ namespace AsSiyadah.Lawan
     public sealed class TugasBangunLawan : Tugas
     {
         public Bangunan Sasaran;
+        /// <summary>Dihitung sebagai "sedang membangun" oleh Lawan. false bila ditugaskan sementara modul markas ada (meniru Godot, lihat Lawan.Membangun).</summary>
+        public bool Terhitung = true;
         private float _tunggu;
 
         public TugasBangunLawan(Bangunan b) { Sasaran = b; }
