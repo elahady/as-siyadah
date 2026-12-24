@@ -567,7 +567,16 @@ if GLB:
     print("GLB_SELESAI", GLB)
 
 if FBX:
-    # Unity: sumbu depan -Z dan atas Y diatur eksportir; semua aksi diekspor sebagai klip (perlu diperiksa arah hadap di Unity).
+    # Unity: eksportir FBX Blender memetakan sumbu "depan" Blender (+Y) ke depan FBX, dan Unity memasang depan FBX
+    # ke -Z. Model ini menghadap +Y (konvensi glTF/Godot), jadi tanpa perbaikan ia MENGHADAP -Z di Unity; mengubah
+    # axis_forward tidak membantu (Unity membaca sumbu depan yang dideklarasikan berkas, hasilnya tetap sama).
+    # Perbaikan yang diuji (24 Des 2026): putar objek akar (rangka; mesh adalah anaknya) 180 derajat pada sumbu Z
+    # sebelum ekspor, sehingga di Unity model menghadap +Z pada rotasi identitas. Sesudah ekspor putaran dikembalikan.
+    from mathutils import Matrix
+    akar_objek = [o for o in scene.objects if o.parent is None and o.type in {"ARMATURE", "MESH"}]
+    for o in akar_objek:
+        o.matrix_world = Matrix.Rotation(math.pi, 4, "Z") @ o.matrix_world
+    bpy.context.view_layer.update()
     os.makedirs(os.path.dirname(FBX), exist_ok=True)
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.export_scene.fbx(filepath=FBX, use_selection=True, object_types={"ARMATURE", "MESH"}, add_leaf_bones=False,
@@ -575,6 +584,8 @@ if FBX:
                              bake_anim_force_startend_keying=True, bake_anim_simplify_factor=0.0,
                              axis_forward="-Z", axis_up="Y", apply_scale_options="FBX_SCALE_ALL",
                              path_mode="COPY", embed_textures=True, mesh_smooth_type="FACE")
+    for o in akar_objek:
+        o.matrix_world = Matrix.Rotation(-math.pi, 4, "Z") @ o.matrix_world
     print("FBX_SELESAI", FBX)
 
 if OUT:
