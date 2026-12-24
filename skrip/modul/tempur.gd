@@ -45,6 +45,7 @@ func serang_jalan(kelompok: Array[Unit], titik: Vector3) -> void:
 	var kolom := ceili(sqrt(kelompok.size()))
 	for i in kelompok.size():
 		var u := kelompok[i]
+		u.beri_tugas(null)  # penembak di tembok baru mau turun bila tanpa tugas
 		@warning_ignore("integer_division")
 		var geser := Vector3(i % kolom - (kolom - 1) / 2.0, 0, i / kolom - (kolom - 1) / 2.0) * 1.5
 		u.perintah_jalan(titik + geser)
@@ -83,12 +84,23 @@ static func jarak_ke(e: Entitas, titik: Vector3) -> float:
 	return e.jarak_dari(titik)
 
 
+## Jangkauan unit sekarang; modul markas menambahnya untuk yang di atas tembok.
+static func jangkauan(u: Unit) -> float:
+	return u.call("jangkauan") if u.has_method("jangkauan") else Data.UNIT[u.jenis].jangkauan
+
+
+## Ruas tembok yang dinaiki sasaran, atau null. Petarung jarak dekat tidak bisa
+## memukul ke atas: mereka harus meruntuhkan ruasnya.
+static func tembok_dari(e: Entitas) -> Bangunan:
+	return e.get("di_atas") as Bangunan if e is Unit else null
+
+
 ## Musuh terdekat dalam jarak; unit didahulukan daripada bangunan.
-func cari_musuh(pihak: Tim, titik: Vector3, jarak_maks: float) -> Entitas:
+func cari_musuh(pihak: Tim, titik: Vector3, jarak_maks: float, bisa_ke_atas := true) -> Entitas:
 	var hasil: Entitas = null
 	var terbaik := jarak_maks
 	for u in dunia.unit:
-		if u.hidup and u.tim != pihak:
+		if u.hidup and u.tim != pihak and (bisa_ke_atas or tembok_dari(u) == null):
 			var d := jarak_ke(u, titik)
 			if d < terbaik:
 				terbaik = d
@@ -105,7 +117,13 @@ func cari_musuh(pihak: Tim, titik: Vector3, jarak_maks: float) -> Entitas:
 
 
 func jarak_waspada(u: Unit) -> float:
-	return maxf(JARAK_WASPADA, Data.UNIT[u.jenis].jangkauan + 2.0)
+	if tembok_dari(u):
+		return jangkauan(u)  # yang di tembok tidak mengejar
+	return maxf(JARAK_WASPADA, jangkauan(u) + 2.0)
+
+
+func cari_untuk(u: Unit) -> Entitas:
+	return cari_musuh(u.tim, u.global_position, jarak_waspada(u), jangkauan(u) > 3.0)
 
 
 func _balas(u: Unit, penyerang: Entitas) -> void:
@@ -154,7 +172,7 @@ func _physics_process(delta: float) -> void:
 		_tunggu_pindai = SELANG_PINDAI
 		for u in dunia.unit:
 			if u.hidup and u.jenis != "warga" and u.tugas == null and not u.berjalan:
-				var m := cari_musuh(u.tim, u.global_position, jarak_waspada(u))
+				var m := cari_untuk(u)
 				if m:
 					u.beri_tugas(TugasSerang.new(self, m, true))
 	for b in dunia.bangunan.duplicate():
@@ -214,6 +232,8 @@ func _perintah(kelompok: Array[Unit], titik: Vector3) -> bool:
 	_mode_serang_jalan = false
 	var pilihan: Variant = get_parent().get("pilihan")
 	if pilihan and pilihan.terpilih() == kelompok:
+		for u in kelompok:
+			u.beri_tugas(null)
 		pilihan.perintah_kelompok(titik)
 		for u in kelompok:
 			u.beri_tugas(null if u.jenis == "warga" else TugasSerangJalan.new(self, u.tujuan()))
@@ -297,8 +317,8 @@ func _tampilkan_akhir(menang: bool) -> void:
 	judul.add_theme_constant_override("outline_size", 12)
 	judul.anchor_left = 0.5
 	judul.anchor_right = 0.5
-	judul.anchor_top = 0.18
-	judul.anchor_bottom = 0.18
+	judul.anchor_top = 0.3  # di bawah tombol "Kembali ke peta" milik peradaban
+	judul.anchor_bottom = 0.3
 	judul.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	layar.add_child(judul)
 
@@ -333,15 +353,22 @@ class TugasSerang extends Tugas:
 				u.berhenti()
 			return false
 		var d: Dictionary = Data.UNIT[u.jenis]
+		var capai: float = tempur.jangkauan(u)
+		if capai <= 3.0 and tempur.tembok_dari(target):
+			target = tempur.tembok_dari(target)
 		var jarak: float = tempur.jarak_ke(target, u.global_position)
-		if jarak - u.radius <= d.jangkauan:
+		if jarak - u.radius <= capai:
 			if u.berjalan:
 				u.berhenti()
 			var arah := target.global_position - u.global_position
 			u.rotation.y = atan2(-arah.x, -arah.z)
 			tempur.pukul(u, target, d)
 			return true
-		if otomatis and jarak > maxf(tempur.JARAK_KEJAR, d.jangkauan + 6.0):
+		if tempur.tembok_dari(u):
+			if otomatis:
+				return false
+			u.call("turun")  # diperintah menyerang yang di luar jangkauan
+		if otomatis and jarak > maxf(tempur.JARAK_KEJAR, capai + 6.0):
 			if u.berjalan:
 				u.berhenti()
 			return false
@@ -386,7 +413,7 @@ class TugasSerangJalan extends Tugas:
 		_tunggu -= delta
 		if _tunggu <= 0.0:
 			_tunggu = tempur.SELANG_PINDAI
-			var m: Entitas = tempur.cari_musuh(u.tim, u.global_position, tempur.jarak_waspada(u))
+			var m: Entitas = tempur.cari_untuk(u)
 			if m:
 				_serang = TugasSerang.new(tempur, m, true)
 				return true

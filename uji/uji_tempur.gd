@@ -102,6 +102,8 @@ func _jalankan() -> void:
 	_cek(r.global_position.distance_to(Vector3(30, 0, 8)) < 3.5, "lalu lanjut ke tujuan")
 	_hapus_unit()
 
+	await _uji_tembok()
+
 	# Menang dan kalah.
 	var hasil := []
 	dunia.selesai.connect(func(menang: bool) -> void: hasil.append(menang))
@@ -119,6 +121,25 @@ func _jalankan() -> void:
 
 	print("GAGAL: %d" % _gagal if _gagal else "SEMUA LULUS")
 	quit(1 if _gagal else 0)
+
+
+## Hanya bila unit.gd sudah mendukung tembok (tahap 7).
+func _uji_tembok() -> void:
+	var penembak := dunia.buat_unit("penembak", dunia.musuh(), Vector3(0, 0, 13))
+	if not penembak.has_method("naik"):
+		print("lewati  tembok: unit.gd belum mendukung")
+		_hapus_unit()
+		return
+	var tembok := dunia.buat_bangunan("tembok", dunia.musuh(), Vector3(0, 0, 14))
+	await _tunggu(0.2)
+	penembak.call("naik", tembok)
+	var pedang := dunia.buat_unit("prajurit", dunia.pemain(), Vector3(0, 0, 11))
+	tempur.serang(pedang, penembak)
+	await _tunggu(3.0)
+	_cek(is_instance_valid(penembak) and penembak.hp == penembak.hp_maks, "jarak dekat tidak memukul unit di tembok")
+	_cek(tembok.hp < tembok.hp_maks, "jarak dekat beralih menyerang temboknya")
+	tembok.kena(99999)
+	_hapus_unit()
 
 
 func _hapus_unit() -> void:

@@ -1,7 +1,8 @@
 extends Modul
 ## Tahap 5: lawan komputer. Mengumpulkan, membangun, melatih, meriset, lalu menyerang
-## bergelombang. Memakai modul ekonomi/markas/tempur bila ada; bila tidak, punya cadangan.
+## bergelombang. Memakai modul ekonomi/markas/tempur/peradaban bila ada; bila tidak, punya cadangan.
 
+const TUGAS_MARKAS := "res://skrip/modul/tugas_bangun.gd"
 const SELANG := 1.0  # detik antar keputusan
 const BARIS_WARGA := 8
 const BOBOT := {"pangan": 4.0, "kayu": 3.0, "emas": 2.5, "batu": 1.0}
@@ -9,7 +10,7 @@ const SERANGAN_MIN := 180.0  # serangan pertama tidak pernah lebih cepat dari in
 const JARAK_BAHAYA := 20.0  # unit pemain sedekat ini ke bangunan lawan: dihadang
 const BATAS_GELOMBANG := 25
 const PASOKAN_CADANGAN := 0.8  # bahan per detik per warga bila tidak ada modul ekonomi
-## Naik zaman bila data belum punya landmark: zaman tujuan -> biaya.
+## Naik zaman bila tidak ada modul peradaban: zaman tujuan -> biaya.
 const BIAYA_ZAMAN := {2: {"pangan": 300, "emas": 150}, 3: {"pangan": 500, "emas": 300}}
 
 var waktu := 0.0
@@ -23,16 +24,12 @@ var _bahan_warga := {}  # Unit -> bahan yang sedang dikumpulkan
 var _sisa_bahan := {}  # bahan -> pecahan pasokan yang belum genap 1
 var _latih_lagi := {}  # Bangunan -> waktu boleh melatih lagi
 var _antre: Array[Dictionary] = []  # cadangan tanpa markas
-var _riset := ""
-var _riset_selesai := 0.0
+var _menabung := false  # bahan disimpan untuk naik zaman
 var _tunggu := 0.0
-var _data: Dictionary
 
 
 func pasang(dunia_permainan: Dunia, lapisan_ui: CanvasLayer) -> void:
 	super.pasang(dunia_permainan, lapisan_ui)
-	# Dibaca lewat peta konstanta: RISET belum tentu ada di data.gd.
-	_data = (Data as GDScript).get_script_constant_map()
 	tingkat = Data.DAERAH[Sesi.daerah_lawan].tingkat
 	koalisi = maxi(0, Sesi.dikuasai.size() - 2)
 	serangan_berikut = maxf(SERANGAN_MIN, (330.0 - 25.0 * tingkat) * pow(0.95, koalisi))
@@ -60,6 +57,7 @@ func _physics_process(delta: float) -> void:
 	_urus_bangunan()
 	_naik_zaman()
 	_meriset()
+	_nuklir()
 	_latih()
 	_latih_cadangan()
 	_bertahan()
@@ -145,6 +143,8 @@ func _atur_warga() -> void:
 	var bobot := BOBOT.duplicate()
 	if _tim().zaman >= 3:
 		bobot["minyak"] = 2.0
+	if _tim().zaman >= 4:
+		bobot["uranium"] = 1.0
 	var jumlah := {}
 	var menganggur: Array[Unit] = []
 	var baru := {}
@@ -190,14 +190,16 @@ func _sumber_terdekat(bahan: String, titik: Vector3) -> SumberDaya:
 func _urus_bangunan() -> void:
 	var t := _tim()
 	var belum := _bangunan().filter(func(b: Bangunan) -> bool: return not b.selesai())
-	# Cadangan: bangunan yang pekerjanya mati diberi pekerja lagi.
-	if _mod("markas") == null:
-		for b: Bangunan in belum:
-			var dikerjakan := _warga().any(func(u: Unit) -> bool:
-				return u.tugas is TugasBangun and u.tugas.sasaran == b)
-			if not dikerjakan:
-				for u in _pekerja(2):
-					u.beri_tugas(TugasBangun.new(b))
+	# Bangunan yang pekerjanya mati diberi pekerja lagi.
+	for b: Bangunan in belum:
+		var dikerjakan := _warga().any(func(u: Unit) -> bool:
+			if not _membangun(u):
+				return false
+			var s: Variant = u.tugas.get("sasaran")
+			return s.has(b) if s is Array else s == b)
+		if not dikerjakan:
+			for u in _pekerja(2):
+				u.beri_tugas(_tugas_bangun(b))
 	if belum.size() >= 2:
 		return
 	var sedang := func(jenis: String) -> bool:
@@ -216,11 +218,23 @@ func _urus_bangunan() -> void:
 		_dirikan("menara")
 
 
+## Berlaku untuk tugas bangun milik markas maupun cadangan.
+func _membangun(u: Unit) -> bool:
+	return u.tugas != null and "sasaran" in u.tugas
+
+
+func _tugas_bangun(b: Bangunan) -> Tugas:
+	if _mod("markas") and ResourceLoader.exists(TUGAS_MARKAS):
+		return load(TUGAS_MARKAS).new([b])
+	return TugasBangun.new(b)
+
+
 func _pekerja(n: int) -> Array[Unit]:
-	var warga := _warga().filter(func(u: Unit) -> bool: return not u.tugas is TugasBangun)
+	var warga := _warga().filter(func(u: Unit) -> bool: return not _membangun(u))
 	return warga.slice(0, n)
 
 
+## Markas memungut biayanya sendiri; cadangan membayar di sini.
 func _dirikan(jenis: String) -> Bangunan:
 	var t := _tim()
 	var biaya := _biaya(jenis)
@@ -232,11 +246,7 @@ func _dirikan(jenis: String) -> Bangunan:
 		return null
 	var markas := _mod("markas")
 	if markas and markas.has_method("dirikan"):
-		var sebelum := t.stok.duplicate()
-		var b: Bangunan = markas.dirikan(t, jenis, titik, pekerja)
-		if b and t.stok == sebelum:
-			t.bayar(biaya)  # markas tidak memungut: bayar di sini
-		return b
+		return markas.dirikan(t, jenis, titik, pekerja)
 	t.bayar(biaya)
 	var baru := dunia.buat_bangunan(jenis, t, titik, false)
 	for u in pekerja:
@@ -254,7 +264,8 @@ func _cari_tempat(jenis: String) -> Variant:
 			var sudut := arah_awal + TAU * ((i + 1) >> 1) / 16.0 * (1 if i % 2 else -1)
 			var p := pusat + Vector3(cos(sudut), 0, sin(sudut)) * cincin
 			var r := Rect2(Vector2(p.x, p.z) - Vector2.ONE * ukuran * 0.5, Vector2.ONE * ukuran)
-			if _petak_kosong(r):
+			var markas := _mod("markas")
+			if _petak_kosong(r) and (not markas or not markas.has_method("tempat_boleh") or markas.tempat_boleh(_tim(), jenis, p)):
 				return p
 	return null
 
@@ -275,54 +286,44 @@ func _petak_kosong(r: Rect2) -> bool:
 
 # ---------------------------------------------------------------- zaman dan riset
 
+## Dengan modul peradaban: dirikan landmark. Tanpa itu: bayar lalu langsung naik.
 func _naik_zaman() -> void:
 	var t := _tim()
+	_menabung = false
 	var tujuan := t.zaman + 1
 	var ambang: float = {2: 240.0 - 15.0 * tingkat, 3: 600.0 - 40.0 * tingkat, 4: 960.0 - 60.0 * tingkat}.get(tujuan, INF)
 	if waktu < ambang:
 		return
-	var landmark := ""
-	for nama: String in Data.BANGUNAN:
-		if Data.BANGUNAN[nama].get("naik_ke", 0) == tujuan:
-			landmark = nama
-			break
-	if landmark == "":
-		if BIAYA_ZAMAN.has(tujuan) and t.bayar(BIAYA_ZAMAN[tujuan]):
-			_zaman_tercapai(tujuan)
-		return
-	if _bangunan().any(func(b: Bangunan) -> bool: return Data.BANGUNAN[b.jenis].get("naik_ke", 0) == tujuan):
-		return
-	var b := _dirikan(landmark)
-	if b:
-		b.rampung.connect(func(_x: Bangunan) -> void:
-			if t.zaman < tujuan:
-				_zaman_tercapai(tujuan))
-
-
-func _zaman_tercapai(zaman: int) -> void:
-	_tim().zaman = zaman
-	_tim().berubah.emit()
-	dunia.pesan.emit("%s naik ke zaman %d!" % [_tim().nama, zaman])
+	var peradaban := _mod("peradaban")
+	if peradaban and peradaban.has_method("naik_zaman"):
+		if not peradaban.landmark_dibangun(t):
+			_menabung = not peradaban.naik_zaman(t)
+	elif BIAYA_ZAMAN.has(tujuan):
+		if t.bayar(BIAYA_ZAMAN[tujuan]):
+			t.zaman = tujuan
+			t.berubah.emit()
+			dunia.pesan.emit("%s naik ke zaman %d!" % [t.nama, tujuan])
+		else:
+			_menabung = true
 
 
 func _meriset() -> void:
-	var riset: Dictionary = _data.get("RISET", {})
-	if riset.is_empty() or waktu < 150.0 or tingkat == 0:
+	var peradaban := _mod("peradaban")
+	if _menabung or tingkat == 0 or waktu < 150.0 or not peradaban or not peradaban.has_method("riset"):
 		return
-	var t := _tim()
-	if _riset != "":
-		if waktu >= _riset_selesai:
-			if not t.teknologi.has(_riset):
-				t.teknologi[_riset] = true
-				t.gabung_pengubah(riset[_riset].get("bonus", {}))
-			_riset = ""
-		return
-	for nama: String in riset:
-		var d: Dictionary = riset[nama]
-		if not t.teknologi.has(nama) and d.zaman <= t.zaman and d.has("bonus") and t.bayar(d.biaya):
-			_riset = nama
-			_riset_selesai = waktu + d.waktu * (2.0 - tingkat * 0.2)
+	for nama: String in (Data as GDScript).get_script_constant_map().get("RISET", {}):
+		if peradaban.riset(_tim(), nama):
 			return
+
+
+## Rudal hanya dipakai lawan yang berat, dan tidak ke dekat bangunannya sendiri.
+func _nuklir() -> void:
+	var peradaban := _mod("peradaban")
+	if tingkat < 3 or not peradaban or not peradaban.has_method("luncurkan_nuklir") or not peradaban.bisa_nuklir(_tim()):
+		return
+	var titik: Variant = _sasaran(_markas_pusat())
+	if titik != null and not _bangunan().any(func(b: Bangunan) -> bool: return b.global_position.distance_to(titik) < 20.0):
+		peradaban.luncurkan_nuklir(_tim(), titik)
 
 
 # ---------------------------------------------------------------- latih
@@ -330,12 +331,19 @@ func _meriset() -> void:
 func _latih() -> void:
 	var t := _tim()
 	var target_warga := mini(16, BARIS_WARGA + tingkat * 2)
+	var markas := _mod("markas")
+	# Sedang menabung dan sudah punya penjaga: tahan pasukan baru.
+	var tahan := _menabung and _pasukan().size() >= 4
 	for b in _bangunan():
 		if not b.selesai() or waktu < _latih_lagi.get(b, 0.0):
+			continue
+		if markas and markas.has_method("antrean") and not markas.antrean(b).is_empty():
 			continue
 		var jenis := ""
 		if b.jenis == "balai_kota" and _warga().size() < target_warga:
 			jenis = "warga"
+		elif tahan:
+			continue
 		elif b.jenis == "barak" and _pasukan().size() < ukuran_gelombang() + 4:
 			jenis = "prajurit"
 			if t.zaman >= Data.UNIT.penembak.zaman and randf() < 0.45:
@@ -343,7 +351,8 @@ func _latih() -> void:
 		elif b.jenis == "bengkel" and _pasukan().size() < ukuran_gelombang() + 4:
 			jenis = "tank" if t.stok.minyak >= Data.UNIT.tank.biaya.minyak else "meriam"
 		if jenis != "" and _latih_satu(b, jenis):
-			_latih_lagi[b] = waktu + Data.UNIT[jenis].waktu / t.kali("latih")
+			if not markas:
+				_latih_lagi[b] = waktu + Data.UNIT[jenis].waktu / t.kali("latih")
 
 
 func _latih_satu(b: Bangunan, jenis: String) -> bool:
