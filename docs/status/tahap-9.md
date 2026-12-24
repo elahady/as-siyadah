@@ -11,9 +11,11 @@ Branch: `tahap-9-tampilan`
 - `hud.gd`: bilah bahan yang membungkus baris, minimap, tombol Peta (dua klik) dan Suara, info pilihan, tema.
 - Dicek lewat tangkapan layar jendela sungguhan.
 
+- `sintesis.gd` + `suara.gd`: 24 efek dan dua musik (damai, tempur; nada gamelan) disintesis dari kode, suara 3D berposisi, musik silih berganti menurut pertempuran, tombol M.
+- `uji/uji_tampilan.gd` (56 pemeriksaan) lulus; enam uji lama lulus (uji_tahap1 kadang gagal di "tengah hutan": sudah dicatat sebelumnya, tidak memakai modul).
+
 ## Sedang
-- Suara dan musik sintesis (`suara.gd`), uji `uji_tampilan.gd`.
+- Pemeriksaan FPS dan tangkapan layar lanjutan (layar akhir, nuklir, tombol panel).
 
 ## Belum
 - Ukur FPS di RTX 3050 selama pertempuran besar.
-- Bocor RID kecil saat uji ditutup (hud.gd), sedang dicari.

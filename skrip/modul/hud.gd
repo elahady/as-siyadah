@@ -17,7 +17,7 @@ var pilihan: Pilihan
 
 var _bar := PanelContainer.new()
 var _chip := {}  # bahan -> Label
-var _pop := Label.new()
+var _pop: Label
 var _pop_ikon: Control
 var _terpilih := Label.new()
 var _tombol_peta := Button.new()
