@@ -181,12 +181,16 @@ namespace AsSiyadah.Peradaban
             if (api != null) Object.Destroy(api);
         }
 
-        /// <summary>Papan nama yang selalu menghadap kamera (nama pahlawan).</summary>
-        public static GameObject PapanNama(Transform induk, string teks, Color warna, float tinggi, System.Func<Camera> kamera)
+        /// <summary>
+        /// Papan nama yang selalu menghadap kamera dan mengikuti <paramref name="ikuti"/> (nama pahlawan), dihancurkan bersama
+        /// yang diikutinya. Sengaja BUKAN anak unit: modul tampilan membuang anak unit yang punya MeshRenderer saat memasang
+        /// model (BuangBentukLama), dan uji tampilan memeriksa semua mesh di bawah unit hanya berasal dari model baru.
+        /// </summary>
+        public static GameObject PapanNama(Transform induk, Transform ikuti, string teks, Color warna, float tinggi, System.Func<Camera> kamera)
         {
             var go = new GameObject("NamaPahlawan");
             go.transform.SetParent(induk, false);
-            go.transform.localPosition = new Vector3(0, tinggi, 0);
+            go.transform.position = ikuti.position + new Vector3(0, tinggi, 0);
             var tm = go.AddComponent<TextMesh>();
             tm.text = teks;
             tm.font = UiBantu.FontBawaan;
@@ -198,17 +202,27 @@ namespace AsSiyadah.Peradaban
             tm.color = warna;
             var p = go.AddComponent<PapanMenghadapKamera>();
             p.Kamera = kamera;
+            p.Ikuti = ikuti;
+            p.Tinggi = tinggi;
             return go;
         }
     }
 
-    /// <summary>Memutar objek agar menghadap kamera (padanan billboard Label3D).</summary>
+    /// <summary>Memutar objek agar menghadap kamera (padanan billboard Label3D) dan mengikuti sebuah transform; lenyap bila yang diikuti lenyap.</summary>
     public sealed class PapanMenghadapKamera : MonoBehaviour
     {
         public System.Func<Camera> Kamera;
+        public Transform Ikuti;
+        public float Tinggi;
 
         private void LateUpdate()
         {
+            if (Ikuti == null)
+            {
+                Destroy(gameObject);
+                return;
+            }
+            transform.position = Ikuti.position + new Vector3(0, Tinggi, 0);
             var k = Kamera != null ? Kamera() : null;
             if (k == null) k = Camera.main;
             if (k != null) transform.rotation = k.transform.rotation;
