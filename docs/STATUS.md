@@ -10,7 +10,7 @@ Belum dicoba pemilik (tampilan, suara, musik belum dilihat atau didengar manusia
 
 ## Berikutnya
 
-**Keputusan 24 Desember 2026: pindah ke Unity.** Rencana, pemetaan, dan urutan porting: `docs/PINDAH-UNITY.md`. M0 selesai: Unity 6000.7.1f1 terpasang di PC kantor dan proyek kosong ada di `unity/AsSiyadah/`. Berikutnya potongan vertikal M1 (termasuk uji 100–200 unit).
+**Keputusan 24 Desember 2026: pindah ke Unity.** Rencana, pemetaan, dan urutan porting: `docs/PINDAH-UNITY.md`. Perpindahan paralel dihentikan 24 Desember malam: fondasi, suara, model, prajurit, ekonomi, markas, dan HUD sudah di `main`; tempur+lawan, peradaban+kampanye, tampilan masih cabang WIP (`unity-*`). Uji beban: 200 prajurit = 118 FPS di 3440x1440. **Status lengkap dan langkah berikutnya: `docs/PINDAH-UNITY.md` bagian "Status 24 Desember 2026 malam". Pemasangan di PC baru: `docs/PANDUAN-PASANG-PC-BARU.md`.**
 
 0. **Grafis**: pemilik menilai jelek. Prajurit modern dibentuk dari lembar acuan pemilik (siluet + proyeksi foto) dan sudah terpasang di game (`aset/model/prajurit.glb`); unit lain belum. Metode baku membuat karakter: `docs/METODE-MODEL-KARAKTER.md`; catatan hasil: `docs/RENCANA-GRAFIS.md`.
 1. Pemilik mencoba permainan (`mainkan.bat`) dan memberi masukan.

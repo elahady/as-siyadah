@@ -11,7 +11,73 @@ Diputuskan pemilik pada 24 Desember 2026: game As-Siyadah dibangun di **Unity**,
 - **Banyak unit:** Unity punya jalur unit massal (Entities Graphics) bila perlu.
 - Kelemahan yang diterima: batas atas grafis bawaan lebih rendah daripada Unreal (tanpa Lumen/Nanite); reputasi kebijakan harga Unity (biaya per instalasi dibatalkan Oktober 2024); butuh akun dan aktivasi lisensi di Unity Hub.
 
-## Status M0 (24 Desember 2026, PC kantor)
+## Status 24 Desember 2026 malam dan cara melanjutkan
+
+**Keadaan:** pemilik memutuskan memindahkan SEMUA yang ada di Godot ke Unity sekarang dengan agent paralel (bukan lewat potongan vertikal M1 dulu). Agent dijalankan di worktree terpisah (aturan: `docs/UNITY-ATURAN-AGENT.md`, kontrak fondasi: `docs/UNITY-ARSITEKTUR.md`, kontrak antarmodul: `Assets/Scripts/Kontrak/*.cs`). Atas permintaan pemilik semua agent **dihentikan** sekitar pukul 23.40 dan pekerjaan setengah jadi disimpan ke GitHub sebagai cabang WIP. Tidak ada agent yang berjalan sekarang.
+
+### Peta cabang
+
+| Bagian Godot | Cabang | Status | Catatan |
+|---|---|---|---|
+| Inti (data, tim, entitas, dunia, navigasi, kamera RTS, pilih unit, layar penuh, adegan) | `unity-fondasi` | **di `main`** | uji PlayMode inti lulus (agent: 16/16) |
+| Suara + sintesis | `unity-suara` | **di `main`** | sampel identik dengan Godot; bunyinya belum didengar manusia |
+| Model prosedural (semua unit, bangunan, alam) | `unity-model` | **di `main`** | 25 uji EditMode; ukuran sama dengan Godot |
+| Prajurit dari Blender + uji beban | `unity-prajurit` | **di `main`** | prefab di `Assets/Resources/Unit/Prajurit.prefab`; angka FPS di bawah |
+| Ekonomi (`ekonomi.gd`, `tugas_kumpul.gd`) | `unity-ekonomi` | **di `main`** | agent: 11/11 uji |
+| Markas + tembok (`markas.gd`, `tugas_bangun.gd`, `tugas_naik.gd`) | `unity-markas` | **di `main`** | agent: 24/24 uji markas |
+| HUD + minimap (`hud.gd`) | `unity-hud` | **di `main`** | agent: 19/19 uji; tangkapan layar belum diambil |
+| Tempur + lawan (`tempur.gd`, `lawan.gd`) | `unity-tempur` | **WIP, belum digabung** | 4 commit, terkompilasi (0 error, diperiksa terpisah); uji ditulis (`UjiTempur`, `UjiLawan`) tetapi belum dijalankan penuh; lihat `docs/status-unity/tempur.md` di cabang itu |
+| Peradaban + kampanye (`peradaban.gd`, `kampanye.gd`) | `unity-peradaban` | **WIP, belum digabung** | 3 commit, terkompilasi; kode (modul peradaban, peta kampanye, progres) dan uji ditulis, belum dijalankan penuh |
+| Tampilan + efek + modul suara (`tampilan.gd`) | `unity-tampilan` | **WIP, belum digabung** | 1 commit WIP, terkompilasi; modul, efek, nuklir, mati, alam, animasi, `ModelPrefab`, `ModulSuara`, `IHud` ada; belum selesai dan belum diuji penuh |
+
+Semua cabang ada di GitHub (`origin/unity-*`). "Di `main`" berarti sudah digabung dan `main` terkompilasi 0 error.
+
+### Hasil yang sudah terukur
+
+- **Uji terakhir yang saya jalankan penuh di `main`** (setelah fondasi + suara + model + prajurit): **EditMode 40/40, PlayMode 33/33**, konsol 0 error.
+- Sesudah itu ekonomi, markas, dan HUD digabung: `main` **terkompilasi 0 error**, dan tiap agent melaporkan lulus uji modulnya (angka di tabel). **Uji penuh gabungan terbaru belum dijalankan** (pemilik meminta tidak perlu).
+- **Uji beban prajurit** (build Windows sungguhan, RTX 3050, 10 detik per sel; belum ada bangunan, medan berdetail, HUD, AI, atau navigasi di uji ini, dan GPU sempat dipakai 34-36% oleh sesi lain):
+
+  | Unit | 1920x1080 | 3440x1440 |
+  |---:|---:|---:|
+  | 100 | 245 FPS | 153 FPS |
+  | 200 | 162 FPS | 118 FPS |
+  | 400 | 97 FPS | 81 FPS |
+
+  Batas 60 FPS di 3440x1440 sekitar 600 unit (model penuh) atau 1.200 (model ringan). Beban ada di GPU. Animator bawaan Unity cukup (tanpa DOTS atau tekstur animasi vertex). Rincian dan percobaan optimasi: `docs/status-unity/prajurit.md`. RTX 3060 belum diuji.
+
+### Keputusan dan temuan yang perlu diketahui
+
+- **Render pipeline: URP** (template bawaan). Keputusan HDRP belum perlu diambil; lihat gambar di `docs/grafis/unity-prajurit-*.png`: medan masih datar polos, jadi sorotan perbaikan berikutnya adalah medan dan pencahayaan.
+- **Git LFS belum diaktifkan** (kuota LFS gratis GitHub 1 GB). Putuskan sebelum aset besar bertambah; `.fbx` dan `.png` kini dikomit langsung (sekitar 12 MB).
+- **Bug Godot yang SENGAJA dipertahankan di port lawan** (ditemukan agent markas): `lawan.gd` memeriksa `"sasaran" in u.tugas`, padahal `tugas_bangun.gd` hanya punya `_sasaran` privat, sehingga lawan tidak pernah menganggap pekerja bangun milik markas sedang membangun dan menugasi ulang dua warga tiap detik. Memperbaikinya adalah keputusan pemilik; titiknya `Lawan.Membangun` dan `TugasBangunUntuk` di `unity-tempur`.
+- **Bug Godot lain (HUD):** pilihan campuran unit dan bangunan (shift-klik) bisa error di `hud.gd`; di port Unity ditampilkan nama bangunan.
+- **Perbedaan yang diterima:** sumbu X minimap dicerminkan (Unity kiri-tangan); acak (hutan, pilihan jenis) berbeda dari Godot; seleksi dinonaktifkan sementara di mode menaruh bangunan (`Pilihan`); tombol "Suara" membisukan `AudioListener.volume` sedangkan M hanya musik; chip HUD menelan klik (di Godot tembus).
+- **Cacat model prajurit** ikut terbawa (lihat `docs/RENCANA-GRAFIS.md`); `Serang` belum membidik.
+- **Titik kumpul unit hasil latihan belum ada** (sama seperti Godot).
+- **Tangkapan layar HUD** di 1600x900, 3440x1440, 1000x640 **belum diambil**: agent HUD terhenti karena perintah `unity command script eval` (untuk memasang HUD ke pertempuran yang berjalan) ditolak oleh sistem izin sesi itu, dan ukuran Game view di 3440x1440 mungkin perlu diatur lewat refleksi. Rupa pratinjau penempatan bangunan juga belum pernah dilihat.
+- **Belum pernah dicoba tangan:** klik mouse dan keyboard sungguhan, layar penuh dan ultra lebar di monitor, F11/Alt+Enter, bunyi di perangkat audio nyata. Semua baru diuji lewat kode dan input tiruan.
+
+### Langkah berikutnya (urut)
+
+1. Pasang peralatan di PC yang dipakai: `docs/PANDUAN-PASANG-PC-BARU.md` (Blender 4.5.18 portabel, Unity Hub + CLI, Unity 6000.7.1f1, lisensi Personal).
+2. `git pull`, lalu `git fetch origin` untuk cabang `unity-*`.
+3. Gabungkan cabang WIP satu per satu ke `main`, dengan kompilasi (`unity open ... --batchmode --until-ready` lalu `unity command console status`) setelah tiap penggabungan: **`unity-peradaban`, lalu `unity-tempur`, lalu `unity-tampilan`**. Konflik yang diperkirakan: berkas `.meta` folder induk (ikuti versi `main`), dan `Assets/Scripts/Kontrak/IMarkas.cs` / `ITempur.cs` (anggota ditambahkan agent berbeda; gabungkan semua anggota, jangan hapus).
+4. Selesaikan yang belum di tiap cabang WIP (baca `docs/status-unity/<nama>.md`): jalankan `unity test`, perbaiki yang gagal, lengkapi bagian Godot yang belum dipindah.
+5. **Sambungkan HUD ke tampilan:** `Hud.Pasang(Dunia, RectTransform, KameraRts, Modul)` dipanggil oleh modul tampilan; `IHud` ada di cabang tampilan. Sambungkan `Hud.KilatPutih` ke efek nuklir.
+6. Jalankan **uji penuh** EditMode + PlayMode, lalu mainkan satu pertempuran dari awal sampai menang atau kalah (adegan `Kampanye.unity` lalu `Utama.unity`).
+7. Ambil tangkapan layar di tiga resolusi, nilai tampilan, dan perbaiki sesuai penilaian pemilik.
+8. Setelah paritas dengan Godot tercapai: pindahkan Godot ke `godot-prototipe/`, perbaiki cacat model prajurit, buat model karakter lain dengan `docs/METODE-MODEL-KARAKTER.md` (butuh lembar acuan tiga tampak dari pemilik), perbaiki medan dan pencahayaan, putuskan Git LFS.
+
+### Pelajaran proses dari pengerjaan paralel (untuk kali berikut)
+
+- Jalankan agent paralel hanya setelah kontrak (kelas dasar, antarmuka antarmodul, aturan) tertulis dan sudah di `main`. Itu yang membuat 7 cabang digabung dengan konflik hanya berkas `.meta`.
+- Agent fondasi bekerja 40+ menit tanpa satu pun commit sampai diingatkan; ingatkan "commit dan push per potongan" di tiap tugas.
+- Worktree punya `Library/` sendiri (impor pertama beberapa menit) dan jalurnya panjang (batas 260 karakter): 4 error impor shader tidak berbahaya; satu agent membuat drive pendek `T:` dengan `subst` (sudah saya hapus). Gunakan worktree di jalur pendek bila bisa.
+- Tujuh Editor sekaligus membuat PC kantor sangat sibuk; agent diwajibkan menutup Editor saat tidak dipakai, tetapi masih ada yang tertinggal terbuka, sehingga perlu `unity editors running` lalu `unity close <jalur>`.
+- Cabang WIP dari agent yang dihentikan: simpan dengan commit berlabel WIP ke `origin/unity-<nama>` (sudah dilakukan).
+
+## Status M0 (24 Desember 2026, PC kantor): pemasangan dan proyek kosong
 
 **Selesai:** Unity sudah terpasang dan proyek kosong dibuat. Pemilik tidak perlu memasang apa pun di PC ini.
 
