@@ -9,6 +9,10 @@ const JEDA_PAHLAWAN := 60.0  # Roziq kembali sesudah gugur
 const JARAK_AURA := 8.0
 const AURA_PULIH := 2.0  # darah per detik di sekitar Roziq
 
+## Untuk modul tampilan dan suara: rudal meluncur (jatuh dalam "detik") dan rudal jatuh.
+signal nuklir_luncur(titik: Vector3, detik: float)
+signal nuklir_jatuh(titik: Vector3)
+
 var pahlawan: Unit = null
 
 var _riset_jalan := {}  # id tim -> {"nama", "sisa"}
@@ -164,6 +168,7 @@ func luncurkan_nuklir(tim: Tim, titik: Vector3) -> bool:
 	var tanda := _buat_efek(cincin, titik + Vector3(0, 0.3, 0), Color(1, 0.1, 0.05))
 	_rudal.append({"titik": titik, "sisa": Data.NUKLIR.jatuh, "tanda": tanda})
 	dunia.pesan.emit("PERINGATAN! %s meluncurkan rudal nuklir!" % tim.nama)
+	nuklir_luncur.emit(titik, Data.NUKLIR.jatuh)
 	return true
 
 
@@ -296,6 +301,7 @@ func _jalankan_rudal(delta: float) -> void:
 
 
 func _ledakkan(titik: Vector3) -> void:
+	nuklir_jatuh.emit(titik)
 	var radius: float = Data.NUKLIR.radius
 	var tempur: Object = _modul("tempur")
 	for e: Entitas in dunia.entitas():
@@ -543,6 +549,8 @@ func _teks_hadiah(d: Dictionary) -> String:
 
 
 func _buat_label() -> void:
+	_label.name = "BarisZaman"
+	_peringatan.name = "PeringatanNuklir"
 	_label.position = Vector2(12, 66)
 	_peringatan.anchor_left = 0.5
 	_peringatan.anchor_right = 0.5

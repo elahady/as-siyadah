@@ -13,7 +13,7 @@ var modul := {}  # nama -> Modul
 
 var _ui := CanvasLayer.new()
 var _info := Label.new()
-var _panel := HBoxContainer.new()
+var _panel := HFlowContainer.new()  # membungkus ke baris baru bila tombol melebihi lebar layar
 var _status := Label.new()
 var _waktu_segar := 0.0
 
@@ -63,6 +63,8 @@ func _mulai() -> void:
 
 
 func _buat_hud() -> void:
+	_info.name = "InfoBantuan"
+	_status.name = "Status"
 	_info.position = Vector2(12, 40)
 	_status.anchor_left = 0.5
 	_status.anchor_right = 0.5
@@ -75,9 +77,14 @@ func _buat_hud() -> void:
 		_ui.add_child(l)
 	_panel.anchor_top = 1.0
 	_panel.anchor_bottom = 1.0
+	_panel.anchor_right = 1.0
 	_panel.offset_left = 12
+	_panel.offset_right = -232  # sisakan tempat untuk minimap di kanan bawah
 	_panel.offset_bottom = -12
 	_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel.add_theme_constant_override("h_separation", 6)
+	_panel.add_theme_constant_override("v_separation", 6)
 	_ui.add_child(_panel)
 	dunia.pesan.connect(func(teks: String) -> void:
 		_status.text = teks
@@ -87,7 +94,7 @@ func _buat_hud() -> void:
 
 
 func _process(delta: float) -> void:
-	_info.text = "Klik / seret: pilih   Klik kanan: perintah   Esc: batal   WASD: geser   Q/E: putar   FPS: %d" % Engine.get_frames_per_second()
+	_info.text = "Klik / seret: pilih  |  Klik kanan: perintah  |  Esc: batal  |  WASD: geser  |  Q/E: putar  |  Roda: zoom  |  M: musik  |  FPS: %d" % Engine.get_frames_per_second()
 	_waktu_segar -= delta
 	if _waktu_segar <= 0.0:
 		_waktu_segar = 0.25
