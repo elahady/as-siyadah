@@ -11,23 +11,22 @@ Baca [README.md](README.md) dulu: kesepakatan game dan tahapannya ada di sana.
 
 ## Posisi terakhir (24 Desember 2026)
 
-Baru tahap diskusi. Belum ada kode. Tahap 0 belum dimulai dan Godot belum dicek sudah terpasang atau belum.
+Tahap 0 selesai, tahap 1 sudah dibuat dan lulus uji otomatis. **Menunggu pemilik mencobanya** (rasa gerak unit dan kamera) sebelum lanjut ke tahap 2 (ekonomi).
 
-PC kantor sudah dicek: RTX 3050, i5-12400F, RAM 48 GB, Windows 10 64-bit. Di rumah RTX 3060.
+PC kantor: RTX 3050, i5-12400F, RAM 48 GB, Windows 10 64-bit, Godot 4.8 (winget). Di rumah RTX 3060.
 
-## Pertanyaan yang sedang menunggu jawaban
+## Usulan yang belum disetujui
 
-Mau lanjut ke mana?
+- Empat zaman, dua pilihan *landmark* tiap naik zaman.
+- Utsmaniyah unggul di meriam, Bizantium di tembok dan pertahanan.
 
-1. **Jumlah zaman dan *landmark*.** Usulan: empat zaman, dua pilihan *landmark* tiap naik zaman.
-2. **Ciri khas dua peradaban pertama.** Usulan: Utsmaniyah unggul di meriam, Bizantium di tembok dan pertahanan.
-3. **Langsung tahap 0:** pasang Godot dan buat kerangka proyek.
+Keduanya baru dibutuhkan mulai tahap 6.
 
-Saran: nomor 3, karena dua yang lain baru dibutuhkan mulai tahap 6.
+## Hal teknis
 
-Usulan di atas **belum disetujui**.
-
-## Hal teknis yang sudah dibahas
-
-- Sumber gambar: bentuk sederhana dulu. Model 3D *low-poly* menyusul, bisa dari aset berlisensi bebas atau dibuat dengan Blender. Sumbernya belum diputuskan.
+- Dunia dibangun dari kode (`skrip/utama.gd`); skenario hanya satu node.
+- Navmesh dipanggang saat jalan di `skrip/peta.gd` dari daftar `rintangan` (tanpa fisika). Bangunan nanti perlu memanggang ulang.
+- Unit diam mengalah kepada unit yang berjalan, lalu kembali bila terdorong jauh.
+- Sesudah mengubah gerak, jalankan `uji/uji_tahap1.gd` beberapa kali: *avoidance* tidak selalu sama hasilnya.
+- Sumber gambar: bentuk sederhana dulu. Model 3D *low-poly* menyusul, sumbernya belum diputuskan.
 - Hasil jadi (`.exe`) nanti dibagikan lewat GitHub *Releases*.

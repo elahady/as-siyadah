@@ -47,8 +47,8 @@ Versi pertama hanya **Utsmaniyah lawan Bizantium**. Empat lainnya menyusul setel
 
 Tiap tahap harus bisa dicoba sebelum lanjut ke tahap berikutnya. Gambarnya memakai bentuk sederhana dulu.
 
-- [ ] **0. Persiapan:** pasang Godot, buat kerangka proyek.
-- [ ] **1. Peta dan gerak:** kamera, pilih unit, unit berjalan menghindari rintangan.
+- [x] **0. Persiapan:** pasang Godot, buat kerangka proyek.
+- [ ] **1. Peta dan gerak:** kamera, pilih unit, unit berjalan menghindari rintangan. *Sudah dibuat, menunggu dicoba pemilik.*
 - [ ] **2. Ekonomi:** warga mengumpulkan pangan, kayu, emas, dan batu.
 - [ ] **3. Markas:** balai kota, rumah, barak; latih warga dan prajurit.
 - [ ] **4. Pertempuran:** menyerang, darah, mati, bangunan bisa dihancurkan.
@@ -58,6 +58,29 @@ Tiap tahap harus bisa dicoba sebelum lanjut ke tahap berikutnya. Gambarnya memak
 - [ ] **8. Ciri khas Utsmaniyah dan Bizantium:** tokoh, unit khas, cara main.
 - [ ] **9. Mempercantik:** model 3D, animasi, suara, musik.
 - [ ] **10. Empat peradaban lainnya.**
+
+## Cara mencoba
+
+Butuh Godot 4.8 (`winget install GodotEngine.GodotEngine`), lalu klik dua kali [mainkan.bat](mainkan.bat).
+
+| Aksi | Tombol |
+|---|---|
+| Pilih unit | Klik, atau seret kotak. Shift untuk menambah |
+| Jalan | Klik kanan |
+| Batal pilih | Esc |
+| Geser kamera | WASD, tombol panah, atau tempel kursor ke tepi layar |
+| Putar kamera | Q / E |
+| Zoom | Roda mouse |
+
+## Isi repo
+
+| Folder | Isi |
+|---|---|
+| `skenario/` | Adegan Godot |
+| `skrip/` | Kode game (GDScript) |
+| `uji/` | `uji_tahap1.gd` uji otomatis gerak, `tangkap.gd` uji klik dan tangkapan layar |
+
+Uji otomatis: `godot --headless --path . --fixed-fps 60 --script res://uji/uji_tahap1.gd`
 
 ## Cara main di komputer lain
 

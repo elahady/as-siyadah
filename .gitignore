@@ -1,0 +1,8 @@
+# Cache dan hasil impor Godot
+.godot/
+# Hasil ekspor
+build/
+*.exe
+*.pck
+# Tangkapan layar uji
+uji/*.png
