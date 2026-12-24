@@ -4,7 +4,7 @@ config_version=5
 
 config/name="As-Siyadah"
 config/description="Game strategi waktu nyata."
-run/main_scene="res://skenario/utama.tscn"
+run/main_scene="res://skenario/kampanye.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 
 [display]

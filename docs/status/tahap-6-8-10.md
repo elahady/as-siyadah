@@ -2,10 +2,11 @@
 
 ## Sudah
 - Data: landmark, riset, nuklir, pahlawan, ciri khas, bekal, syarat daerah (`skrip/inti/data.gd`).
+- Peta kampanye enam daerah (`skenario/kampanye.tscn`, `skrip/kampanye.gd`), simpan progres, jadi adegan utama.
+  Mojokerto terkunci sampai empat daerah lain dikuasai.
 
 ## Sedang
 - Modul `skrip/modul/peradaban.gd`.
 
 ## Belum
-- Peta kampanye (`skenario/kampanye.tscn`, `skrip/kampanye.gd`).
 - Uji otomatis `uji/uji_peradaban.gd`.
