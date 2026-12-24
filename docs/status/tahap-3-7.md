@@ -10,8 +10,9 @@ Branch: `tahap-3-markas`
 - `uji/uji_markas.gd` untuk hal di atas dan `uji/uji_tahap1.gd`: semua lulus.
 
 ## Sedang
-- Memeriksa tampilan di layar lewat tangkapan layar.
+- Tidak ada; pekerjaan di branch ini selesai, menunggu digabung.
 
 ## Belum
-- Dicoba langsung oleh pemilik.
+- Dicoba langsung oleh pemilik (tangkapan layar pratinjau, tombol, dan penembak di tembok sudah diperiksa).
 - Modul tempur harus memakai `unit.jangkauan()` agar bonus tembok berlaku.
+- Titik kumpul (rally point) unit hasil latihan.
