@@ -15,6 +15,9 @@ Diperbarui 24 Desember 2026. Kontrak: `docs/UNITY-ARSITEKTUR.md`, antarmuka `Ass
 - Uji: `Assets/Tests/Markas/UjiMarkas.cs` (24 uji PlayMode, rakitan `AsSiyadah.Tests.Markas`, memakai `PermainanUji`): seluruh isi `uji_markas.gd` (dirikan, tolak tumpang tindih/batu/luar peta/terkunci, selesai dibangun, perbaikan lewat klik kanan, pengubah biaya, komputer, latih/antrean/batal/waktu 12 detik/pengubah latih/batas penduduk, tembok 9 ruas 180 batu dan miring tanpa celah, penembak naik/jangkauan/luka separuh/satu ruas satu penembak/turun/runtuh jatuh/mati di atas tembok, klik kanan dan Esc tidak bocor, klik kiri taruh, seret tembok, tombol) ditambah uji baru: pembulatan biaya, `Tempel`, `TempatBoleh` (sumber, unit musuh), pesanan tertahan saat penduduk penuh, pekerja hanya warga sendiri, penembak kedua pindah ruas, pratinjau hijau/merah, dan input tiruan (mouse + papan ketik Input System).
 
 ## Hasil uji
+
+Catatan 25 Desember 2026: setelah modul asli lain bergabung ke main, 4 uji markas pecah (bukan bug kode): Utama memasang semua modul, sedangkan uji mengandaikan hanya markas. Ekonomi menugasi warga menganggur (TugasKumpul), tempur menangani klik kanan ke bangunan musuh dan menambah tombol Serang Jalan, peradaban menambah 4 tombol di balai kota. Perbaikan: UjiMarkas.Mulai kini memasang HANYA modul markas (pola HarnaPertempuran.IsiPertempuran); asersi tidak diubah. Hasil: 24/24 lulus.
+
 `unity test unity/AsSiyadah --mode PlayMode` (batch, Editor tertutup): 53 dari 53 lulus (24 markas + inti + suara), 0 gagal. Editor terbuka: `unity command test run --mode playmode --filter UjiMarkas` 24/24 tiga kali berturut-turut.
 
 ## Berbeda dari Godot (disengaja)

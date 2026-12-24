@@ -14,7 +14,7 @@ namespace AsSiyadah.Tests
 {
     /// <summary>
     /// Uji markas dan tembok (tahap 3 dan 7), padanan uji/uji_markas.gd. Pertempuran penuh lewat PermainanUji
-    /// (balai kota, 5 warga tiap pihak, dan semua modul yang ditemukan; di cabang ini hanya modul markas).
+    /// (balai kota, 5 warga tiap pihak, dan hanya modul markas; lihat Mulai).
     /// Waktu: 1 bingkai = 1/60 detik permainan (captureFramerate = 60), jadi "detik" di bawah = detik permainan.
     /// </summary>
     public class UjiMarkas
@@ -36,10 +36,28 @@ namespace AsSiyadah.Tests
 
         private Dunia Dunia => _p.Dunia;
 
+        /// <summary>
+        /// Pertempuran dengan HANYA modul markas (padanan uji Godot yang ditulis saat markas satu-satunya modul): balai kota,
+        /// lima warga tiap pihak, lalu modul markas. Modul lain (ekonomi menugasi warga menganggur mengumpulkan bahan, tempur
+        /// menangani klik kanan ke musuh dan menambah tombol "Serang Jalan", peradaban menambah tombol zaman dan riset di balai kota)
+        /// sengaja tidak dipasang: mereka sah menambah perilaku, tetapi uji ini mengukur markas sendiri. Pola sama dengan
+        /// HarnaPertempuran.IsiPertempuran("markas"). Perilaku gabungan diuji di UjiGabungan dan uji modul masing-masing.
+        /// </summary>
         private IEnumerator Mulai()
         {
-            _p = PermainanUji.Mulai(modeUji: false);
+            _p = PermainanUji.Mulai(modeUji: true);
             yield return null;
+            foreach (var u in Dunia.DaftarUnit) u.Kena(99999f);   // 20 prajurit mode uji dibuang
+            yield return null;
+            Dunia.BuatBangunan("balai_kota", Dunia.Pemain, new Vector3(0, 0, 36));
+            Dunia.BuatBangunan("balai_kota", Dunia.Musuh, new Vector3(0, 0, -38));
+            Dunia.Peta.PanggangSekarang();
+            for (int i = 0; i < 5; i++)
+            {
+                Dunia.BuatUnit("warga", Dunia.Pemain, new Vector3(i * 1.6f - 3.2f, 0, 30));
+                Dunia.BuatUnit("warga", Dunia.Musuh, new Vector3(i * 1.6f - 3.2f, 0, -32));
+            }
+            PenemuModul.PasangSemua(Dunia, _p.Utama.UiAkar, _p.Utama.transform, t => t.Nama == "markas");
             _markas = Dunia.AmbilModul("markas") as ModulMarkas;
             Assert.IsNotNull(_markas, "modul markas dimuat");
             yield return PermainanUji.Bingkai(10);
