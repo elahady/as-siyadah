@@ -11,11 +11,35 @@ Diputuskan pemilik pada 24 Desember 2026: game As-Siyadah dibangun di **Unity**,
 - **Banyak unit:** Unity punya jalur unit massal (Entities Graphics) bila perlu.
 - Kelemahan yang diterima: batas atas grafis bawaan lebih rendah daripada Unreal (tanpa Lumen/Nanite); reputasi kebijakan harga Unity (biaya per instalasi dibatalkan Oktober 2024); butuh akun dan aktivasi lisensi di Unity Hub.
 
-## Hal yang harus dikerjakan pemilik (agent tidak bisa)
+## Status M0 (24 Desember 2026, PC kantor)
 
-1. Di PC rumah (RTX 3060): pasang **Unity Hub**, masuk dengan akun Unity, aktifkan lisensi **Personal**.
-2. Pasang **Unity 6 versi LTS terbaru** lewat Hub, dengan modul **Windows Build Support**. Pasang juga editor kode (Visual Studio 2022 komunitas atau Rider) bila ingin mengubah kode sendiri.
-3. Buat proyek kosong di `unity/AsSiyadah/` pada repo ini (template **Universal 3D (URP)**, lihat keputusan di bawah), `git pull` dulu, lalu beri tahu agent.
+**Selesai:** Unity sudah terpasang dan proyek kosong dibuat. Pemilik tidak perlu memasang apa pun di PC ini.
+
+- **Unity Hub 4.0.4** (winget, MSIX per pengguna, tanpa UAC) dan **Unity CLI 1.4.0** (`%LOCALAPPDATA%\Unity\bin\unity.exe`, dipasang lewat `irm https://unity.com/install.ps1`; skrip diperiksa dulu).
+- **Unity Editor 6000.7.1f1 (LTS)** di `C:\Users\pc2\Unity\Editors\6000.7.1f1` (lokasi bawaan di Program Files butuh admin, jadi `unity install-path --set` diubah ke folder pengguna).
+- **Login dan lisensi:** akun Unity pemilik sudah masuk di CLI; lisensi **Personal** aktif; syarat Editor diterima atas persetujuan pemilik.
+- **Proyek:** `unity/AsSiyadah/` (template URP 3D, dibuat dengan `--bare --no-cloud`: tanpa paket Cinemachine/identitas bawaan, tanpa tautan cloud Unity, tanpa repo git baru). Paket `com.unity.pipeline` ditambahkan supaya Editor bisa dikendalikan dari perintah. Dibuka sekali: terimpor, konsol 0 error dan 0 peringatan.
+- `.gitignore` Unity ada di `unity/AsSiyadah/.gitignore` (`Library/`, `Logs/`, `UserSettings/`, `*.csproj`, dan lain-lain; berkas `.meta` ikut di-commit). Folder `.github/skills/` yang dicopy Unity CLI ke proyek diabaikan (bukan bagian game).
+- Git LFS belum diaktifkan (kuota LFS GitHub gratis hanya 1 GB); putuskan sebelum aset besar masuk.
+
+**Cara kerja dengan proyek (dari terminal):**
+```
+unity open unity/AsSiyadah --batchmode --until-ready      # buka Editor tanpa jendela
+unity command console status                              # cek error konsol (jalankan di folder proyek)
+unity close .                                             # tutup Editor
+unity editors --installed / unity license status / unity auth status
+```
+Panduan lengkap perintah ada di skill `unity-cli` (terpasang di `C:\Users\pc2\.claude\skills\unity-cli`).
+
+**Pelajaran pemasangan di Windows (akun administrator):**
+- Pemasang Editor (NSIS) meminta UAC walau diberi `--no-elevate`. Solusi yang bekerja tanpa mengklik UAC: jalankan dengan hak pengguna biasa lewat `__COMPAT_LAYER=RunAsInvoker` dan `UNITY_NO_ELEVATE=1` (dan `unity install ... --resume` memakai unduhan yang sudah ada).
+- Di akhir, pemasang menampilkan kotak dialog "Would you like to view the list now?" (daftar dependensi yang butuh admin; hanya aturan firewall untuk Profiler, tidak penting). Dalam mode senyap pun dialog itu menahan proses; jawab "No" lewat pesan `BM_CLICK` ke tombolnya, atau klik manual.
+- `--set-default` tidak bisa digabung dengan `--resume`; jadikan default sesudahnya dengan `unity editors default 6000.7.1f1`.
+- Skill bantuan (37 buah) ditambahkan Unity CLI ke `~/.claude/skills` dan VS Code Copilot; CLI mengirim data penggunaan secara bawaan.
+
+## Yang harus dikerjakan pemilik
+
+Tidak ada untuk sekarang di PC kantor. Di **PC rumah**, bila mau bekerja di sana: pasang Unity Hub dan Editor 6000.7.1f1 yang sama, masuk dengan akun Unity, aktifkan Personal, lalu `git pull` (proyek ikut). Bisa juga lewat Unity CLI seperti di atas.
 
 ## Keputusan yang masih terbuka (dijawab oleh potongan vertikal)
 
@@ -49,7 +73,7 @@ Diputuskan pemilik pada 24 Desember 2026: game As-Siyadah dibangun di **Unity**,
 
 ## Urutan porting
 
-- **M0 — Persiapan** (pemilik memasang Unity; agent menyiapkan `.gitignore`, `.gitattributes`, struktur folder, dokumen).
+- **M0 — Persiapan: SELESAI** (lihat "Status M0").
 - **M1 — Potongan vertikal** (penentu keputusan):
   medan dan kamera RTS; prajurit dari lembar acuan (FBX), Animator Diam/Jalan/Serang/Mati, warna tim; pilih, perintah jalan; **uji beban 100–200 unit beranimasi (FPS di RTX 3050 dan 3060)**; pencahayaan awal; bandingkan tangkapan layar dengan AoE 4 (pemilik menilai).
   **Gerbang keputusan:** lanjut porting, atau ganti pipeline (HDRP) / cara animasi massal.
