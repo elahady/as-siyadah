@@ -26,6 +26,13 @@ Memindahkan `skrip/modul/sintesis.gd` dan `skrip/modul/suara.gd` ke C#. Folder m
 - Pemilihan unit: Godot memeriksa `pilihan.entitas_terpilih()` tiap 0,1 detik di `_process`; di Unity agent seleksi memanggil `JumlahTerpilih(n)` (dibatasi 10 kali per detik). Klik kanan: `PerintahDiberikan()`. Tombol UI: `BunyiTombol()`.
 - Rakitan: kode suara memakai `AsSiyadah.Suara.asmdef` (mandiri, hanya bergantung pada Input System) supaya uji bisa mereferensikannya; rakitan lain (Assembly-CSharp atau asmdef fondasi) bisa memakainya langsung.
 
+## Hasil uji (24 Desember 2026, `unity test`, Editor 6000.7.1f1, mode batch)
+
+- **EditMode `SintesisTests`: 10 dari 10 lulus.** Selisih terhadap Godot 4.8 (skrip pembuang statistik menjalankan `sintesis.gd` headless): untuk ke-26 klip (24 efek + 2 musik) jumlah sampel, laju, status berulang, puncak (int16), checksum seluruh sampel, dan sampel contoh **identik (selisih 0)**; selisih RMS relatif maksimum 5,4e-6 (hanya pembulatan enam digit angka cetak Godot). Benih acak dan PCG32 terbukti cocok (`AcakPcgCocokDenganGodot`).
+- Waktu pembangkitan (Editor, setelah JIT dingin): 24 efek 130-145 ms, musik damai ±530 ms, musik perang ±620-650 ms, total ±1,3 detik; Godot (GDScript) 5,18 detik untuk set yang sama. Musik dibangkitkan di benang lain (`Task.Run`) sehingga tidak menahan bingkai; efek dibangkitkan di `Awake` (±0,14 detik, satu kali).
+- **PlayMode `PemutarSuaraTests`: 13 dari 13 lulus** (tanpa error/pengecualian di log): 22 sumber audio terbentuk dan musik berputar, 14 peristiwa berbunyi, jeda minimum, paling banyak 18 bunyi bersamaan (sisanya dibuang), buang di luar 100 satuan, sirene, campuran damai/tempur halus (0,35 per detik, tahan 8 detik), M membalik musik lewat Input System (perangkat papan ketik tiruan), status `Mati`/`Bisu`, pemetaan pesan, `PenghubungSuara`.
+- Tidak teruji: kualitas bunyi sebenarnya, kenyaringan relatif antar efek, kesan 3D di telinga, perilaku pada perangkat audio nyata selain mesin uji ini (`isPlaying` musik tercatat `True`), kinerja saat ratusan peristiwa per detik di adegan nyata.
+
 ## Catatan bug/temuan di Godot
 
 - Tidak ada bug perilaku ditemukan. Catatan kecil: peristiwa `petik` ada di `PETA` dan `tampilan.gd` memancarkannya (lewat `_bunyi_kerja`) tetapi komentar kepala `tampilan.gd` tidak mencantumkannya.
