@@ -1,6 +1,6 @@
 # As-Siyadah (السيادة)
 
-Game strategi waktu nyata (RTS) orisinal: pilih peradaban dan tokoh pemimpin, bangun kekuatan, lalu kuasai peta.
+Game strategi waktu nyata (RTS) orisinal: bangun peradaban dari Lamongan, taklukkan daerah demi daerah, sampai menguasai dunia.
 
 Polanya terinspirasi dari Age of Empires IV. Nama, gambar, bangunan, peta, suara, dan musiknya buatan sendiri atau dari aset berlisensi bebas. Aset milik game lain tidak dipakai.
 
@@ -23,18 +23,14 @@ Polanya terinspirasi dari Age of Empires IV. Nama, gambar, bangunan, peta, suara
 - Pasukan bisa berdiri di atas tembok.
 - Tiap peradaban punya cara main yang berbeda.
 
-### Peradaban
+### Cerita dan dunia
 
-| Peradaban | Tokoh |
-|---|---|
-| Utsmaniyah | Muhammad Al-Fatih |
-| Bizantium | Konstantinus XI |
-| Majapahit | Gajah Mada |
-| Mongol | Jenghis Khan |
-| Jepang | Oda Nobunaga |
-| China | Kaisar Taizong |
-
-Versi pertama hanya **Utsmaniyah lawan Bizantium**. Empat lainnya menyusul setelah dasarnya enak dimainkan.
+- Tokoh sentral: **Muhammad Roziq Rizal Al Ahadi** (pemilik game).
+- Latar masa kini versi alternatif (fiksi ilmiah): peradaban lama tidak pernah runtuh dan memakai teknologi modern, termasuk nuklir.
+- Titik awal Lamongan, lalu Jawa Timur, lalu meluas sampai seluruh dunia. Jalan ceritanya panjang.
+- Peta bertahap: ditambah setiap kali wilayah baru dikerjakan.
+- Tiap daerah punya peradaban sendiri yang diilhami cerita daerahnya.
+- Utsmaniyah, Bizantium, Mongol, Jepang, China, dan lainnya muncul saat ekspansi ke dunia.
 
 ### Komputer yang dipakai
 
@@ -55,9 +51,9 @@ Tiap tahap harus bisa dicoba sebelum lanjut ke tahap berikutnya. Gambarnya memak
 - [ ] **5. Lawan komputer:** musuh membangun dan menyerang, ada menang dan kalah. Di sini game sudah bisa dimainkan utuh.
 - [ ] **6. Zaman dan *landmark*.**
 - [ ] **7. Tembok dan pengepungan:** pasukan di atas tembok, alat kepung.
-- [ ] **8. Ciri khas Utsmaniyah dan Bizantium:** tokoh, unit khas, cara main.
+- [ ] **8. Ciri khas Lamongan dan lawan pertama:** tokoh, unit khas, cara main.
 - [ ] **9. Mempercantik:** model 3D, animasi, suara, musik.
-- [ ] **10. Empat peradaban lainnya.**
+- [ ] **10. Peta kampanye:** daerah lain di Jawa Timur, lalu dunia.
 
 ## Cara mencoba
 
@@ -91,6 +87,6 @@ Progres permainan (*save*) tersimpan di masing-masing komputer.
 
 ## Belum diputuskan
 
-- Jumlah zaman dan daftar *landmark* tiap peradaban.
-- Ciri khas Utsmaniyah dan Bizantium.
+- Daftar peradaban tiap daerah dan ciri khasnya.
+- Arti "zaman" dan *landmark* di latar modern.
 - Sumber model 3D.

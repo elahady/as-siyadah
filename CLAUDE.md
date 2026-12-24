@@ -15,12 +15,9 @@ Tahap 0 dan 1 selesai. Pemilik sudah mencoba: gerak unit dan kamera dinilai enak
 
 PC kantor: RTX 3050, i5-12400F, RAM 48 GB, Windows 10 64-bit, Godot 4.8 (winget). Di rumah RTX 3060.
 
-## Usulan yang belum disetujui
+## Arah cerita
 
-- Empat zaman, dua pilihan *landmark* tiap naik zaman.
-- Utsmaniyah unggul di meriam, Bizantium di tembok dan pertahanan.
-
-Keduanya baru dibutuhkan mulai tahap 6.
+Diubah 24 Desember 2026: dari enam peradaban sejarah menjadi penaklukan dunia berawal dari Lamongan (lihat README). Peta acuan dari tangkapan layar Google Maps hanya untuk bentuk wilayah; gambar petanya dibuat sendiri.
 
 ## Hal teknis
 
