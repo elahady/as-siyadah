@@ -24,7 +24,7 @@ namespace AsSiyadah.Tampilan
     /// (sama dengan Godot: MOUSE_FILTER_IGNORE). Semua waktu memakai waktu tak berskala (HUD tetap hidup saat <c>Time.timeScale = 0</c>).</para>
     /// </summary>
     [RequireComponent(typeof(RectTransform))]
-    public sealed class Hud : MonoBehaviour
+    public sealed class Hud : MonoBehaviour, IHud
     {
         /// <summary>Sisi minimap (satuan kanvas).</summary>
         public const float UkuranMinimap = 200f;

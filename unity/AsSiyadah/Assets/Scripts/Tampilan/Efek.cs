@@ -266,6 +266,10 @@ namespace AsSiyadah.Tampilan
             {
                 if (_kolam.Count >= BatasPartikel) return;
                 p = BuatPemancar("debu", 8, 1f);
+                // Bawaan Automatic menjeda sistem tak-berulang yang di luar layar sampai terlihat lagi: slot kolam akan tersangkut
+                // "memancar" selamanya bila letusan terjadi di luar kamera. Letusan pendek, jadi simulasi terus murah.
+                var utama = p.main;
+                utama.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
                 _kolam.Add(p);
             }
             var k = new Konf { Jenis = jenis, Jumlah = jumlah, Sekali = true, Sebar = 70f, RadiusEmisi = 0.2f * skala };

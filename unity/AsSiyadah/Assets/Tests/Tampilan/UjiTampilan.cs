@@ -138,8 +138,15 @@ namespace AsSiyadah.Tests.TampilanUji
         {
             int n = 0;
             foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true)) if (r.sharedMesh() != null) n++;
+            foreach (var r in go.GetComponentsInChildren<SkinnedMeshRenderer>(true)) if (r.sharedMesh != null) n++;
             return n;
         }
+
+        /// <summary>
+        /// Paksa model prosedural untuk semua jenis (tanpa prefab Blender). Uji yang memeriksa sendi buatan kode (KakiK, LenganK, Karung, ...)
+        /// memakai ini, karena prajurit sungguhan kini berupa prefab Blender (Resources/Unit/Prajurit.prefab) tanpa simpul-simpul itu.
+        /// </summary>
+        private static void TanpaPrefab() => ModelPrefab.Pemuat = _ => null;
 
         // ------------------------------------------------------------------ pasang
 
@@ -150,7 +157,7 @@ namespace AsSiyadah.Tests.TampilanUji
             foreach (var u in _d.DaftarUnit)
             {
                 Assert.IsNotNull(u.transform.Find("Wujud"), "unit " + u.Jenis + " punya Wujud");
-                Assert.Greater(HitungRenderer(_t.ModelDari(u)), 0, "Wujud punya mesh");
+                Assert.Greater(HitungRenderer(_t.ModelDari(u)), 0, "Wujud punya mesh: " + u.Jenis + " model=" + (_t.ModelDari(u) != null ? _t.ModelDari(u).name + " anak=" + _t.ModelDari(u).transform.childCount : "null"));
             }
             foreach (var b in _d.DaftarBangunan)
             {
@@ -336,6 +343,7 @@ namespace AsSiyadah.Tests.TampilanUji
         [UnityTest]
         public IEnumerator KakiDanLenganBergerakSaatJalanDanDiamSaatBerhenti()
         {
+            TanpaPrefab();
             var u = _d.BuatUnit("prajurit", _d.Pemain, TitikAman(-10, 20));
             yield return null;
             var wujud = u.transform.Find("Wujud");
@@ -364,21 +372,27 @@ namespace AsSiyadah.Tests.TampilanUji
         }
 
         [UnityTest]
-        public IEnumerator RodaTankBerputarSaatJalan()
+        public IEnumerator RodaMeriamBerputarSaatJalan()
         {
-            var tank = _d.BuatUnit("tank", _d.Pemain, TitikAman(-10, 20));
+            var tank = _d.BuatUnit("meriam", _d.Pemain, TitikAman(-10, 20));
             yield return null;
             var roda = tank.transform.Find("Wujud/RodaK");
             Assert.IsNotNull(roda);
             var awal = roda.localRotation;
             tank.PerintahJalan(TitikAman(-10, 4));
-            yield return Detik(1f);
-            Assert.Greater(Quaternion.Angle(awal, roda.localRotation), 20f, "roda berputar");
+            float terjauh = 0f;   // putaran roda bisa melewati 360 derajat dalam 1 detik: ukur sudut terjauh, bukan sudut akhir
+            for (int i = 0; i < 60; i++)
+            {
+                yield return null;
+                terjauh = Mathf.Max(terjauh, Quaternion.Angle(awal, roda.localRotation));
+            }
+            Assert.Greater(terjauh, 20f, "roda berputar");
         }
 
         [UnityTest]
         public IEnumerator SerangMemicuPeristiwaDanAyunanLengan()
         {
+            TanpaPrefab();
             var a = _d.BuatUnit("prajurit", _d.Pemain, TitikAman(-30, 0));
             var t = _d.BuatUnit("penembak", _d.Pemain, TitikAman(-26, 6));
             var k = _d.BuatUnit("tank", _d.Pemain, TitikAman(-22, 6));
@@ -422,7 +436,7 @@ namespace AsSiyadah.Tests.TampilanUji
             float z0 = laras.localPosition.z;
             k.Meta.Atur("siap_pada", 1f);
             float geser = 0f;
-            for (int i = 0; i < 20; i++)
+            for (int i = 0; i < 32; i++)   // LamaSerang 0,42 s = 25 bingkai; sisa bingkai memastikan laras sudah kembali
             {
                 yield return null;
                 geser = Mathf.Max(geser, Mathf.Abs(laras.localPosition.z - z0));
@@ -434,6 +448,7 @@ namespace AsSiyadah.Tests.TampilanUji
         [UnityTest]
         public IEnumerator LukaMemicuKilatDarahDanPeristiwa()
         {
+            TanpaPrefab();
             var u = _d.BuatUnit("prajurit", _d.Pemain, TitikAman(-30, 0));
             var b = _d.BuatBangunan("barak", _d.Musuh, new Vector3(-30, 0, -20));
             yield return null;
@@ -534,6 +549,7 @@ namespace AsSiyadah.Tests.TampilanUji
         [UnityTest]
         public IEnumerator PrajuritMatiJatuhMenjadiMayatLaluTenggelam()
         {
+            TanpaPrefab();
             var u = _d.BuatUnit("prajurit", _d.Musuh, TitikAman(-30, 0));
             yield return null;
             _ev.Clear();
@@ -624,6 +640,10 @@ namespace AsSiyadah.Tests.TampilanUji
         [UnityTest]
         public IEnumerator BanyakLetusanTidakMelewatiBatasPartikelDanTanpaError()
         {
+            // Modul tempur dan lawan sungguhan ikut berjalan dan menimbulkan letusan sendiri: matikan keputusannya supaya
+            // yang diukur terutama letusan buatan uji ini (pembangunan warga lawan yang sudah berjalan tetap bisa berdebu).
+            foreach (var nama in new[] { "tempur", "lawan" })
+                if (_d.AmbilModul(nama) is Behaviour modul) modul.enabled = false;
             var units = new List<Unit>();
             for (int i = 0; i < 40; i++) units.Add(_d.BuatUnit(i % 2 == 0 ? "tank" : "prajurit", _d.Musuh, TitikAman(-40 + i, -10)));
             yield return null;
@@ -637,8 +657,15 @@ namespace AsSiyadah.Tests.TampilanUji
             yield return PermainanUji.Bingkai(3);
             Assert.LessOrEqual(_t.UkuranKolamPartikel, ModulTampilan.BatasPartikel);
             Assert.AreEqual(ModulTampilan.BatasPartikel, _t.UkuranKolamPartikel, "kolam penuh saat letusan melimpah");
-            yield return Detik(6f);
-            Assert.AreEqual(0, _t.PartikelAktif, "semua letusan selesai");
+            // Dunia terus berjalan (warga lawan membangun, dst.) dan menimbulkan letusan baru; yang dituntut: kolam menguras diri,
+            // yaitu ada bingkai tanpa letusan memancar dalam 15 detik (slot tidak tersangkut memancar selamanya).
+            bool habis = false;
+            for (int i = 0; i < 15 * 60 && !habis; i++)
+            {
+                yield return null;
+                habis = _t.PartikelAktif == 0;
+            }
+            Assert.IsTrue(habis, "semua letusan selesai (aktif " + _t.PartikelAktif + ")");
         }
 
         [UnityTest]
@@ -670,6 +697,37 @@ namespace AsSiyadah.Tests.TampilanUji
             UnityEngine.Object.Destroy(ringan);
             yield return PermainanUji.Bingkai(2);
             Assert.AreEqual(1, _t.JumlahPeluru, "peluru yang hilang dibersihkan");
+        }
+
+        [UnityTest]
+        public IEnumerator PeluruModulTempurSungguhanMendapatJejakSesuaiBeratnya()
+        {
+            // Peluru Tempur memakai bidang privat _luka/_penyerang; peluru dikolamkan dan dipakai ulang oleh unit berbeda.
+            var penembak = _d.BuatUnit("penembak", _d.Pemain, TitikAman(-30, 0));
+            var sasaran = _d.BuatUnit("prajurit", _d.Musuh, TitikAman(-30, -8));
+            AsSiyadah.Tempur.Peluru ringan = null;
+            for (int i = 0; i < 4 * 60 && ringan == null; i++)
+            {
+                yield return null;
+                foreach (var p in _d.GetComponentsInChildren<AsSiyadah.Tempur.Peluru>(false)) ringan = p;
+            }
+            Assert.IsNotNull(ringan, "penembak menembakkan peluru (modul tempur sungguhan)");
+            yield return null;
+            Assert.IsNotNull(ringan.transform.Find("Jejak"), "peluru tempur sungguhan diberi jejak cahaya");
+            Assert.AreEqual(0, ringan.GetComponentsInChildren<ParticleSystem>().Length, "peluru senapan tanpa asap");
+            Assert.GreaterOrEqual(_t.JumlahPeluru, 1);
+            Assert.IsNull(ringan.transform.Find("Visual"), "bola kuning bawaan modul tempur dilepas");
+
+            // Tank menembak peluru berat: asap. Peluru dari kolam (dipakai ulang) harus ikut berganti jenis.
+            _d.BuatUnit("tank", _d.Pemain, TitikAman(-26, 0));
+            AsSiyadah.Tempur.Peluru berat = null;
+            for (int i = 0; i < 8 * 60 && berat == null; i++)
+            {
+                yield return null;
+                foreach (var p in _d.GetComponentsInChildren<AsSiyadah.Tempur.Peluru>(false))
+                    if (p.GetComponentsInChildren<ParticleSystem>().Length > 0) berat = p;
+            }
+            Assert.IsNotNull(berat, "peluru berat (tank) berasap, termasuk bila berasal dari kolam yang dipakai ulang");
         }
 
         // ------------------------------------------------------------------ nuklir
@@ -727,11 +785,67 @@ namespace AsSiyadah.Tests.TampilanUji
         }
 
         [UnityTest]
+        public IEnumerator HudSungguhanTerpasangDanKilatNuklirLewatHud()
+        {
+            var hud = _t.Hud as Hud;
+            Assert.IsNotNull(hud, "modul tampilan memasang Hud sungguhan");
+            Assert.AreSame(_d, hud.Dunia);
+            Assert.AreSame(_d.UiAkar, hud.Ui);
+            Assert.AreSame(_p.Kamera, hud.Kamera);
+            Assert.AreSame(_t, hud.Tampilan, "Hud tahu modul tampilan yang memasangnya");
+            Assert.AreSame(_d.UiAkar, hud.transform.parent, "Hud anak Ui");
+            Assert.AreEqual(1, _d.UiAkar.GetComponentsInChildren<Hud>(true).Length, "satu Hud");
+            Assert.IsNotNull(hud.Bilah, "bilah bahan HUD dibuat");
+            Assert.IsNotNull(hud.Minimap, "minimap HUD dibuat");
+            Assert.AreEqual(0f, hud.AlfaKilat, "belum ada kilat");
+
+            var per = new PeradabanTiruan();
+            _t.SambungPeradaban(per);
+            per.Luncur(Vector3.zero, 1f);
+            yield return PermainanUji.Bingkai(2);
+            Assert.AreEqual(0f, hud.AlfaKilat, "rudal baru meluncur: belum ada kilat");
+            per.Jatuh(Vector3.zero);
+            yield return PermainanUji.Bingkai(2);
+            Assert.Greater(hud.AlfaKilat, 0.9f, "nuklir jatuh: Hud.KilatPutih(1) menyalakan layar putih");
+            Assert.IsFalse(_t.KilatBawaanAktif, "kilat bawaan modul tampilan tidak dipakai bila Hud ada");
+            Assert.IsNull(_d.UiAkar.Find("KilatPutih"), "tidak ada lapisan putih ganda di bawah Ui");
+            // Hud memakai waktu tak berskala (tetap hidup saat jeda): tunggu waktu nyata 1 detik lebih.
+            yield return new WaitForSecondsRealtime(1.3f);
+            Assert.AreEqual(0f, hud.AlfaKilat, 0.01f, "kilat memudar habis");
+        }
+
+        [UnityTest]
+        public IEnumerator NuklirDariPeradabanSungguhanTampakLewatTampilanDanHud()
+        {
+            // Padanan _uji_nuklir uji_tampilan.gd: modul peradaban sungguhan meluncurkan, tampilan menggambar, suara dan Hud ikut.
+            var per = _d.AmbilModul("peradaban") as IPeradaban;
+            Assert.IsNotNull(per, "modul peradaban sungguhan dimuat");
+            var tim = _d.Pemain;
+            tim.Zaman = 4;
+            tim.Teknologi.Add("nuklir");
+            tim.Stok["uranium"] = 500;
+            tim.Stok["emas"] = 500;
+            var hud = (Hud)_t.Hud;
+            Assert.IsTrue(per.LuncurkanNuklir(tim, new Vector3(0, 0, 0)), "rudal diluncurkan");
+            yield return Detik(1f);
+            CollectionAssert.Contains(_ev, "nuklir_luncur");
+            Assert.AreEqual(1, _t.JumlahRudal, "rudal tampak melayang");
+            Assert.IsNotNull(_t.AkarEfek.Find("Rudal"));
+            Assert.IsTrue(_s.Pemutar.SireneMenyala, "sirene menyala selama rudal melayang");
+            yield return Detik(Data.Nuklir.Jatuh + 1f);
+            CollectionAssert.Contains(_ev, "nuklir_ledak");
+            Assert.AreEqual(0, _t.JumlahRudal);
+            Assert.IsFalse(_s.Pemutar.SireneMenyala, "sirene padam saat ledakan");
+            Assert.IsNotNull(_t.AkarEfek.Find("AwanJamur"), "awan jamur ada");
+            Assert.IsNotNull(_t.AkarEfek.Find("BekasLedakan"));
+            Assert.Greater(hud.AlfaKilat, 0f, "layar masih berkilat putih lewat Hud (memudar 1 detik waktu nyata)");
+        }
+
+        [UnityTest]
         public IEnumerator KilatPutihBawaanBilaTanpaHud()
         {
-            if (typeof(ModulTampilan).Assembly.GetType("AsSiyadah.Tampilan.Hud") != null)
-                Assert.Ignore("Kelas Hud sungguhan ada di rakitan: kilat putih lewat HUD (diuji di RudalNuklirLuncurJatuhDenganSemuaEfek).");
-            Assert.IsNull(_t.Hud, "tanpa kelas Hud di rakitan, HUD belum tersambung");
+            _t.PasangHud(null);
+            Assert.IsNull(_t.Hud, "tanpa HUD");
             var per = new PeradabanTiruan();
             _t.SambungPeradaban(per);
             per.Luncur(Vector3.zero, 1f);
@@ -840,6 +954,77 @@ namespace AsSiyadah.Tests.TampilanUji
             UnityEngine.Object.Destroy(prefab);
         }
 
+        // ------------------------------------------------------------------ prajurit Blender sungguhan (Resources/Unit/Prajurit.prefab)
+
+        private static bool Di(Animator a, string nama) => a.GetCurrentAnimatorStateInfo(0).IsName(nama);
+
+        [UnityTest]
+        public IEnumerator PrajuritSungguhanMemakaiPrefabBlenderBerwarnaTim()
+        {
+            Assert.IsTrue(ModelPrefab.Ada("prajurit"), "Resources/Unit/Prajurit.prefab ditemukan untuk jenis 'prajurit'");
+            Assert.IsFalse(ModelPrefab.Ada("warga"), "jenis lain belum punya prefab Blender");
+            var u = _d.BuatUnit("prajurit", _d.Pemain, TitikAman(-10, 20));
+            var m = _d.BuatUnit("prajurit", _d.Musuh, TitikAman(-6, -20));
+            yield return PermainanUji.Bingkai(2);
+            var wujud = u.transform.Find("Wujud");
+            Assert.IsNotNull(wujud);
+            Assert.IsNull(wujud.Find("KakiK"), "bukan model prosedural");
+            Assert.Greater(wujud.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length, 0, "model berangka (skinned mesh)");
+            Assert.Greater(HitungRenderer(wujud.gameObject), 0);
+            var pengendali = wujud.GetComponent<PengendaliAnimasi>();
+            Assert.IsNotNull(pengendali);
+            Assert.IsNotNull(wujud.GetComponent<Animator>().runtimeAnimatorController);
+            var warna = wujud.GetComponent<WarnaTim>();
+            Assert.IsNotNull(warna);
+            Assert.Greater(warna.JumlahSlot, 0, "ada slot material WARNA_TIM");
+            Assert.AreEqual(_d.Pemain.Warna, warna.Warna);
+            Assert.AreEqual(_d.Musuh.Warna, m.transform.Find("Wujud").GetComponent<WarnaTim>().Warna, "musuh berwarna tim musuh");
+            Assert.AreEqual(0, u.GetComponentsInChildren<Collider>(true).Length, "prefab tidak membawa hitbox");
+            Assert.AreEqual(1, u.GetComponents<NavMeshAgent>().Length);
+        }
+
+        [UnityTest]
+        public IEnumerator PrajuritSungguhanAnimasiDiamJalanSerangDanMati()
+        {
+            var u = _d.BuatUnit("prajurit", _d.Pemain, TitikAman(-10, 20));
+            yield return PermainanUji.Bingkai(10);
+            var an = u.transform.Find("Wujud").GetComponent<Animator>();
+            Assert.IsTrue(Di(an, "Diam"), "awal: Diam");
+            u.PerintahJalan(TitikAman(-10, 2));
+            yield return Detik(0.8f);
+            Assert.IsTrue(Di(an, "Jalan"), "bergerak: klip Jalan");
+            Assert.Greater(an.GetFloat("KecepatanJalan"), 0.99f, "kecepatan klip mengikuti laju unit");
+            u.Berhenti();
+            yield return Detik(0.8f);
+            Assert.IsTrue(Di(an, "Diam"), "berhenti: kembali Diam");
+            Assert.AreEqual(0f, an.GetFloat("Laju"), 1e-4f);
+
+            u.Meta.Atur("siap_pada", 1f);
+            bool serang = false;
+            for (int i = 0; i < 30 && !serang; i++)
+            {
+                yield return null;
+                serang = Di(an, "Serang");
+            }
+            Assert.IsTrue(serang, "siap_pada berubah: klip Serang dimainkan");
+            yield return Detik(1f);
+            Assert.IsTrue(Di(an, "Diam"), "selesai menyerang: kembali Diam");
+
+            _ev.Clear();
+            u.Kena(9999f);
+            yield return PermainanUji.Bingkai(2);
+            CollectionAssert.Contains(_ev, "mati_unit");
+            PengendaliAnimasi bangkai = null;
+            foreach (var p in _t.AkarEfek.GetComponentsInChildren<PengendaliAnimasi>()) bangkai = p;
+            Assert.IsNotNull(bangkai, "bangkai prajurit ada di Efek");
+            Assert.IsTrue(bangkai.SudahMati, "Mati() dipanggil pada bangkai");
+            yield return Detik(0.6f);
+            Assert.IsTrue(Di(bangkai.Animator, "Mati"), "klip Mati dimainkan");
+            Assert.AreEqual(_d.Pemain.Warna, bangkai.GetComponent<WarnaTim>().Warna, "bangkai tetap berwarna tim");
+            yield return Detik(5.5f);
+            Assert.IsTrue(bangkai == null, "bangkai dibersihkan setelah tenggelam");
+        }
+
         // ------------------------------------------------------------------ suara dan HUD
 
         [UnityTest]
@@ -880,11 +1065,15 @@ namespace AsSiyadah.Tests.TampilanUji
         [UnityTest]
         public IEnumerator TombolUiMendapatBunyiKlik()
         {
+            int sebelum = _s.JumlahTombolTersambung;
             var go = new GameObject("TombolUji", typeof(RectTransform));
             go.transform.SetParent(_d.UiAkar, false);
             go.AddComponent<Image>();
             var tombol = go.AddComponent<Button>();
-            yield return Detik(0.5f);
+            // ModulSuara memindai tombol tiap 0,25 detik WAKTU NYATA (unscaledDeltaTime); dengan captureFramerate satu bingkai uji
+            // hanya Â±0,3 ms waktu nyata, jadi tunggu waktu nyata (bukan Detik()).
+            yield return new WaitForSecondsRealtime(0.6f);
+            Assert.AreEqual(sebelum + 1, _s.JumlahTombolTersambung, "tombol baru tersambung ke bunyi klik");
             tombol.onClick.Invoke();
             Assert.AreEqual("klik", _s.Pemutar.KlipUiTerakhir);
         }

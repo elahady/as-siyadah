@@ -21,6 +21,9 @@ namespace AsSiyadah.Tampilan
         public PemutarSuara Pemutar { get; private set; }
         public PenghubungSuara Penghubung { get; private set; }
 
+        /// <summary>Jumlah tombol uGUI yang sudah tersambung ke bunyi klik (untuk uji).</summary>
+        public int JumlahTombolTersambung => _tombolTersambung.Count;
+
         private ModulTampilan _tampilan;
         private readonly HashSet<int> _tombolTersambung = new HashSet<int>();
         private readonly List<Button> _tombol = new List<Button>();

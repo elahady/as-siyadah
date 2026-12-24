@@ -15,6 +15,9 @@ namespace AsSiyadah.Tampilan
             public Transform Simpul;
             public Transform Jejak;
             public Vector3 Lama;
+            public Func<float> BacaLuka;
+            public bool Berat;
+            public ParticleSystem Asap;
         }
 
         private readonly List<DataPeluru> _peluru = new List<DataPeluru>();
@@ -198,7 +201,7 @@ namespace AsSiyadah.Tampilan
                 var c = t.GetChild(i);
                 if (!_dilihat.Add(c.gameObject.GetHashCode())) continue;
                 if (c == AkarEfek || c.GetComponent<Entitas>() != null || c.GetComponent<SumberDaya>() != null) continue;
-                if (PengenalPeluru.Kenali(c.gameObject, out float luka)) HiasPeluru(c, luka);
+                if (PengenalPeluru.Kenali(c.gameObject, out float luka, out var baca)) HiasPeluru(c, luka, baca);
             }
             if (_dilihat.Count > 4096)
             {
@@ -228,7 +231,7 @@ namespace AsSiyadah.Tampilan
             return _jejakRingan;
         }
 
-        private void HiasPeluru(Transform n, float luka)
+        private void HiasPeluru(Transform n, float luka, Func<float> baca)
         {
             for (int i = n.childCount - 1; i >= 0; i--)
             {
@@ -244,18 +247,45 @@ namespace AsSiyadah.Tampilan
             jejak.transform.SetParent(n, false);
             var mr = Rakit.Pasang(jejak, MeshJejak(berat));
             mr.shadowCastingMode = ShadowCastingMode.Off;
+            var d = new DataPeluru { Simpul = n, Jejak = jejak.transform, Lama = n.position, BacaLuka = baca, Berat = berat };
+            if (berat) d.Asap = BuatAsapPeluru(n);
+            _peluru.Add(d);
+        }
+
+        private ParticleSystem BuatAsapPeluru(Transform n)
+        {
+            var k = new Efek.Konf
+            {
+                Jenis = "asap", Jumlah = 14, Umur = 0.9f, KecMin = 0f, KecMaks = 0.3f, Gravitasi = new Vector3(0, 0.3f, 0),
+                SkalaMin = 0.5f, SkalaMaks = 0.9f, Tumbuh = true, Sebar = 180f, RadiusEmisi = 0.01f,
+            };
+            var asap = _efek.BuatPemancar("asap", k.Jumlah, k.Umur, n);
+            _efek.Atur(asap, k);
+            asap.Play();
+            return asap;
+        }
+
+        /// <summary>Peluru modul tempur dikolamkan dan dipakai ulang oleh unit berbeda: jenis jejak (ringan/berat) mengikuti luka tembakan sekarang.</summary>
+        private void SesuaikanJenisPeluru(DataPeluru d)
+        {
+            if (d.BacaLuka == null || !d.Simpul.gameObject.activeInHierarchy) return;
+            bool berat = d.BacaLuka() > 24f;
+            if (berat == d.Berat) return;
+            d.Berat = berat;
+            if (d.Jejak != null)
+            {
+                var f = d.Jejak.GetComponent<MeshFilter>();
+                if (f != null) f.sharedMesh = MeshJejak(berat);
+            }
             if (berat)
             {
-                var k = new Efek.Konf
-                {
-                    Jenis = "asap", Jumlah = 14, Umur = 0.9f, KecMin = 0f, KecMaks = 0.3f, Gravitasi = new Vector3(0, 0.3f, 0),
-                    SkalaMin = 0.5f, SkalaMaks = 0.9f, Tumbuh = true, Sebar = 180f, RadiusEmisi = 0.01f,
-                };
-                var asap = _efek.BuatPemancar("asap", k.Jumlah, k.Umur, n);
-                _efek.Atur(asap, k);
-                asap.Play();
+                if (d.Asap == null) d.Asap = BuatAsapPeluru(d.Simpul);
+                else d.Asap.gameObject.SetActive(true);
             }
-            _peluru.Add(new DataPeluru { Simpul = n, Jejak = jejak.transform, Lama = n.position });
+            else if (d.Asap != null)
+            {
+                d.Asap.gameObject.SetActive(false);
+            }
         }
 
         private void GerakPeluru()
@@ -268,6 +298,7 @@ namespace AsSiyadah.Tampilan
                     _peluru.RemoveAt(i);
                     continue;
                 }
+                SesuaikanJenisPeluru(d);
                 var arah = d.Simpul.position - d.Lama;
                 d.Lama = d.Simpul.position;
                 // Jejak memanjang ke +Z lokal (belakang peluru, koordinat Godot): hadapkan +Z berlawanan arah terbang.
