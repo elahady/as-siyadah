@@ -42,6 +42,9 @@ namespace AsSiyadah.Peradaban
         /// <summary>Roziq (pahlawan pemain); null sebelum dipanggil atau sesudah gugur (kembali setelah <see cref="JedaPahlawan"/>).</summary>
         public Unit Pahlawan;
 
+        /// <summary>Papan nama "Roziq" yang mengikuti pahlawan (anak Dunia, bukan anak unit); lenyap saat ia gugur.</summary>
+        public GameObject PapanNamaPahlawan { get; private set; }
+
         private readonly Dictionary<int, RisetJalan> _risetJalan = new Dictionary<int, RisetJalan>();
         private readonly Dictionary<int, float> _jedaNuklir = new Dictionary<int, float>();
         private readonly List<Rudal> _rudal = new List<Rudal>();
@@ -411,7 +414,7 @@ namespace AsSiyadah.Peradaban
             Pahlawan = BuatDekatMarkas("roziq", Dunia.Pemain);
             if (Pahlawan == null) return;
             _waktuPahlawan = JedaPahlawan;
-            EfekPeradaban.PapanNama(Pahlawan.transform, "Roziq", new Color(1f, 0.85f, 0.3f), 2.6f,
+            PapanNamaPahlawan = EfekPeradaban.PapanNama(Dunia.transform, Pahlawan.transform, "Roziq", new Color(1f, 0.85f, 0.3f), 2.6f,
                 () => Dunia != null && Dunia.Kamera != null ? Dunia.Kamera.Kamera : null);
             Pahlawan.Mati += _ =>
             {

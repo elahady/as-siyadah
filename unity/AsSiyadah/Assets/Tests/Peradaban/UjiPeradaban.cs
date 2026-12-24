@@ -89,7 +89,10 @@ namespace AsSiyadah.Tests
             var baru = _p.Dunia.BuatUnit("warga", lawan, new Vector3(0, 0, -30));
             Assert.AreEqual(Data.Unit["warga"].Hp * 1.15f, baru.HpMaks, 1e-3f, "unit baru lawan juga diperkuat");
             Assert.IsTrue(per.Pahlawan != null && per.Pahlawan.Jenis == "roziq" && per.Pahlawan.Tim == saya, "Roziq hadir sebagai pahlawan");
-            Assert.IsNotNull(per.Pahlawan.transform.Find("NamaPahlawan"), "papan nama Roziq");
+            Assert.IsNotNull(per.PapanNamaPahlawan, "papan nama Roziq");
+            Assert.AreSame(_p.Dunia.transform, per.PapanNamaPahlawan.transform.parent, "papan nama bukan anak unit (tampilan membuang anak bermesh)");
+            Assert.AreEqual("Roziq", per.PapanNamaPahlawan.GetComponent<TextMesh>().text);
+            Assert.IsNull(per.Pahlawan.transform.Find("NamaPahlawan"));
             var balai = _p.BalaiKota(saya);
             Assert.AreEqual(1500f * 1.3f, balai.HpMaks, 0.01f, "bonus darah bangunan mengenai balai kota awal");
             Assert.AreEqual(balai.HpMaks, balai.Hp, 0.01f);

@@ -383,8 +383,12 @@ namespace AsSiyadah.Tests
             Assert.AreEqual(10f, jauh.Hp, 1e-4f, "di luar jarak aura tidak pulih");
 
             var lama = per.Pahlawan;
+            var papanLama = per.PapanNamaPahlawan;
+            Assert.IsNotNull(papanLama);
             lama.Kena(99999f);
             yield return null;   // objek dihancurkan di akhir bingkai
+            yield return null;   // papan nama menyusul lenyap di LateUpdate berikutnya
+            Assert.IsTrue(papanLama == null, "papan nama ikut lenyap bersama Roziq");
             Assert.IsFalse(Entitas.Sah(per.Pahlawan));
             CollectionAssert.Contains(pesan, "Roziq terluka parah. Ia kembali dalam 60 detik.");
             Maju(per, 58f);
@@ -393,6 +397,7 @@ namespace AsSiyadah.Tests
             Assert.IsTrue(Entitas.Sah(per.Pahlawan), "Roziq kembali setelah gugur");
             Assert.AreNotSame(lama, per.Pahlawan);
             Assert.AreEqual("roziq", per.Pahlawan.Jenis);
+            Assert.IsNotNull(per.PapanNamaPahlawan, "Roziq yang kembali punya papan nama baru");
         }
 
         // ------------------------------------------------------------------ ciri khas dan hasil daerah
