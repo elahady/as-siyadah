@@ -100,7 +100,9 @@ namespace AsSiyadah.Ekonomi   // namespace bebas; JANGAN bernama persis "AsSiyad
 
 ## Navigasi (keputusan)
 
-NavMesh bawaan Unity (`UnityEngine.AI`) tanpa paket tambahan (`com.unity.ai.navigation` tidak ditambahkan): `NavMeshBuilder` memanggang dari sumber bangun bentuk Box (tanah + satu kotak "Not Walkable" per rintangan, dibesarkan 0,06 m per sisi), agen tipe Humanoid bawaan (jari-jari 0,5, tinggi 2). Unit = `NavMeshAgent` (jalur + penghindaran RVO, prioritas jalan 40 / diam 60 = padanan 0,6 / 0,4 Godot; yang diam mengalah). Alasannya: perilaku sama dengan Godot (yang juga NavigationAgent + RVO), tanpa alokasi per bingkai, ratusan agen ditangani mesin. Rincian dan hasil uji: lihat `docs/status-unity/fondasi.md`.
+NavMesh bawaan Unity (`UnityEngine.AI`) tanpa paket tambahan (`com.unity.ai.navigation` tidak ditambahkan): `NavMeshBuilder` memanggang dari sumber bangun (tanah = Box walkable; satu `ModifierBox` "Not Walkable" per rintangan, dibesarkan 0,06 m per sisi), agen tipe Humanoid bawaan (jari-jari 0,5, tinggi 2). Unit = `NavMeshAgent` (jalur + penghindaran RVO, prioritas jalan 40 / diam 60 = padanan 0,6 / 0,4 Godot; yang diam mengalah; `NavMesh.avoidancePredictionTime` 0,6). Aturan henti/macet/kembali (`Unit.Langkah`) dipindah persis dari Godot di atas agen itu. Alasannya: perilaku sama dengan Godot (yang juga NavigationAgent + RVO), tanpa alokasi per bingkai (diukur 0 byte/bingkai dengan 300 unit, 2,4 ms/bingkai), ratusan agen ditangani mesin. Rincian, hasil uji, dan kasus sudut: `docs/status-unity/fondasi.md`.
+
+Aturan bagi pemakai: jangan menggerakkan `transform` unit langsung (agen yang memindahkan); pindahkan lewat `PerintahJalan`. Untuk memindahkan paksa (mis. spawn) pakai `NavMeshAgent.Warp`. Rintangan baru: `Dunia.BuatBangunan` sudah mendaftarkan alas; rintangan lain lewat `Peta.TambahRintangan(Rect)` (dipanggang ulang di akhir bingkai; `Peta.PanggangSekarang()` bila perlu segera). Unit yang terjebak di dalam rintangan baru dipindah otomatis ke titik jalan terdekat.
 
 ## Menguji
 
