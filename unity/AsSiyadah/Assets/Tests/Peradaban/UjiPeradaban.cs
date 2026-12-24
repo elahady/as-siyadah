@@ -101,8 +101,8 @@ namespace AsSiyadah.Tests
             _p = PermainanPeradaban.Mulai(LamonganGresik, "tuban");
             yield return null;
             var ui = _p.Utama.UiAkar;
-            var zaman = ui.Find("BarisZaman");
-            var peringatan = ui.Find("PeringatanNuklir");
+            var zaman = PermainanPeradaban.CariAnak(ui, "BarisZaman");
+            var peringatan = PermainanPeradaban.CariAnak(ui, "PeringatanNuklir");
             Assert.IsNotNull(zaman, "GameObject BarisZaman");
             Assert.IsNotNull(peringatan, "GameObject PeringatanNuklir");
             Assert.AreSame(_p.Per.BarisZaman.rectTransform, zaman);

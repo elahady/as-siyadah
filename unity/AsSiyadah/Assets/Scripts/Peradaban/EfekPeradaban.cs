@@ -181,13 +181,19 @@ namespace AsSiyadah.Peradaban
             if (api != null) Object.Destroy(api);
         }
 
-        /// <summary>Papan nama yang selalu menghadap kamera (nama pahlawan).</summary>
+        /// <summary>
+        /// Papan nama yang selalu menghadap kamera (nama pahlawan). Simpul "NamaPahlawan" sengaja tanpa renderer; teksnya ada di anak "Teks".
+        /// Modul tampilan membuang anak unit yang punya MeshRenderer saat memasang model (BuangBentukLama), jadi papan harus
+        /// dibungkus supaya tidak ikut terbuang.
+        /// </summary>
         public static GameObject PapanNama(Transform induk, string teks, Color warna, float tinggi, System.Func<Camera> kamera)
         {
             var go = new GameObject("NamaPahlawan");
             go.transform.SetParent(induk, false);
             go.transform.localPosition = new Vector3(0, tinggi, 0);
-            var tm = go.AddComponent<TextMesh>();
+            var anak = new GameObject("Teks");
+            anak.transform.SetParent(go.transform, false);
+            var tm = anak.AddComponent<TextMesh>();
             tm.text = teks;
             tm.font = UiBantu.FontBawaan;
             tm.GetComponent<MeshRenderer>().sharedMaterial = tm.font.material;

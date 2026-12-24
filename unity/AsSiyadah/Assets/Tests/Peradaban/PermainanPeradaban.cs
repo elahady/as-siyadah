@@ -1,5 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
 using AsSiyadah.Inti;
 using AsSiyadah.Kontrak;
 using AsSiyadah.Peradaban;
@@ -22,7 +24,13 @@ namespace AsSiyadah.Tests
         public Tim Saya => Dunia.Pemain;
         public Tim Lawan => Dunia.Musuh;
 
-        public static PermainanPeradaban Mulai(string[] dikuasai, string lawan, bool matikanModulLain = true)
+        /// <summary>Modul yang dibiarkan hidup walau yang lain disingkirkan: peradaban (yang diuji) dan tampilan (efek, HUD; tanpa aturan permainan).</summary>
+        public static readonly string[] ModulTetap = { "peradaban", "tampilan" };
+
+        private static readonly FieldInfo KamusModul = typeof(Dunia).GetField("_modul", BindingFlags.NonPublic | BindingFlags.Instance);
+
+        /// <param name="modulTetap">Modul yang tetap hidup bila <paramref name="matikanModulLain"/>; bawaan <see cref="ModulTetap"/>.</param>
+        public static PermainanPeradaban Mulai(string[] dikuasai, string lawan, bool matikanModulLain = true, string[] modulTetap = null)
         {
             Sesi.Setel();
             Sesi.Dikuasai = new List<string>(dikuasai);
@@ -32,10 +40,31 @@ namespace AsSiyadah.Tests
             var go = new GameObject("UtamaUji");
             p.Utama = go.AddComponent<Utama>();
             p.Utama.Kamera.GeserTepi = false;
-            if (matikanModulLain)
-                foreach (var m in p.Utama.ModulTerpasang)
-                    if (m.NamaModul != "peradaban") m.gameObject.SetActive(false);
+            if (matikanModulLain) p.Singkirkan(modulTetap ?? ModulTetap);
             return p;
+        }
+
+        /// <summary>
+        /// Singkirkan modul selain <paramref name="tetap"/> sepenuhnya (dihancurkan DAN dilepas dari Dunia.AmbilModul), padanan Godot
+        /// yang hanya memuat modul peradaban: tanpa itu AmbilModul("markas") tetap mengembalikan modul asli yang dimatikan.
+        /// </summary>
+        public void Singkirkan(string[] tetap)
+        {
+            var kamus = (Dictionary<string, Inti.Modul>)KamusModul.GetValue(Dunia);
+            foreach (var m in Utama.ModulTerpasang.ToList())
+            {
+                if (m == null || tetap.Contains(m.NamaModul)) continue;
+                kamus.Remove(m.NamaModul);
+                Object.DestroyImmediate(m.gameObject);
+            }
+        }
+
+        /// <summary>Cari anak (sedalam apa pun) menurut nama; HUD memindahkan label peradaban ke dalam bilahnya.</summary>
+        public static Transform CariAnak(Transform akar, string nama)
+        {
+            foreach (var t in akar.GetComponentsInChildren<Transform>(true))
+                if (t.name == nama) return t;
+            return null;
         }
 
         public void Selesai()

@@ -380,7 +380,7 @@ namespace AsSiyadah.Tests
             Assert.IsNotNull(per, "modul peradaban ikut terpasang otomatis");
             Assert.IsTrue(dunia.Pemain.Teknologi.Contains("khas_lamongan"));
             Assert.IsTrue(dunia.Musuh.Teknologi.Contains("khas_tuban"));
-            Assert.IsNotNull(Utama.Saat.UiAkar.Find("BarisZaman"));
+            Assert.IsNotNull(PermainanPeradaban.CariAnak(Utama.Saat.UiAkar, "BarisZaman"));
 
             dunia.Akhiri(true);
             Assert.Contains("tuban", Sesi.Dikuasai);
