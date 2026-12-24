@@ -150,8 +150,9 @@ namespace AsSiyadah.Tests
             yield return Tunggu(1.5f);
             Assert.AreNotSame(tugasMarkas, warga[0].Tugas, "tugas bangun markas tidak dianggap sedang membangun: diganti tugas baru");
             int ulang = 0;
-            foreach (var u in warga) if (u.Tugas is TugasBangunLawan) ulang++;
-            Assert.AreEqual(2, ulang, "dua warga ditugasi ulang ke bangunan yang belum rampung (meniru Godot)");
+            foreach (var u in warga) if (u.Tugas is TugasBangunMarkas) ulang++;
+            Assert.AreEqual(2, ulang, "dua warga ditugasi ulang (tugas bangun milik markas, seperti load(TUGAS_MARKAS) Godot)");
+            foreach (var u in warga) Assert.IsNotInstanceOf<TugasBangunLawan>(u.Tugas, "bersama markas asli lawan tidak memakai tugas cadangannya");
             // Bangunan tetap rampung (hanya boros pergantian tugas).
             yield return TungguSampai(() => rumah.Selesai(), 120f);
             Assert.IsTrue(rumah.Selesai(), "rumah rampung walau tugas diganti tiap detik (" + rumah.Kemajuan + ")");
@@ -181,6 +182,32 @@ namespace AsSiyadah.Tests
             Assert.Less(balaiPemain.Hp, balaiPemain.HpMaks, "pasukan lawan menyerang balai kota pemain lewat serang jalan Tempur asli");
             Assert.IsTrue(pesan.Exists(p => p.StartsWith("Bangunanmu diserang") || p.StartsWith("Pasukanmu diserang")), "peringatan tempur: " + string.Join(" | ", pesan));
             Assert.IsTrue(pesan.Exists(p => p.Contains("menyerang! (gelombang 1)")));
+        }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TempurDanMarkasAsli_PenembakDiTembokDilindungiDariJarakDekat_LaluJatuhBilaTembokRuntuh()
+        {
+            _h = HarnaPertempuran.Mulai(modeUji: true);
+            yield return _h.IsiPertempuran("markas", "tempur");
+            var markas = (MarkasAsli)Dunia.AmbilModul("markas");
+            var tempur = (TempurAsli)Dunia.AmbilModul("tempur");
+            var tembok = Dunia.BuatBangunan("tembok", Dunia.Musuh, new Vector3(0, 0, -5));
+            var penembak = Dunia.BuatUnit("penembak", Dunia.Musuh, new Vector3(0, 0, -7));
+            yield return Tunggu(0.2f);
+            Assert.IsTrue(markas.Naik(penembak, tembok), "markas asli menyuruh penembak naik");
+            yield return TungguSampai(() => penembak.DiAtas == tembok, 15f);
+            Assert.AreSame(tembok, penembak.DiAtas, "penembak sudah di atas tembok");
+            Assert.AreEqual(Data.Unit["penembak"].Jangkauan + Unit.BonusJangkauan, tempur.Jangkauan(penembak), 1e-4f, "jangkauan di atas tembok memuat bonus (ITempur.Jangkauan)");
+            var pedang = Dunia.BuatUnit("prajurit", Dunia.Pemain, new Vector3(0, 0, -2));
+            tempur.Serang(pedang, penembak);
+            yield return Tunggu(3f);
+            Assert.AreEqual(penembak.HpMaks, penembak.Hp, "jarak dekat tidak memukul unit di atas tembok");
+            Assert.Less(tembok.Hp, tembok.HpMaks, "pedang menyerang ruas temboknya");
+            tembok.Kena(99999f);
+            yield return Tunggu(0.5f);
+            Assert.IsTrue(penembak != null && penembak.Hidup, "penembak selamat dari jatuh");
+            Assert.IsNull(penembak.DiAtas, "penembak turun ketika tembok runtuh");
+            Assert.Less(penembak.Hp, penembak.HpMaks, "jatuh melukai (Markas.LukaJatuh)");
         }
 
         // ------------------------------------------------------------ peradaban asli
