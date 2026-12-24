@@ -29,6 +29,7 @@ func pasang(dunia_permainan: Dunia, lapisan_ui: CanvasLayer) -> void:
 	_letakkan_sumber()
 	dunia.penangan_perintah.append(_perintah)
 
+	_baris.name = "BarisBahan"
 	_baris.position = Vector2(12, 8)
 	_baris.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_baris.add_theme_color_override("font_outline_color", Color.BLACK)

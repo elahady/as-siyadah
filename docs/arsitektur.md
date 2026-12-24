@@ -26,3 +26,12 @@ Fondasi ada di `skrip/inti/`. Tiap fitur adalah satu **modul** di `skrip/modul/<
 ## Uji
 
 Tiap modul punya `uji/uji_<nama>.gd` (`extends SceneTree`), dijalankan `godot --headless --path . --fixed-fps 60 --script res://uji/uji_<nama>.gd`, keluar 1 bila gagal. `uji_tahap1.gd` memakai `Sesi.mode_uji = true`.
+
+## Tampilan dan suara (tahap 9)
+
+`tampilan` dan `suara` hanya mengubah gambar dan bunyi; aturan, angka, hitbox, dan navmesh tidak disentuh. Model dibuat dari kode (`modul/rakit.gd`, `model_unit.gd`, `model_bangunan.gd`, `model_alam.gd`), suara disintesis (`modul/sintesis.gd`), HUD ada di `modul/hud.gd`.
+
+- `tampilan` memasang model lewat `dunia.entitas_ditambah`, membaca meta `siap_pada` (serangan) dan `kena_pada` (luka) dari modul tempur untuk animasi dan efek, dan memancarkan sinyal `peristiwa(nama, posisi)` yang didengar `suara`.
+- `peradaban` memancarkan `nuklir_luncur(titik, detik)` dan `nuklir_jatuh(titik)` untuk efek rudal dan ledakan.
+- Label HUD milik modul lain diberi nama (`BarisBahan`, `BarisZaman`, `InfoBantuan`, `Status`, `PeringatanNuklir`) supaya `hud.gd` bisa menatanya ulang.
+- Panel tombol bawah (`utama.gd`) adalah `HFlowContainer`: membungkus ke baris baru dan menyisakan tempat minimap di kanan bawah.
