@@ -237,6 +237,32 @@ namespace AsSiyadah.Tests
             Assert.IsTrue(Entitas.Sah(jauh) && jauh.Hp == hpJauh, "di luar radius tidak terluka (hidup=" + Entitas.Sah(jauh) + ", hp=" + (jauh != null ? jauh.Hp : -1) + " dari " + hpJauh + ")");
         }
 
+        // ------------------------------------------------------------------ akhir pertempuran: layar tempur asli + tombol peradaban
+
+        [UnityTest]
+        public IEnumerator TombolKembaliKePetaTerjangkauKlikDiAtasLayarAkhirTempurAsli()
+        {
+            _p = PermainanPeradaban.Mulai(Lamongan, "tuban", true, DenganTempur);
+            yield return null;
+            var dunia = _p.Dunia;
+            dunia.Akhiri(true);
+            yield return null;
+            Assert.Contains("tuban", Sesi.Dikuasai, "daerah direbut");
+            var layar = PermainanPeradaban.CariAnak(_p.Utama.UiAkar, "LayarAkhir");
+            var tombol = PermainanPeradaban.CariAnak(_p.Utama.UiAkar, "TombolKembaliKePeta");
+            Assert.IsNotNull(layar, "layar MENANG milik tempur asli");
+            Assert.IsNotNull(tombol, "tombol Kembali ke peta milik peradaban");
+            Assert.IsNotNull(UnityEngine.EventSystems.EventSystem.current, "EventSystem ada");
+            var rt = (RectTransform)tombol;
+            var layarTitik = RectTransformUtility.WorldToScreenPoint(null, rt.TransformPoint(rt.rect.center));
+            var data = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current) { position = layarTitik };
+            var hasil = new List<UnityEngine.EventSystems.RaycastResult>();
+            UnityEngine.EventSystems.EventSystem.current.RaycastAll(data, hasil);
+            Assert.Greater(hasil.Count, 0, "ada yang terkena sinar di " + layarTitik);
+            Assert.IsTrue(hasil[0].gameObject == tombol.gameObject || hasil[0].gameObject.transform.IsChildOf(tombol),
+                "yang paling atas di tombol adalah tombol itu sendiri, bukan " + hasil[0].gameObject.name);
+        }
+
         // ------------------------------------------------------------------ lawan komputer asli
 
         [UnityTest, Timeout(1800000)]
