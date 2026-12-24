@@ -13,7 +13,7 @@ namespace AsSiyadah.Tests.Prajurit.EditMode
     /// </summary>
     public class PrajuritAsetTests
     {
-        const string PathPrefab = "Assets/Prefabs/Prajurit/Prajurit.prefab";
+        const string PathPrefab = "Assets/Resources/Unit/Prajurit.prefab";
         const string PathController = "Assets/Animation/PrajuritAnim.controller";
 
         static GameObject Prefab() => AssetDatabase.LoadAssetAtPath<GameObject>(PathPrefab);

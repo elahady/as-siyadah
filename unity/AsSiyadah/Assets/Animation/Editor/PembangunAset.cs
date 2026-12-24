@@ -18,7 +18,7 @@ namespace AsSiyadah.Tampilan
         const string FolderTekstur = "Assets/Models/Prajurit/Tekstur";
         const string FolderMaterial = "Assets/Materials/Prajurit";
         public const string PathController = "Assets/Animation/PrajuritAnim.controller";
-        public const string PathPrefab = "Assets/Prefabs/Prajurit/Prajurit.prefab";
+        public const string PathPrefab = "Assets/Resources/Unit/Prajurit.prefab";
 
         // nama take di FBX (nama aksi Blender, diawali nama rangka) -> nama klip di Unity, berulang?, jumlah bingkai yang dibuang di ujung
         // jalur aktif (model penuh atau model ringan)
@@ -55,6 +55,7 @@ namespace AsSiyadah.Tampilan
             Directory.CreateDirectory(FolderMaterial);
             Directory.CreateDirectory("Assets/Animation");
             Directory.CreateDirectory("Assets/Prefabs/Prajurit");
+            Directory.CreateDirectory("Assets/Resources/Unit");
 
             AssetDatabase.ImportAsset(aFbx, ImportAssetOptions.ForceUpdate);
             EkstrakTekstur(log);

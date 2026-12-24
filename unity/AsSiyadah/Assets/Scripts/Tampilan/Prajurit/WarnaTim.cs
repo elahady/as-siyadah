@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using AsSiyadah.Kontrak;
 using UnityEngine;
 
 namespace AsSiyadah.Tampilan
@@ -10,7 +11,7 @@ namespace AsSiyadah.Tampilan
     /// Pakai: <c>GetComponent&lt;WarnaTim&gt;().Atur(tim.Warna)</c>.
     /// </summary>
     [DisallowMultipleComponent]
-    public class WarnaTim : MonoBehaviour
+    public class WarnaTim : MonoBehaviour, IWarnaTim
     {
         /// <summary>Awalan nama material yang dianggap slot warna tim (Unity menambah " (Instance)" bila material dikloning).</summary>
         public const string NamaMaterialTim = "WARNA_TIM";

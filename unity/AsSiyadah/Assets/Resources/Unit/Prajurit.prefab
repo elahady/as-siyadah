@@ -135,7 +135,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3c7fdd72434e29f4a92201e78fac48fb, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: AsSiyadah.Tampilan.Prajurit::AsSiyadah.Tampilan.PengendaliAnimasi
+  m_EditorClassIdentifier: AsSiyadah::AsSiyadah.Tampilan.PengendaliAnimasi
 --- !u!114 &4660377918828712127
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -147,5 +147,5 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 7007aea1d30bc254dab2ba4a6713689b, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: AsSiyadah.Tampilan.Prajurit::AsSiyadah.Tampilan.WarnaTim
+  m_EditorClassIdentifier: AsSiyadah::AsSiyadah.Tampilan.WarnaTim
   warna: {r: 0.8, g: 0.1, b: 0.1, a: 1}

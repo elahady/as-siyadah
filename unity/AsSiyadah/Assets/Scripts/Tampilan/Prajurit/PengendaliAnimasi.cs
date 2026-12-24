@@ -1,25 +1,26 @@
+using AsSiyadah.Kontrak;
 using UnityEngine;
 
 namespace AsSiyadah.Tampilan
 {
     /// <summary>
     /// Jembatan kode game ke Animator prajurit (padanan _animasi_glb di skrip/modul/tampilan.gd).
-    /// Kode game memanggil: SetLaju(laju gerak unit), Serang(), Mati().
+    /// Kode game memanggil lewat kontrak <see cref="IAnimasiWujud"/>: SetLaju(laju gerak unit), Serang(lama), Mati().
     /// Aturan yang disalin dari Godot:
     ///   - prioritas klip: Serang di atas Jalan di atas Diam;
-    ///   - Serang selesai dalam LamaSerang = 0,42 s (kecepatan klip = panjang klip / 0,42);
+    ///   - Serang selesai dalam LamaSerang = 0,42 s (kecepatan klip = panjang klip / lama);
     ///   - Jalan: kecepatan klip = clamp(laju / 3,2 ; 0,6 ; 2,4);
     ///   - Mati sekali main dan bertahan di bingkai terakhir.
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Animator))]
-    public class PengendaliAnimasi : MonoBehaviour
+    public class PengendaliAnimasi : MonoBehaviour, IAnimasiWujud
     {
         public const float LamaSerang = 0.42f;      // LAMA_SERANG di tampilan.gd
         public const float LajuAcuanJalan = 3.2f;   // laju / 3.2
         public const float KecepatanJalanMin = 0.6f;
         public const float KecepatanJalanMaks = 2.4f;
-        /// <summary>Laju di bawah ini dianggap diam (Godot: unit dianggap berjalan bila bergerak).</summary>
+        /// <summary>Laju di bawah ini dianggap diam.</summary>
         public const float AmbangJalan = 0.05f;
 
         static readonly int pLaju = Animator.StringToHash("Laju");
@@ -29,7 +30,7 @@ namespace AsSiyadah.Tampilan
         static readonly int pKecSerang = Animator.StringToHash("KecepatanSerang");
 
         Animator animator;
-        float kecepatanSerang = 1f;
+        float panjangKlipSerang = LamaSerang;
         bool mati;
 
         public bool SudahMati => mati;
@@ -38,26 +39,20 @@ namespace AsSiyadah.Tampilan
         void Awake()
         {
             animator = GetComponent<Animator>();
-            HitungKecepatanSerang();
-            animator.SetFloat(pKecSerang, kecepatanSerang);
+            CariPanjangKlipSerang();
+            animator.SetFloat(pKecSerang, panjangKlipSerang / LamaSerang);
             animator.SetFloat(pKecJalan, 1f);
         }
 
-        void OnEnable()
+        void CariPanjangKlipSerang()
         {
-            if (animator == null) return;
-            mati = false;
-        }
-
-        void HitungKecepatanSerang()
-        {
-            kecepatanSerang = 1f;
+            panjangKlipSerang = LamaSerang;
             if (animator.runtimeAnimatorController == null) return;
             foreach (var klip in animator.runtimeAnimatorController.animationClips)
             {
                 if (klip != null && klip.name == "Serang" && klip.length > 0.0001f)
                 {
-                    kecepatanSerang = klip.length / LamaSerang;
+                    panjangKlipSerang = klip.length;
                     return;
                 }
             }
@@ -71,11 +66,15 @@ namespace AsSiyadah.Tampilan
             animator.SetFloat(pKecJalan, Mathf.Clamp(laju / LajuAcuanJalan, KecepatanJalanMin, KecepatanJalanMaks));
         }
 
-        /// <summary>Mainkan ayunan serang (memulai ulang bila dipanggil lagi).</summary>
-        public void Serang()
+        /// <summary>Mainkan ayunan serang selama LamaSerang (0,42 s); memulai ulang bila dipanggil lagi.</summary>
+        public void Serang() { Serang(LamaSerang); }
+
+        /// <summary>Mainkan ayunan serang selama <paramref name="lamaDetik"/> (kontrak IAnimasiWujud; game memakai 0,42).</summary>
+        public void Serang(float lamaDetik)
         {
             if (mati) return;
-            animator.SetFloat(pKecSerang, kecepatanSerang);
+            if (lamaDetik < 0.05f) lamaDetik = LamaSerang;
+            animator.SetFloat(pKecSerang, panjangKlipSerang / lamaDetik);
             animator.SetTrigger(pSerang);
         }
 

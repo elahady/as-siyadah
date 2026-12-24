@@ -15,7 +15,7 @@ namespace AsSiyadah.Tests.Prajurit.PlayMode
     /// </summary>
     public class PrajuritAnimasiTests
     {
-        const string PathPrefab = "Assets/Prefabs/Prajurit/Prajurit.prefab";
+        const string PathPrefab = "Assets/Resources/Unit/Prajurit.prefab";
 
         static GameObject Buat()
         {

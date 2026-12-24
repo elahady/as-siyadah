@@ -1,8 +1,12 @@
 {
-    "name": "AsSiyadah.Tampilan.Prajurit",
-    "rootNamespace": "AsSiyadah.Tampilan",
-    "references": [],
-    "includePlatforms": [],
+    "name": "AsSiyadah.Editor",
+    "rootNamespace": "AsSiyadah.EditorTools",
+    "references": [
+        "AsSiyadah"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
     "overrideReferences": false,
