@@ -36,6 +36,8 @@ Pakai Blender dengan skrip Python (`bpy`), tanpa antarmuka, lalu ekspor ke glTF 
 
 ## Hasil pilot prajurit (24 Desember 2026, malam, di PC kantor)
 
+> Metode ini sudah dibakukan untuk semua karakter: lihat **[METODE-MODEL-KARAKTER.md](METODE-MODEL-KARAKTER.md)** (langkah, syarat lembar acuan, kontrak dengan game, jebakan, daftar periksa). Bagian di bawah adalah catatan hasil pilot.
+
 Blender 4.5.18 LTS **portabel**: `C:\Users\pc2\tools\blender\blender.exe` (zip dari download.blender.org, checksum cocok, tanpa UAC). Di PC rumah pasang dengan cara yang sama.
 
 **Acuan dari pemilik:** `docs/grafis/referensi-prajurit-modern.jpg` (lembar acuan tentara taktis: depan, samping, belakang). Pemilik menolak dua versi awal yang saya tafsirkan sendiri (silinder, lalu model kotak berkamuflase buatan kode) karena tidak benar-benar sesuai contoh, dan meminta "lebih detail, cari caranya". Caranya sekarang **memakai gambar acuan itu sendiri**:

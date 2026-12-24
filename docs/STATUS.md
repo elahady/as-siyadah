@@ -10,7 +10,7 @@ Belum dicoba pemilik (tampilan, suara, musik belum dilihat atau didengar manusia
 
 ## Berikutnya
 
-0. **Grafis**: pemilik menilai jelek. Prajurit modern dibentuk dari lembar acuan pemilik (siluet + proyeksi foto) dan sudah terpasang di game (`aset/model/prajurit.glb`); unit lain belum. Lihat `docs/RENCANA-GRAFIS.md`.
+0. **Grafis**: pemilik menilai jelek. Prajurit modern dibentuk dari lembar acuan pemilik (siluet + proyeksi foto) dan sudah terpasang di game (`aset/model/prajurit.glb`); unit lain belum. Metode baku membuat karakter: `docs/METODE-MODEL-KARAKTER.md`; catatan hasil: `docs/RENCANA-GRAFIS.md`.
 1. Pemilik mencoba permainan (`mainkan.bat`) dan memberi masukan.
 2. Setel keseimbangan, sempurnakan model, gerak warga di minyak dan uranium, penembak lawan di tembok.
 3. Perbarui README.
