@@ -30,6 +30,9 @@ Polanya terinspirasi dari Age of Empires IV. Nama, gambar, bangunan, peta, suara
 - Titik awal Lamongan, lalu Jawa Timur, lalu meluas sampai seluruh dunia. Jalan ceritanya panjang.
 - Peta bertahap: ditambah setiap kali wilayah baru dikerjakan.
 - Tiap daerah punya peradaban sendiri yang diilhami cerita daerahnya.
+- Merebut daerah berarti teknologi daerah itu ikut menjadi milik pemain.
+- Pemain juga bisa meriset sendiri teknologi baru.
+- Sumber daya melekat pada tiap kota.
 - Utsmaniyah, Bizantium, Mongol, Jepang, China, dan lainnya muncul saat ekspansi ke dunia.
 
 ### Komputer yang dipakai
