@@ -57,6 +57,7 @@ namespace AsSiyadah.Tests
             int menembus = 0;
             int frame = 0;
             int tenang = 0; // bingkai berturut-turut tanpa unit berjalan
+            var terakhirJalan = new Dictionary<Unit, int>();
             const int Batas = 60 * 30;
             while (frame < Batas)
             {
@@ -65,7 +66,7 @@ namespace AsSiyadah.Tests
                 int bergerak = 0;
                 foreach (var u in _p.Dunia.DaftarUnit)
                 {
-                    if (u.Berjalan) bergerak++;
+                    if (u.Berjalan) { bergerak++; terakhirJalan[u] = frame; }
                     var p = new Vector2(u.transform.position.x, u.transform.position.z);
                     foreach (var r in peta.Rintangan)
                         if (r.Contains(p)) menembus++;
@@ -73,7 +74,14 @@ namespace AsSiyadah.Tests
                 tenang = bergerak == 0 ? tenang + 1 : 0;
                 if (tenang >= 180) break;
             }
-            if (frame >= Batas) Assert.Fail($"{nama}: tidak semua berhenti dalam 30 detik. Masih berjalan: {Rinci()}");
+            if (frame >= Batas)
+            {
+                var sb3 = new System.Text.StringBuilder();
+                foreach (var kv in terakhirJalan)
+                    if (kv.Value > frame - 400)
+                        sb3.Append($"[({kv.Key.transform.position.x:F1},{kv.Key.transform.position.z:F1}) -> ({kv.Key.Tujuan().x:F1},{kv.Key.Tujuan().z:F1}) terakhir berjalan {frame - kv.Value} bingkai lalu] ");
+                Assert.Fail($"{nama}: tidak semua berhenti dalam 30 detik. Berjalan sekarang: {Rinci()} Baru-baru ini berjalan: {sb3}");
+            }
             Assert.Less(frame, Batas, $"{nama}: semua berhenti ({(frame - tenang) / 60f:F1} detik)");
             {
                 var sb2 = new System.Text.StringBuilder();

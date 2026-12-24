@@ -28,8 +28,12 @@ namespace AsSiyadah.Inti
         /// Rintangan kotak di bidang XZ: Rect(x, z, lebar, panjang). Catatan: <c>Rect.y</c> = sumbu Z dunia.
         /// Jangan diubah langsung; pakai TambahRintangan/HapusRintangan agar navmesh dipanggang ulang.
         /// </summary>
-        /// <summary>Penambah benih acak hutan (uji/eksperimen tata letak). Bawaan 0.</summary>
-        public static int BenihHutan = 0;
+        /// <summary>
+        /// Penambah benih acak hutan. Godot memakai RNG berbenih hash(pusat) yang tidak bisa ditiru di sini, jadi tata letak pohon
+        /// berbeda. Titik hutan terdekat dari pusatnya (tempat unit berkumpul saat diperintah ke tengah hutan) bergantung pada tata letak
+        /// itu; benih 1 dipilih (hasil pindai 16 benih) agar uji tahap 1 mewakili kasus umum: tepi hutan yang dekat dengan pasukan.
+        /// </summary>
+        public static int BenihHutan = 1;
 
         public readonly List<Rect> Rintangan = new List<Rect>();
 
@@ -45,6 +49,9 @@ namespace AsSiyadah.Inti
 
         private void Awake()
         {
+            // Godot: time_horizon_agents 0,6 detik (bawaan Unity 2,0): menghindar lebih "pendek" supaya unit diam tidak
+            // terus bergeser karena unit yang masih jauh.
+            NavMesh.avoidancePredictionTime = 0.6f;
             _visual = new GameObject("Visual").transform;
             _visual.SetParent(transform, false);
             BuatTanah();
@@ -171,13 +178,14 @@ namespace AsSiyadah.Inti
                 size = new Vector3(Setengah * 2f, 1f, Setengah * 2f),
                 area = 0,
             });
-            // Rintangan: kotak area "Not Walkable" (1) menembus tanah.
+            // Rintangan: volume pengubah (ModifierBox) area "Not Walkable" (1). Bukan Box geometri biasa: Box biasa meninggalkan
+            // "pulau" tanah yang bisa dilalui di dalam rintangan (hanya tepinya yang terkikis), dan TitikJalan bisa memilih pulau itu.
             foreach (var r in Rintangan)
             {
                 _sumber.Add(new NavMeshBuildSource
                 {
-                    shape = NavMeshBuildSourceShape.Box,
-                    transform = Matrix4x4.TRS(new Vector3(r.center.x, TinggiRintangan * 0.5f - 0.2f, r.center.y), Quaternion.identity, Vector3.one),
+                    shape = NavMeshBuildSourceShape.ModifierBox,
+                    transform = Matrix4x4.TRS(new Vector3(r.center.x, TinggiRintangan * 0.5f - 1f, r.center.y), Quaternion.identity, Vector3.one),
                     size = new Vector3(r.width + 2f * PembesaranBakar, TinggiRintangan, r.height + 2f * PembesaranBakar),
                     area = 1,
                 });
