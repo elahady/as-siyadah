@@ -32,7 +32,25 @@ namespace AsSiyadah.Tampilan
             }
         }
 
-        private static GameObject Muat(string jenis) => Resources.Load<GameObject>("Unit/" + jenis);
+        private static GameObject Muat(string jenis)
+        {
+            var p = Resources.Load<GameObject>("Unit/" + jenis);
+            return p != null ? p : Resources.Load<GameObject>("Unit/" + PascalCase(jenis));   // berkas: Prajurit.prefab; jenis: "prajurit"
+        }
+
+        /// <summary>"gajah_mada" menjadi "GajahMada" (nama berkas prefab Blender memakai PascalCase).</summary>
+        public static string PascalCase(string jenis)
+        {
+            var sb = new System.Text.StringBuilder(jenis.Length);
+            bool besar = true;
+            foreach (char c in jenis)
+            {
+                if (c == '_') { besar = true; continue; }
+                sb.Append(besar ? char.ToUpperInvariant(c) : c);
+                besar = false;
+            }
+            return sb.ToString();
+        }
 
         /// <summary>Prefab untuk jenis itu atau null (hasil, termasuk "tidak ada", disimpan supaya tidak mencari berulang).</summary>
         public static GameObject Cari(string jenis)

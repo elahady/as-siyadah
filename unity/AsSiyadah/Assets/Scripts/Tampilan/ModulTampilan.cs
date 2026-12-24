@@ -60,8 +60,17 @@ namespace AsSiyadah.Tampilan
         private float _putihLama;
         private bool _terpasang;
 
+        // Cache model (ModelUnit/ModelBangunan/ModelAlam/Rakit) bersifat statis dan dibagi semua instans. Destroy menunda OnDestroy sampai
+        // akhir bingkai, jadi modul pertempuran lama bisa dihancurkan SETELAH modul baru memasang model dari cache yang sama (mulai ulang
+        // pertempuran dalam satu bingkai): cache hanya dilepas oleh instans terakhir.
+        private static int _hidup;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void SetelUlang() => _hidup = 0;
+
         public override void Pasang()
         {
+            _hidup++;
             _kamera = Dunia.Kamera;
             var fx = new GameObject("Efek");
             fx.transform.SetParent(Dunia.transform, false);
@@ -113,11 +122,16 @@ namespace AsSiyadah.Tampilan
                 Dunia.Selesai -= SaatSelesai;
             }
             SambungPeradaban(null);
-            // Padanan _exit_tree: cache model statis dilepas supaya tidak tersisa saat permainan ditutup.
-            ModelUnit.LepasCache();
-            ModelBangunan.LepasCache();
-            ModelAlam.LepasCache();
-            Rakit.BersihkanBahan();
+            if (_terpasang) _hidup--;
+            // Padanan _exit_tree: cache model statis dilepas supaya tidak tersisa saat permainan ditutup (hanya bila tak ada instans lain).
+            if (_hidup <= 0)
+            {
+                _hidup = 0;
+                ModelUnit.LepasCache();
+                ModelBangunan.LepasCache();
+                ModelAlam.LepasCache();
+                Rakit.BersihkanBahan();
+            }
             _efek?.Bersihkan();
             LepasMesh();
         }
