@@ -36,23 +36,31 @@ Pakai Blender dengan skrip Python (`bpy`), tanpa antarmuka, lalu ekspor ke glTF 
 
 ## Hasil pilot prajurit (24 Desember 2026, malam, di PC kantor)
 
-Blender 4.5.18 LTS **portabel** sudah dipasang di PC kantor: `C:\Users\pc2\tools\blender\blender.exe` (zip dari download.blender.org, checksum cocok, tanpa UAC). Di PC rumah pasang dengan cara yang sama.
+Blender 4.5.18 LTS **portabel**: `C:\Users\pc2\tools\blender\blender.exe` (zip dari download.blender.org, checksum cocok, tanpa UAC). Di PC rumah pasang dengan cara yang sama.
 
-**Acuan dari pemilik:** `docs/grafis/referensi-prajurit-modern.jpg` (lembar acuan "tactical soldier": helm dengan penyangga night-vision, headset dan mikrofon, kacamata, rompi pelindung dengan kantong magasin dan radio, ransel, kantong sabuk, holster paha, pelindung lutut, bot, kamuflase). Pemilik minta "buat kayak gini". Versi pertama pilot (prajurit berparang dan perisai) dibuang, karena tidak sesuai latar modern; ada di riwayat git.
+**Acuan dari pemilik:** `docs/grafis/referensi-prajurit-modern.jpg` (lembar acuan tentara taktis: depan, samping, belakang). Pemilik menolak dua versi awal yang saya tafsirkan sendiri (silinder, lalu model kotak berkamuflase buatan kode) karena tidak benar-benar sesuai contoh, dan meminta "lebih detail, cari caranya". Caranya sekarang **memakai gambar acuan itu sendiri**:
 
-Pilot sekarang: **prajurit modern** berdasarkan acuan itu, A-pose, ±1,8 m. Badan organik lewat modifier Skin, kamuflase prosedural bergaya multicam (gambar dibuat dengan numpy lalu dipetakan tiga arah), rompi melengkung dengan tiga magasin, radio berantena, ransel, holster, saku paha, pelindung lutut dan siku, bot, headset, kacamata. Rangka 16 tulang dan empat animasi: `Diam` dan `Jalan` berulang, `Serang` (membidik dan menembak, tanpa senjata di model) dan `Mati` sekali main. Berkas 0,6 MB.
+1. `python seni/blender/siapkan_acuan.py`: memotong tiap tampak, mengukur skala (±647 piksel per meter, tinggi 1,80 m), membuat topeng siluet, dan mengisi latar dengan warna tepi supaya tidak bocor.
+2. `blender -b --factory-startup -P seni/blender/prajurit.py -- --glb aset/model/prajurit.glb [--render <folder>]`:
+   - **Bentuk:** siluet depan, samping, belakang diiriskan pada grid voxel 1 cm (visual hull). Lengan dibatasi bentuk bulat di sekitar sumbunya supaya tidak menjadi papan. Permukaan dihaluskan (Laplacian 28 putaran) lalu disederhanakan ke ±13,6 ribu segitiga.
+   - **Tekstur:** tiga gambar diproyeksikan menurut arah normal, di-*bake* (Cycles) ke satu atlas 2048 piksel. Detail kantong magasin, radio, wajah, kamuflase, helm semuanya berasal dari gambar acuan.
+   - **Rangka:** 16 tulang pada titik sendi yang diukur dari gambar. Bobot otomatis Blender sering gagal pada bentuk yang halus, jadi ada **bobot cadangan berbasis jarak** yang dipakai otomatis; pengaruh tulang lengan dibatasi ke luar sisi badan.
+   - **Animasi:** `Diam` dan `Jalan` (berulang), `Serang` (sikap menembak yang aman) dan `Mati` (sekali main).
+   - **Warna tim:** potongan kecil bermaterial `WARNA_TIM` di tempat yang terlihat dari kamera atas (garis puncak helm, tutup ransel, emblem dada).
+3. `skrip/modul/model_glb.gd` memuat model dan mewarnai `WARNA_TIM`; `tampilan.gd` memakainya untuk jenis yang terdaftar di `BERKAS` (sekarang hanya `prajurit`) dan memilih animasi menurut keadaan unit (serang, jalan, diam, mati). Unit lain masih memakai model buatan kode. Tujuh uji di `uji/` tetap lulus.
 
-**Warna tim** ada di tempat yang terlihat dari kamera atas: garis di puncak helm, pelat belakang helm, tutup ransel, emblem dada, lencana lengan (material `WARNA_TIM`).
+Pratinjau: `docs/grafis/pilot-prajurit-*.png` (depan, samping, belakang, di game, pertempuran).
 
-- Sumber: `seni/blender/prajurit.py`. Jalankan: `blender -b --factory-startup -P seni/blender/prajurit.py -- --glb aset/model/prajurit.glb` (tambahkan `--render <folder>` untuk gambar pratinjau 5 sudut). Skrip mencetak `UKUR zmin=...`: titik terendah harus mendekati 0 (kaki menapak tanah).
-- Godot memotong akhiran `-loop` dari nama animasi dan langsung mengatur berulang. Material **`WARNA_TIM`** diganti warna tim lewat *surface override* (duplikat `StandardMaterial3D`, ubah `albedo_color`).
-- Pratinjau: `docs/grafis/pilot-prajurit-*.png`.
-- Pelajaran teknis: lapisan Skin dibuat lewat `bmesh` (`bm.verts.layers.skin.verify()` sebelum membuat titik); radius Skin mengacu ke penampang tegak lurus tulang, jadi kaki yang mendatar perlu dicek tingginya dengan pengukuran (`UKUR`); batas material kulit/sarung tangan dihitung dari jarak ke titik tangan; bobot kulit otomatis (`ARMATURE_AUTO`) jalan; benda keras diberi vertex group satu tulang; benda kecil yang menempel di ujung tangan lebih baik dibuang daripada melayang (buku jari sempat melayang).
-- Penilaian jujur: struktur dan lapisan perlengkapan sudah mengikuti acuan, dan terbaca di kamera game (siluet tentara modern, warna tim dari atas). Tetapi masih **low-poly kotak-kotak**: wajah kasar, bot seperti kacang, kain tanpa lipatan, tanpa normal map. Belum setingkat foto acuan, apalagi AoE 4. Langkah berikutnya untuk mendekat: model detail tinggi lalu *bake* normal map dan AO ke model ringan, tekstur PBR lebih kaya (kotoran, tepi aus), kepala dan wajah dipahat lebih baik, bot dan sarung tangan lebih tegas, dan pencahayaan layar.
+**Penilaian jujur:**
+- Dari depan, samping, dan belakang, hasilnya sangat mirip lembar acuan, jauh di atas versi sebelumnya, dan terbaca baik di kamera game (warna tim dari atas).
+- **Cacat yang diketahui:** (a) Karena bentuk diiris dari siluet, kepala dan badan agak berbentuk kotak, jadi pada sudut sekitar 45° tampak sambungan antara foto depan dan foto samping (seperti "wajah kedua" di sisi kepala). (b) Permukaan datar yang menghadap atas (puncak helm, bahu, atas ransel) tertekstur memanjang karena acuan tidak punya tampak atas. (c) Tidak ada rongga ketiak, sehingga mengangkat lengan tinggi melarkan kulit; karena itu `Serang` hanya memutar dan menyentak badan, belum membidik dengan senjata. (d) Beberapa bintik terang di tepi ransel. (e) Berkas 4 MB (atlas 2048) per jenis unit; belum dioptimalkan.
+- Masih **bukan** AoE 4, dan wajah, kain, dan tepi bot tidak sehalus acuan.
+
+**Cara mengerjakan jenis unit lain dengan acuan yang sama:** buat lembar acuan tiga tampak (depan, samping, belakang) untuk unit itu, salin `prajurit.py` jadi skrip baru dengan titik sendi dan potongan warna tim yang disesuaikan, ekspor ke `aset/model/<jenis>.glb`, lalu daftarkan di `BERKAS` pada `model_glb.gd`. Bangunan, landmark, dan alam belum disentuh (perlu cara lain: tidak bergerak, jadi tak perlu rangka).
 
 **Belum dikerjakan:**
-1. **Integrasi ke game:** `tampilan.gd` dan `model_unit.gd` masih memakai model buatan kode untuk semua unit. Perlu: muat `.glb` untuk `prajurit`, ganti `WARNA_TIM`, dan peta status unit (diam/jalan/serang/mati) ke animasi. Selama itu belum ada, pilot hanya terlihat di skrip uji sementara.
-2. Model lain: warga (+ animasi bekerja), penembak, tank, meriam, dua pahlawan, bangunan, landmark, alam.
+1. Model lain: warga (+ animasi bekerja), penembak, tank, meriam, dua pahlawan, bangunan, landmark, alam. Perlu lembar acuan per jenis.
+2. Memperbaiki cacat di atas (rongga ketiak, tekstur permukaan atas, bentuk lebih bulat), dan mengecilkan berkas.
 3. Pencahayaan dan efek layar (SSAO, bloom, kabut, penyetelan warna): belum disentuh.
 
 ## Keadaan teknis saat ini

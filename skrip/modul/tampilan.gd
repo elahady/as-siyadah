@@ -8,6 +8,7 @@ extends Modul
 ## mati_unit, runtuh, ledak, bangun, tebang, tambang, selesai_bangun, nuklir_luncur, nuklir_ledak.
 
 const MU := preload("res://skrip/modul/model_unit.gd")
+const MG := preload("res://skrip/modul/model_glb.gd")
 const MB := preload("res://skrip/modul/model_bangunan.gd")
 const MA := preload("res://skrip/modul/model_alam.gd")
 const Rakit := preload("res://skrip/modul/rakit.gd")
@@ -70,6 +71,9 @@ class Wujud extends RefCounted:
 	var api: CPUParticles3D
 	var kebul: CPUParticles3D
 	var perancah: Node3D
+	var ap: AnimationPlayer  # hanya untuk model .glb
+	var anim := ""
+	var ulang_serang := false
 
 
 func pasang(dunia_permainan: Dunia, lapisan_ui: CanvasLayer) -> void:
@@ -263,6 +267,19 @@ func _hias_unit(u: Unit) -> void:
 			c.queue_free()
 	var w := Wujud.new()
 	w.e = u
+	if MG.ada(u.jenis):
+		w.akar = MG.buat(u.jenis, u.tim.warna)
+		u.add_child(w.akar)
+		w.ap = MG.pemutar(w.akar)
+		w.ap.play("Diam")
+		w.ap.seek(randf() * w.ap.current_animation_length)
+		w.anim = "Diam"
+		_kumpulkan_mesh(w)
+		w.fase = randf() * TAU
+		_wujud[u.get_instance_id()] = w
+		if is_instance_valid(u.tim) and u.tim == dunia.pemain() and Time.get_ticks_msec() > 4000 and not dunia.berakhir:
+			peristiwa.emit("latih", u.global_position)
+		return
 	w.akar = MU.buat(u.jenis, u.tim.warna)
 	u.add_child(w.akar)
 	w.manusia = w.akar.get_meta("tipe") == "manusia"
@@ -462,6 +479,8 @@ func _animasi_unit(w: Wujud, delta: float) -> void:
 			muatan = (u.tugas as TugasKumpul).muatan
 		w.karung.visible = muatan > 0
 
+	if w.ap != null:
+		_animasi_glb(w, jalan, laju)
 	if w.manusia:
 		var s := sin(w.fase)
 		var ayun := w.gerak * 0.8
@@ -502,6 +521,25 @@ func _animasi_unit(w: Wujud, delta: float) -> void:
 			w.roda_n.rotation.x -= putar
 
 
+## Model .glb: pilih klip menurut keadaan (serang, jalan, diam); laju jalan mengikuti laju unit.
+func _animasi_glb(w: Wujud, jalan: bool, laju: float) -> void:
+	var mau := "Diam"
+	if w.serang > 0.0:
+		mau = "Serang"
+	elif jalan:
+		mau = "Jalan"
+	if mau != w.anim or (mau == "Serang" and w.ulang_serang):
+		w.anim = mau
+		w.ulang_serang = false
+		w.ap.play(mau, 0.12)
+		if mau == "Serang":
+			w.ap.speed_scale = w.ap.get_animation("Serang").length / LAMA_SERANG
+		elif mau != "Jalan":
+			w.ap.speed_scale = 1.0
+	if mau == "Jalan":
+		w.ap.speed_scale = clampf(laju / 3.2, 0.6, 2.4)
+
+
 func _tugas_bangun(t: Tugas) -> bool:
 	var skrip: Script = t.get_script()
 	return skrip != null and skrip.resource_path.ends_with("tugas_bangun.gd")
@@ -519,6 +557,7 @@ func _bunyi_kerja(u: Unit) -> void:
 func _mulai_serang(w: Wujud) -> void:
 	var u := w.e as Unit
 	w.serang = LAMA_SERANG
+	w.ulang_serang = true
 	var d: Dictionary = Data.UNIT[u.jenis]
 	var depan := -u.global_transform.basis.z
 	if d.jangkauan <= 3.0:
@@ -620,6 +659,20 @@ func _hilang(e: Entitas) -> void:
 
 func _mayat(u: Unit, w: Wujud) -> void:
 	var pos := u.global_position
+	if w.ap != null:
+		var m := MG.buat(u.jenis, u.tim.warna)
+		_fx.add_child(m)
+		m.global_position = pos
+		m.rotation.y = u.rotation.y
+		peristiwa.emit("mati_unit", pos)
+		_letus(pos + Vector3(0, 0.9, 0), "darah", 10, 1.0)
+		var pemutar := MG.pemutar(m)
+		pemutar.play("Mati")
+		var t := m.create_tween()
+		t.tween_interval(4.5)
+		t.tween_property(m, "position:y", -0.8, 1.2)
+		t.tween_callback(m.queue_free)
+		return
 	var mayat := MU.buat(u.jenis, u.tim.warna)
 	_fx.add_child(mayat)
 	mayat.global_position = pos
