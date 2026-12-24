@@ -7,14 +7,31 @@ const TugasNaik := preload("res://skrip/modul/tugas_naik.gd")
 const ANTREAN_MAKS := 10
 const UKURAN_KOTAK := 2.0  # tembok menempel ke petak ini supaya rapat
 const LUKA_JATUH := 0.25  # porsi hp maks saat tembok runtuh
+const HIJAU := Color(0.2, 1.0, 0.3, 0.4)
+const MERAH := Color(1.0, 0.2, 0.15, 0.4)
 
 var _antrean := {}  # Bangunan -> Array berisi {"jenis", "maju", "biaya"}
 var _usir: Array[Dictionary] = []  # menunggu navmesh dipanggang ulang
+
+var _mode := ""  # jenis bangunan yang sedang ditaruh
+var _awal_tembok: Variant = null
+var _tetikus := Vector2.ZERO
+var _pratinjau := Node3D.new()
+var _bahan_hijau := StandardMaterial3D.new()
+var _bahan_merah := StandardMaterial3D.new()
 
 
 func pasang(dunia_permainan: Dunia, lapisan_ui: CanvasLayer) -> void:
 	super.pasang(dunia_permainan, lapisan_ui)
 	dunia.entitas_hilang.connect(_hilang)
+	dunia.penyedia_aksi.append(_aksi)
+	dunia.penangan_perintah.append(_perintah)
+	for pasangan: Array in [[_bahan_hijau, HIJAU], [_bahan_merah, MERAH]]:
+		var bahan: StandardMaterial3D = pasangan[0]
+		bahan.albedo_color = pasangan[1]
+		bahan.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		bahan.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	add_child(_pratinjau)
 
 
 # --- Mendirikan bangunan ----------------------------------------------------
@@ -247,6 +264,235 @@ func _ruas_kosong(pemilik: Tim, titik: Vector3, jarak_maks: float) -> Bangunan:
 				terbaik = d
 				hasil = b
 	return hasil
+
+
+# --- Perintah klik kanan dan tombol -----------------------------------------
+
+## Klik kanan di bangunan sendiri: warga membangun/memperbaiki, penembak naik tembok.
+func _perintah(terpilih: Array[Unit], titik: Vector3) -> bool:
+	var sasaran: Bangunan = null
+	for b in dunia.bangunan:
+		if b.tim == dunia.pemain() and b.alas().has_point(Vector2(titik.x, titik.z)):
+			sasaran = b
+	if sasaran == null:
+		return false
+	var bisa_naik := sasaran.jenis == "tembok" and sasaran.selesai()
+	var lain: Array[Unit] = []
+	var ditangani := false
+	for u in terpilih:
+		if u.jenis == "warga" and TugasBangun.perlu_dikerjakan(sasaran):
+			u.beri_tugas(TugasBangun.new([sasaran]))
+			ditangani = true
+			continue
+		if u.jenis == "penembak" and bisa_naik:
+			if u.di_atas == sasaran:
+				ditangani = true
+				continue
+			u.beri_tugas(null)
+			var ruas := _ruas_kosong(u.tim, titik, 8.0)
+			if ruas and naik(u, ruas):
+				ditangani = true
+				continue
+		lain.append(u)
+	if ditangani:
+		for u in lain:
+			u.beri_tugas(null)
+			u.perintah_jalan(titik)
+	return ditangani
+
+
+func _aksi(terpilih: Array[Entitas]) -> Array:
+	var hasil := []
+	var pemain := dunia.pemain()
+	var ada_warga := false
+	var di_tembok: Array[Unit] = []
+	var bangunan: Bangunan = null
+	for e in terpilih:
+		if e.tim != pemain:
+			continue
+		if e is Bangunan:
+			bangunan = e
+		elif e.jenis == "warga":
+			ada_warga = true
+		elif (e as Unit).di_atas != null:
+			di_tembok.append(e)
+	if ada_warga:
+		for jenis: String in Data.BANGUNAN:
+			var d: Dictionary = Data.BANGUNAN[jenis]
+			var biaya := biaya_bangunan(pemain, jenis)
+			var terbuka: bool = pemain.zaman >= d.zaman
+			var info := "Klik kiri: taruh (Shift: taruh lagi). Klik kanan: batal"
+			if jenis == "tembok":
+				info = "Tarik untuk memanjangkan. Klik kanan: batal"
+			if not terbuka:
+				info = "Perlu zaman %d" % d.zaman
+			hasil.append({
+				"teks": "%s\n%s" % [d.nama, _teks_biaya(biaya)],
+				"aktif": terbuka and pemain.bisa_bayar(biaya),
+				"info": info,
+				"panggil": mulai_taruh.bind(jenis),
+			})
+	if not di_tembok.is_empty():
+		hasil.append({"teks": "Turun", "aktif": true, "info": "Turun dari tembok",
+			"panggil": func() -> void:
+				for u in di_tembok:
+					if is_instance_valid(u):
+						turun(u)})
+	if bangunan:
+		_aksi_bangunan(bangunan, hasil)
+	return hasil
+
+
+func _aksi_bangunan(b: Bangunan, hasil: Array) -> void:
+	if not b.selesai():
+		hasil.append({"teks": "Dibangun %d%%" % int(b.kemajuan * 100), "aktif": false,
+			"info": "Pilih warga lalu klik kanan bangunan ini", "panggil": Callable()})
+		return
+	var pemilik := b.tim
+	for jenis: String in Data.UNIT:
+		var d: Dictionary = Data.UNIT[jenis]
+		if d.asal != b.jenis:
+			continue
+		var biaya := biaya_latih(pemilik, jenis)
+		var info := ""
+		if pemilik.zaman < d.zaman:
+			info = "Perlu zaman %d" % d.zaman
+		elif pemilik.pop + pop_antrean(pemilik) + d.pop > pemilik.pop_batas:
+			info = "Penduduk penuh: dirikan rumah"
+		hasil.append({
+			"teks": "Latih %s\n%s" % [d.nama, _teks_biaya(biaya)],
+			"aktif": info == "" and pemilik.bisa_bayar(biaya) and antrean(b).size() < ANTREAN_MAKS,
+			"info": info,
+			"panggil": func() -> void:
+				if is_instance_valid(b):
+					latih(b, jenis),
+		})
+	var daftar := antrean(b)
+	if not daftar.is_empty():
+		var nama: String = Data.UNIT[daftar[0].jenis].nama
+		hasil.append({
+			"teks": "Batal (%d antre)\n%s %d%%" % [daftar.size(), nama, int(daftar[0].maju * 100)],
+			"aktif": true,
+			"info": "Batalkan pesanan terakhir",
+			"panggil": func() -> void:
+				if is_instance_valid(b):
+					batal_latih(b),
+		})
+
+
+func _teks_biaya(biaya: Dictionary) -> String:
+	return ", ".join(biaya.keys().map(func(k: String) -> String: return "%d %s" % [biaya[k], k]))
+
+
+# --- Mode menaruh bangunan --------------------------------------------------
+
+func mode_taruh() -> String:
+	return _mode
+
+
+func mulai_taruh(jenis: String) -> void:
+	_mode = jenis
+	_awal_tembok = null
+	_tetikus = get_viewport().get_mouse_position()
+	_segarkan_pratinjau()
+
+
+func batal_taruh() -> void:
+	_mode = ""
+	_awal_tembok = null
+	_segarkan_pratinjau()
+
+
+func _warga_terpilih() -> Array[Unit]:
+	return dunia.unit.filter(func(u: Unit) -> bool:
+		return u.terpilih and u.jenis == "warga" and u.tim == dunia.pemain())
+
+
+func _titik_tanah(layar: Vector2) -> Variant:
+	var kamera := get_viewport().get_camera_3d()
+	if kamera == null:
+		return null
+	return Plane(Vector3.UP, 0.0).intersects_ray(
+		kamera.project_ray_origin(layar), kamera.project_ray_normal(layar))
+
+
+## Modul menerima input lebih dulu daripada Pilihan; yang dipakai di sini ditandai sudah ditangani.
+func _unhandled_input(event: InputEvent) -> void:
+	if _mode == "":
+		return
+	if event is InputEventMouseMotion:
+		_tetikus = event.position
+	elif event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		batal_taruh()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+		get_viewport().set_input_as_handled()
+		if event.pressed:
+			batal_taruh()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		get_viewport().set_input_as_handled()
+		_tetikus = event.position
+		var titik: Variant = _titik_tanah(event.position)
+		if titik != null:
+			_klik_taruh(titik, event.pressed, event.shift_pressed)
+
+
+func _klik_taruh(titik: Vector3, ditekan: bool, lagi: bool) -> void:
+	var pemain := dunia.pemain()
+	if _mode == "tembok":
+		if ditekan:
+			_awal_tembok = titik
+		elif _awal_tembok != null:
+			if dirikan_tembok(pemain, _awal_tembok, titik, _warga_terpilih()).is_empty():
+				dunia.pesan.emit("Tembok tidak bisa didirikan di situ")
+			_awal_tembok = null
+			if not lagi:
+				batal_taruh()
+	elif ditekan:
+		if dirikan(pemain, _mode, titik, _warga_terpilih()) == null:
+			dunia.pesan.emit("Bahan tidak cukup" if tempat_boleh(pemain, _mode, titik) else "Tempat terhalang")
+		elif not lagi:
+			batal_taruh()
+
+
+func _process(_delta: float) -> void:
+	if _mode != "":
+		if _warga_terpilih().is_empty():
+			batal_taruh()
+		else:
+			_segarkan_pratinjau()
+
+
+## Kotak bayangan di bawah tetikus: hijau bila bisa ditaruh, merah bila tidak.
+func _segarkan_pratinjau() -> void:
+	var titik: Variant = _titik_tanah(_tetikus) if _mode != "" else null
+	var daftar: Array[Vector3] = []
+	if titik != null:
+		if _mode == "tembok" and _awal_tembok != null:
+			daftar = petak_tembok(_awal_tembok, titik)
+		else:
+			daftar = [tempel(_mode, titik)]
+	while _pratinjau.get_child_count() < daftar.size():
+		var baru := MeshInstance3D.new()
+		baru.mesh = BoxMesh.new()
+		_pratinjau.add_child(baru)
+	var sisa: Dictionary = dunia.pemain().stok.duplicate()
+	for i in _pratinjau.get_child_count():
+		var kotak: MeshInstance3D = _pratinjau.get_child(i)
+		kotak.visible = i < daftar.size()
+		if not kotak.visible:
+			continue
+		var ukuran: float = Data.BANGUNAN[_mode].ukuran
+		(kotak.mesh as BoxMesh).size = Vector3(ukuran, 2.0, ukuran)
+		kotak.position = daftar[i] + Vector3(0, 1.0, 0)
+		var boleh := tempat_boleh(dunia.pemain(), _mode, daftar[i])
+		if boleh:
+			var biaya := biaya_bangunan(dunia.pemain(), _mode)
+			boleh = biaya.keys().all(func(k: String) -> bool: return sisa[k] >= biaya[k])
+			if boleh:
+				for k in biaya:
+					sisa[k] -= biaya[k]
+		kotak.material_override = _bahan_hijau if boleh else _bahan_merah
 
 
 # --- Tiap frame fisika ------------------------------------------------------

@@ -30,6 +30,7 @@ func _jalankan() -> void:
 	await _uji_dirikan()
 	await _uji_latih()
 	await _uji_tembok()
+	await _uji_input()
 	print("GAGAL: %d" % _gagal if _gagal else "SEMUA LULUS")
 	quit(1 if _gagal else 0)
 
@@ -55,7 +56,9 @@ func _uji_dirikan() -> void:
 	rumah.kena(100)
 	var luka := rumah.hp
 	var pekerja: Array[Unit] = [warga[0]]
-	_markas._tugaskan(pekerja, tim, [rumah])
+	var ditangani: bool = _dunia.penangan_perintah.any(
+		func(p: Callable) -> bool: return p.call(pekerja, rumah.position))
+	_cek(ditangani, "klik kanan bangunan rusak ditangani")
 	await _sampai(func() -> bool: return rumah.hp >= rumah.hp_maks, 30)
 	_cek(rumah.hp > luka and rumah.hp >= rumah.hp_maks, "diperbaiki sampai penuh")
 
@@ -139,7 +142,10 @@ func _uji_tembok() -> void:
 	var prajurit := _dunia.buat_unit("prajurit", tim, Vector3(3, 0, 25))
 	var ruas: Bangunan = tembok[4]
 	_cek(not _markas.naik(prajurit, ruas), "prajurit tidak bisa naik")
-	_cek(_markas.naik(penembak, ruas), "penembak disuruh naik")
+	var pilih: Array[Unit] = [penembak]
+	var ditangani: bool = _dunia.penangan_perintah.any(
+		func(p: Callable) -> bool: return p.call(pilih, ruas.position))
+	_cek(ditangani, "klik kanan tembok dengan penembak ditangani")
 	await _sampai(func() -> bool: return penembak.di_atas != null, 15)
 	_cek(penembak.di_atas == ruas and is_equal_approx(penembak.global_position.y, 2.0), "penembak di atas tembok")
 	await _tunggu(120)
@@ -176,6 +182,71 @@ func _uji_tembok() -> void:
 	penembak.kena(100000)
 	await _tunggu(5)
 	_cek(tim.pop == pop - 1 and _markas.penghuni(tembok[2]) == null, "mati di atas tembok aman")
+
+
+## Klik dan tombol tiruan: input penempatan tidak boleh bocor ke pemilihan unit.
+func _uji_input() -> void:
+	var tim := _dunia.pemain()
+	tim.stok.kayu = 1000
+	for u in _dunia.unit:
+		u.terpilih = false
+	var w: Unit = _warga(tim)[0]
+	w.terpilih = true
+	w.beri_tugas(null)
+	w.berhenti()
+	_utama.kamera.position = Vector3(-24, 0, 36)
+	await _tunggu(3)
+	var layar := root.get_visible_rect().size * 0.5
+	var jumlah := _dunia.bangunan.size()
+	var tujuan := w.tujuan()
+
+	_markas.mulai_taruh("rumah")
+	_tombol(MOUSE_BUTTON_RIGHT, true, layar)
+	_cek(_markas.mode_taruh() == "" and w.tujuan() == tujuan and not w.berjalan, "klik kanan membatalkan tanpa menyuruh jalan")
+
+	_markas.mulai_taruh("rumah")
+	var esc := InputEventKey.new()
+	esc.physical_keycode = KEY_ESCAPE
+	esc.pressed = true
+	root.push_input(esc, true)
+	_cek(_markas.mode_taruh() == "" and w.terpilih, "Esc membatalkan tanpa melepas pilihan")
+
+	_markas.mulai_taruh("rumah")
+	_tombol(MOUSE_BUTTON_LEFT, true, layar)
+	_tombol(MOUSE_BUTTON_LEFT, false, layar)
+	_cek(_dunia.bangunan.size() == jumlah + 1, "klik kiri menaruh bangunan")
+	_cek(w.terpilih and _markas.mode_taruh() == "", "warga tetap terpilih, mode selesai")
+
+	jumlah = _dunia.bangunan.size()
+	tim.stok.batu = 1000
+	_utama.kamera.position = Vector3(24, 0, 36)
+	await _tunggu(3)
+	_markas.mulai_taruh("tembok")
+	_tombol(MOUSE_BUTTON_LEFT, true, layar)
+	var gerak := InputEventMouseMotion.new()
+	gerak.position = layar + Vector2(200, 0)
+	root.push_input(gerak, true)
+	await _tunggu(2)
+	_tombol(MOUSE_BUTTON_LEFT, false, layar + Vector2(200, 0))
+	_cek(_dunia.bangunan.size() >= jumlah + 2, "seret menaruh beberapa ruas (%d)" % (_dunia.bangunan.size() - jumlah))
+
+	var aksi: Array = []
+	for p in _dunia.penyedia_aksi:
+		aksi.append_array(p.call(_utama.pilihan.entitas_terpilih()))
+	_cek(aksi.any(func(a: Dictionary) -> bool: return a.teks.begins_with("Rumah")), "warga punya tombol dirikan")
+	var balai: Array[Entitas] = [_cari("balai_kota", tim)]
+	aksi = []
+	for p in _dunia.penyedia_aksi:
+		aksi.append_array(p.call(balai))
+	_cek(aksi.any(func(a: Dictionary) -> bool: return a.teks.begins_with("Latih Warga")), "balai kota punya tombol latih")
+
+
+func _tombol(tombol: MouseButton, ditekan: bool, posisi: Vector2) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = tombol
+	e.pressed = ditekan
+	e.position = posisi
+	root.push_input(e, true)
 
 
 func _warga(tim: Tim) -> Array[Unit]:
