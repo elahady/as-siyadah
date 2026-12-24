@@ -10,6 +10,7 @@ func _initialize() -> void:
 
 
 func _jalankan() -> void:
+	Sesi.mode_uji = true
 	var utama: Node3D = load("res://skenario/utama.tscn").instantiate()
 	root.add_child(utama)
 	var peta: Peta = utama.peta

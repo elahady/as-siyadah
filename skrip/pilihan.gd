@@ -9,7 +9,11 @@ const JARAK_SLOT_MIN := 1.2
 
 var kamera: KameraRts
 var peta: Peta
-var unit_semua: Array[Unit] = []
+var dunia: Dunia
+var unit_semua: Array[Unit]:
+	get:
+		return dunia.unit.filter(func(u: Unit) -> bool: return u.tim == dunia.pemain())
+var bangunan_terpilih: Bangunan = null
 
 var _awal := Vector2.ZERO
 var _akhir := Vector2.ZERO
@@ -23,6 +27,23 @@ func _ready() -> void:
 
 func terpilih() -> Array[Unit]:
 	return unit_semua.filter(func(u: Unit) -> bool: return u.terpilih)
+
+
+## Semua yang sedang dipilih (unit, atau satu bangunan).
+func entitas_terpilih() -> Array[Entitas]:
+	var hasil: Array[Entitas] = []
+	hasil.append_array(terpilih())
+	if is_instance_valid(bangunan_terpilih) and bangunan_terpilih.hidup:
+		hasil.append(bangunan_terpilih)
+	return hasil
+
+
+func _lepas_semua() -> void:
+	for u in unit_semua:
+		u.terpilih = false
+	if is_instance_valid(bangunan_terpilih):
+		bangunan_terpilih.terpilih = false
+	bangunan_terpilih = null
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -39,14 +60,18 @@ func _unhandled_input(event: InputEvent) -> void:
 				queue_redraw()
 		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 			var titik: Variant = kamera.titik_tanah(event.position)
-			if titik != null:
-				perintah_kelompok(titik)
+			if titik != null and not terpilih().is_empty():
+				var ditangani := dunia.penangan_perintah.any(
+					func(p: Callable) -> bool: return p.call(terpilih(), titik))
+				if not ditangani:
+					for u in terpilih():
+						u.beri_tugas(null)
+					perintah_kelompok(titik)
 	elif event is InputEventMouseMotion and _menahan:
 		_akhir = event.position
 		queue_redraw()
 	elif event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
-		for u in unit_semua:
-			u.terpilih = false
+		_lepas_semua()
 
 
 ## Sebar tujuan dalam barisan menghadap arah gerak, supaya tidak berebut satu titik.
@@ -103,8 +128,7 @@ func _tempat_kosong(ingin: Vector3, terpakai: Array[Vector3]) -> Vector3:
 
 func _pilih(tambah: bool) -> void:
 	if not tambah:
-		for u in unit_semua:
-			u.terpilih = false
+		_lepas_semua()
 	if _awal.distance_to(_akhir) < BATAS_SERET:
 		var kena: Unit = null
 		var jarak := JARAK_KLIK
@@ -115,6 +139,13 @@ func _pilih(tambah: bool) -> void:
 				kena = u
 		if kena:
 			kena.terpilih = not kena.terpilih if tambah else true
+		elif not tambah:
+			var titik: Variant = kamera.titik_tanah(_akhir)
+			if titik != null:
+				for b in dunia.bangunan:
+					if b.tim == dunia.pemain() and b.alas().has_point(Vector2(titik.x, titik.z)):
+						bangunan_terpilih = b
+						b.terpilih = true
 	else:
 		var kotak := Rect2(_awal, _akhir - _awal).abs()
 		for u in unit_semua:

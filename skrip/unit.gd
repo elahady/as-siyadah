@@ -1,8 +1,7 @@
 class_name Unit
-extends Node3D
+extends Entitas
 ## Satu unit: berjalan ke tujuan sambil menghindari rintangan dan unit lain.
 
-const KECEPATAN := 6.0
 const JARAK_SAMPAI := 0.25
 const BATAS_MACET := 1.0  # detik tanpa kemajuan sebelum dianggap sampai
 const JARAK_KEMBALI := 0.9  # terdorong sejauh ini dari tempatnya: jalan balik
@@ -12,16 +11,12 @@ const BATAS_DIAM := 3.0  # detik nyaris tidak berpindah, di mana pun, sebelum me
 const PRIORITAS_DIAM := 0.4
 const PRIORITAS_JALAN := 0.6
 
-var terpilih := false:
-	set(nilai):
-		terpilih = nilai
-		if _cincin:
-			_cincin.visible = nilai
+var laju_maks := 6.0
 var berjalan := false
+var tugas: Tugas = null
 
 var _peta: Peta
 var _agen := NavigationAgent3D.new()
-var _cincin := MeshInstance3D.new()
 var _jarak_terbaik := INF
 var _lama_macet := 0.0
 var _titik_cek := Vector3.ZERO
@@ -31,31 +26,36 @@ var _pos_tinggal := Vector3.INF  # tempat berhenti terakhir
 var _lama_tergeser := 0.0
 
 
-func pasang(peta: Peta, warna: Color) -> void:
+func pasang(peta: Peta, warna: Color, jenis_unit := "prajurit", pemilik: Tim = null) -> void:
 	_peta = peta
-	var badan := CapsuleMesh.new()
-	badan.radius = 0.4
-	badan.height = 1.6
-	_tambah_mesh(badan, Vector3(0, 0.8, 0), warna)
-	var muka := BoxMesh.new()  # penanda arah hadap
-	muka.size = Vector3(0.25, 0.2, 0.3)
-	_tambah_mesh(muka, Vector3(0, 1.2, -0.42), Color(0.95, 0.85, 0.6))
+	jenis = jenis_unit
+	tim = pemilik
+	var d: Dictionary = Data.UNIT[jenis]
+	hp_maks = d.hp
+	hp = hp_maks
+	laju_maks = d.laju
+	radius = 0.9 if jenis in ["tank", "meriam"] else 0.4
 
-	var cincin := TorusMesh.new()
-	cincin.inner_radius = 0.6
-	cincin.outer_radius = 0.75
-	var bahan := StandardMaterial3D.new()
-	bahan.albedo_color = Color(0.3, 1.0, 0.4)
-	bahan.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_cincin.mesh = cincin
-	_cincin.material_override = bahan
-	_cincin.position.y = 0.05
-	_cincin.visible = false
-	add_child(_cincin)
+	if jenis in ["tank", "meriam"]:
+		var lambung := BoxMesh.new()
+		lambung.size = Vector3(1.2, 0.7, 1.6)
+		_tambah_mesh(lambung, Vector3(0, 0.45, 0), warna)
+		var laras := BoxMesh.new()
+		laras.size = Vector3(0.2, 0.2, 1.4 if jenis == "tank" else 2.0)
+		_tambah_mesh(laras, Vector3(0, 0.95, -0.7), Color(0.2, 0.2, 0.2))
+	else:
+		var badan := CapsuleMesh.new()
+		badan.radius = 0.4 if jenis != "warga" else 0.33
+		badan.height = 1.6 if jenis != "warga" else 1.3
+		_tambah_mesh(badan, Vector3(0, badan.height * 0.5, 0), warna if jenis != "warga" else warna.lightened(0.45))
+		var muka := BoxMesh.new()  # penanda arah hadap
+		muka.size = Vector3(0.25, 0.2, 0.3 if jenis != "penembak" else 0.8)
+		_tambah_mesh(muka, Vector3(0, badan.height * 0.75, -0.42), Color(0.95, 0.85, 0.6))
+	_buat_cincin(maxf(0.6, radius))
 
 	_agen.radius = 0.55
 	_agen.path_height_offset = Peta.TINGGI_JALUR
-	_agen.max_speed = KECEPATAN
+	_agen.max_speed = laju_maks
 	_agen.path_desired_distance = 0.6
 	_agen.path_max_distance = 1.2  # terdorong sejauh ini: hitung ulang jalur
 	_agen.avoidance_priority = PRIORITAS_DIAM
@@ -65,6 +65,18 @@ func pasang(peta: Peta, warna: Color) -> void:
 	_agen.time_horizon_agents = 0.6
 	add_child(_agen)
 	_agen.velocity_computed.connect(_geser)
+
+
+## Ganti pekerjaan; null = tidak ada.
+func beri_tugas(baru: Tugas) -> void:
+	tugas = baru
+
+
+func berhenti() -> void:
+	berjalan = false
+	_agen.avoidance_priority = PRIORITAS_DIAM
+	_pos_tinggal = global_position
+	_lama_tergeser = 0.0
 
 
 func perintah_jalan(tujuan: Vector3) -> void:
@@ -82,6 +94,8 @@ func tujuan() -> Vector3:
 
 
 func _physics_process(delta: float) -> void:
+	if tugas and not tugas.jalankan(self, delta):
+		tugas = null
 	var laju := Vector3.ZERO
 	if berjalan:
 		var sisa := _datar(_agen.target_position - global_position).length()
@@ -103,14 +117,11 @@ func _physics_process(delta: float) -> void:
 		# Berhenti bila sampai, atau terhalang teman di dekat tujuan.
 		if sisa <= JARAK_SAMPAI or _lama_diam > BATAS_DIAM \
 				or (_lama_macet > BATAS_MACET and sisa < 1.5):
-			berjalan = false
-			_agen.avoidance_priority = PRIORITAS_DIAM
-			_pos_tinggal = global_position
-			_lama_tergeser = 0.0
+			berhenti()
 		else:
 			var berikut := _agen.get_next_path_position()
 			var arah := _datar(berikut - global_position)
-			laju = arah.normalized() * minf(KECEPATAN, sisa / delta)
+			laju = arah.normalized() * minf(laju_maks, sisa / delta)
 	elif _pos_tinggal != Vector3.INF:
 		if global_position.distance_to(_pos_tinggal) > JARAK_KEMBALI:
 			_lama_tergeser += delta
@@ -135,12 +146,3 @@ func _geser(laju: Vector3) -> void:
 func _datar(v: Vector3) -> Vector3:
 	return Vector3(v.x, 0.0, v.z)
 
-
-func _tambah_mesh(mesh: Mesh, posisi: Vector3, warna: Color) -> void:
-	var bahan := StandardMaterial3D.new()
-	bahan.albedo_color = warna
-	var node := MeshInstance3D.new()
-	node.mesh = mesh
-	node.material_override = bahan
-	node.position = posisi
-	add_child(node)

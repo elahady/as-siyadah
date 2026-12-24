@@ -24,6 +24,28 @@ func _ready() -> void:
 	_panggang_navmesh()
 
 
+var _perlu_panggang := false
+
+
+func tambah_rintangan(r: Rect2) -> void:
+	rintangan.append(r)
+	_minta_panggang()
+
+
+func hapus_rintangan(r: Rect2) -> void:
+	rintangan.erase(r)
+	_minta_panggang()
+
+
+## Panggang sekali di akhir frame walau banyak bangunan berubah.
+func _minta_panggang() -> void:
+	if not _perlu_panggang:
+		_perlu_panggang = true
+		(func() -> void:
+			_perlu_panggang = false
+			_panggang_navmesh()).call_deferred()
+
+
 ## Titik terdekat yang bisa diinjak unit.
 func titik_jalan(titik: Vector3) -> Vector3:
 	return NavigationServer3D.map_get_closest_point(get_navigation_map(), titik)

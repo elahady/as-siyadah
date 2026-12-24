@@ -32,7 +32,7 @@ Polanya terinspirasi dari Age of Empires IV. Nama, gambar, bangunan, peta, suara
 - Tiap daerah punya peradaban sendiri yang diilhami cerita daerahnya.
 - Merebut daerah berarti teknologi daerah itu ikut menjadi milik pemain.
 - Pemain juga bisa meriset sendiri teknologi baru.
-- Sumber daya melekat pada tiap kota.
+- Sumber daya melekat pada tiap kota: bahan pokok (pangan, kayu, emas, batu, minyak, uranium) untuk membayar, dan komoditas khas daerah yang membuka bonus saat daerahnya direbut.
 - Lawan juga meriset, dan yang tersisa bersekutu ketika pemain terlalu besar.
 - Kota yang sudah direbut mengirim hasilnya sebagai bekal awal pertempuran berikutnya. Di peta pertempuran, warga tetap mengumpulkan bahan seperti di Age of Empires IV.
 - Utsmaniyah, Bizantium, Mongol, Jepang, China, dan lainnya muncul saat ekspansi ke dunia.
