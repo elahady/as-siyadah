@@ -1,14 +1,18 @@
 # Status pengerjaan
 
-Diperbarui 24 Desember 2026.
+Diperbarui 24 Desember 2026 (sesudah tahap 9 digabung).
 
 ## Sudah di `main`
 
-Tahap 2 sampai 8 dan tahap 10 bagian pertama sudah digabung; enam uji di `uji/` lulus. Catatan rinci ada di `docs/status/`. Belum dicoba pemilik dan belum diseimbangkan.
+Tahap 2 sampai 10 (bagian pertama kampanye) sudah digabung. Semua delapan uji di `uji/` lulus di hasil gabungan (24 Desember 2026, 18:5x): tahap1, ekonomi, markas, tempur, lawan, peradaban, tampilan. Catatan rinci ada di `docs/status/`.
 
-## Sedang dikerjakan
+Belum dicoba pemilik (tampilan, suara, musik belum dilihat atau didengar manusia) dan belum diseimbangkan: pemain yang diam kalah sekitar 30 detik setelah gelombang pertama, bahan lawan menumpuk di permainan panjang.
 
-Tahap 9 (tampilan dan suara) di branch `tahap-9-tampilan`, catatan di `docs/status/tahap-9.md`. Setelah itu digabung dan README diperbarui.
+## Berikutnya
+
+1. Pemilik mencoba permainan (`mainkan.bat`) dan memberi masukan.
+2. Setel keseimbangan, sempurnakan model, gerak warga di minyak dan uranium, penembak lawan di tembok.
+3. Perbarui README.
 
 ## Kalau sesi pengerjaan terputus
 
