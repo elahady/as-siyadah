@@ -36,7 +36,7 @@ namespace AsSiyadah.Tampilan
             c.allowHDR = true;
             float sudut = 52f * Mathf.Deg2Rad, jarak = 30f;
             kam.transform.position = new Vector3(0f, Mathf.Sin(sudut), Mathf.Cos(sudut)) * jarak;
-            kam.transform.rotation = Quaternion.Euler(52f, 0f, 0f);
+            kam.transform.rotation = Quaternion.LookRotation(-kam.transform.position.normalized, Vector3.up);   // menghadap titik (0,0,0), ke arah -Z dan turun 52 derajat
             var dataKam = kam.AddComponent<UniversalAdditionalCameraData>();
             dataKam.renderPostProcessing = true;
             dataKam.antialiasing = AntialiasingMode.None;
@@ -101,6 +101,7 @@ namespace AsSiyadah.Tampilan
             // penguji
             var peng = new GameObject("Penguji").AddComponent<UjiBeban>();
             peng.prefabPrajurit = AssetDatabase.LoadAssetAtPath<GameObject>(PembangunAset.PathPrefab);
+            peng.prefabPrajuritRingan = AssetDatabase.LoadAssetAtPath<GameObject>(PembangunAset.PathPrefabRingan);
             peng.kamera = c;
 
             EditorSceneManager.SaveScene(adegan, PathAdegan);

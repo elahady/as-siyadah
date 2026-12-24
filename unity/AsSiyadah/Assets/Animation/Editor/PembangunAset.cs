@@ -21,6 +21,13 @@ namespace AsSiyadah.Tampilan
         public const string PathPrefab = "Assets/Prefabs/Prajurit/Prajurit.prefab";
 
         // nama take di FBX (nama aksi Blender, diawali nama rangka) -> nama klip di Unity, berulang?, jumlah bingkai yang dibuang di ujung
+        // jalur aktif (model penuh atau model ringan)
+        static string aFbx = Fbx, aFolderTekstur = FolderTekstur, aController = PathController, aPrefab = PathPrefab;
+        static string aSeragam = "Seragam", aNamaPrefab = "Prajurit", aAtlas = "PrajuritAtlas";
+
+        public const string FbxRingan = "Assets/Models/Prajurit/prajurit-ringan.fbx";
+        public const string PathPrefabRingan = "Assets/Prefabs/Prajurit/PrajuritRingan.prefab";
+
         static readonly (string take, string nama, bool ulang, int buangAkhir)[] Klip =
         {
             ("Rangka|Diam-loop", "Diam", true, 1),    // bingkai terakhir = bingkai pertama (siklus penuh), dibuang agar tidak tersendat
@@ -29,42 +36,55 @@ namespace AsSiyadah.Tampilan
             ("Rangka|Mati", "Mati", false, 0),
         };
 
-        public static string Bangun()
+        /// <summary>Model ringan (hasil Blender --segiempat 2400 --gabung): satu mesh, dua submesh, ±4,8 ribu segitiga.</summary>
+        public static string BangunRingan()
+        {
+            aFbx = FbxRingan; aFolderTekstur = "Assets/Models/Prajurit/TeksturRingan";
+            aController = "Assets/Animation/PrajuritRinganAnim.controller"; aPrefab = PathPrefabRingan;
+            aSeragam = "Seragam_Ringan"; aNamaPrefab = "PrajuritRingan"; aAtlas = "PrajuritRinganAtlas";
+            try { return Jalankan(); }
+            finally { aFbx = Fbx; aFolderTekstur = FolderTekstur; aController = PathController; aPrefab = PathPrefab; aSeragam = "Seragam"; aNamaPrefab = "Prajurit"; aAtlas = "PrajuritAtlas"; }
+        }
+
+        public static string Bangun() { return Jalankan(); }
+
+        static string Jalankan()
         {
             var log = new System.Text.StringBuilder();
-            Directory.CreateDirectory(FolderTekstur);
+            Directory.CreateDirectory(aFolderTekstur);
             Directory.CreateDirectory(FolderMaterial);
             Directory.CreateDirectory("Assets/Animation");
             Directory.CreateDirectory("Assets/Prefabs/Prajurit");
 
-            AssetDatabase.ImportAsset(Fbx, ImportAssetOptions.ForceUpdate);
+            AssetDatabase.ImportAsset(aFbx, ImportAssetOptions.ForceUpdate);
             EkstrakTekstur(log);
-            var seragam = BuatMaterial("Seragam", log);
+            var seragam = BuatMaterial(aSeragam, log);
             var tim = BuatMaterial("WARNA_TIM", log);
             AturImpor(seragam, tim, log);
             var kontrol = BuatController(log);
             BuatPrefab(kontrol, log);
             AssetDatabase.SaveAssets();
-            AssetDatabase.ImportAsset(PathPrefab, ImportAssetOptions.ForceUpdate);
+            AssetDatabase.ImportAsset(aPrefab, ImportAssetOptions.ForceUpdate);
             AssetDatabase.Refresh();
             return log.ToString();
         }
 
         static void EkstrakTekstur(System.Text.StringBuilder log)
         {
-            var tujuan = FolderTekstur + "/PrajuritAtlas.png";
+            var tujuan = aFolderTekstur + "/" + aAtlas + ".png";
             if (!File.Exists(tujuan))
             {
                 // Atlas tertanam di FBX. FBX dari Blender menamai berkasnya "prajurit.fbm" (tanpa ekstensi), jadi ekstrak ke
                 // folder sementara, salin byte-nya sebagai PNG biasa, lalu hapus hasil ekstraknya.
                 var sementara = "Assets/Models/Prajurit/_ekstrak";
                 Directory.CreateDirectory(sementara);
-                var imp = (ModelImporter)AssetImporter.GetAtPath(Fbx);
+                var imp = (ModelImporter)AssetImporter.GetAtPath(aFbx);
                 bool ok = imp.ExtractTextures(sementara);
                 AssetDatabase.Refresh();
                 string sumber = null;
                 foreach (var f in Directory.GetFiles(sementara)) if (!f.EndsWith(".meta")) sumber = f;
                 log.AppendLine("ExtractTextures: " + ok + " -> " + sumber);
+                Directory.CreateDirectory(aFolderTekstur);
                 if (sumber != null) File.Copy(sumber, tujuan, true);
                 AssetDatabase.DeleteAsset(sementara);
                 AssetDatabase.Refresh();
@@ -83,7 +103,7 @@ namespace AsSiyadah.Tampilan
 
         static Texture2D Atlas()
         {
-            foreach (var f in Directory.GetFiles(FolderTekstur, "*.png"))
+            foreach (var f in Directory.GetFiles(aFolderTekstur, "*.png"))
                 return AssetDatabase.LoadAssetAtPath<Texture2D>(f.Replace('\\', '/'));
             return null;
         }
@@ -100,7 +120,7 @@ namespace AsSiyadah.Tampilan
             m.enableInstancing = true;
             m.SetFloat("_Metallic", 0f);
             m.SetFloat("_Smoothness", 0.12f);
-            if (nama == "Seragam")
+            if (nama != "WARNA_TIM")
             {
                 m.SetTexture("_BaseMap", Atlas());
                 m.SetColor("_BaseColor", Color.white);
@@ -118,7 +138,7 @@ namespace AsSiyadah.Tampilan
 
         static void AturImpor(Material seragam, Material tim, System.Text.StringBuilder log)
         {
-            var imp = (ModelImporter)AssetImporter.GetAtPath(Fbx);
+            var imp = (ModelImporter)AssetImporter.GetAtPath(aFbx);
             imp.globalScale = 1f;
             imp.useFileScale = true;
             imp.importBlendShapes = false;
@@ -171,8 +191,8 @@ namespace AsSiyadah.Tampilan
 
         static AnimatorController BuatController(System.Text.StringBuilder log)
         {
-            if (File.Exists(PathController)) AssetDatabase.DeleteAsset(PathController);
-            var c = AnimatorController.CreateAnimatorControllerAtPath(PathController);
+            if (File.Exists(aController)) AssetDatabase.DeleteAsset(aController);
+            var c = AnimatorController.CreateAnimatorControllerAtPath(aController);
             c.AddParameter("Laju", AnimatorControllerParameterType.Float);
             c.AddParameter("Serang", AnimatorControllerParameterType.Trigger);
             c.AddParameter("Mati", AnimatorControllerParameterType.Trigger);
@@ -180,7 +200,7 @@ namespace AsSiyadah.Tampilan
             c.AddParameter(new AnimatorControllerParameter { name = "KecepatanSerang", type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
 
             var klip = new Dictionary<string, AnimationClip>();
-            foreach (var o in AssetDatabase.LoadAllAssetsAtPath(Fbx))
+            foreach (var o in AssetDatabase.LoadAllAssetsAtPath(aFbx))
                 if (o is AnimationClip ac && !ac.name.StartsWith("__preview__")) klip[ac.name] = ac;
 
             var sm = c.layers[0].stateMachine;
@@ -234,23 +254,23 @@ namespace AsSiyadah.Tampilan
             tm.AddCondition(AnimatorConditionMode.If, 0, "Mati");
 
             EditorUtility.SetDirty(c);
-            log.AppendLine("Controller: " + PathController + " klip: " + string.Join(",", klip.Keys));
+            log.AppendLine("Controller: " + aController + " klip: " + string.Join(",", klip.Keys));
             return c;
         }
 
         static void BuatPrefab(AnimatorController kontrol, System.Text.StringBuilder log)
         {
-            var model = AssetDatabase.LoadAssetAtPath<GameObject>(Fbx);
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(aFbx);
             var go = (GameObject)PrefabUtility.InstantiatePrefab(model);
-            go.name = "Prajurit";
+            go.name = aNamaPrefab;
             var an = go.GetComponent<Animator>();
             if (an == null) an = go.AddComponent<Animator>();
             an.runtimeAnimatorController = kontrol;
             an.applyRootMotion = false;
-            an.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+            an.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             if (an.avatar == null)
             {
-                foreach (var o in AssetDatabase.LoadAllAssetsAtPath(Fbx))
+                foreach (var o in AssetDatabase.LoadAllAssetsAtPath(aFbx))
                     if (o is Avatar av) an.avatar = av;
             }
             if (go.GetComponent<PengendaliAnimasi>() == null) go.AddComponent<PengendaliAnimasi>();
@@ -264,9 +284,9 @@ namespace AsSiyadah.Tampilan
                 r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
                 r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
             }
-            PrefabUtility.SaveAsPrefabAsset(go, PathPrefab);
+            PrefabUtility.SaveAsPrefabAsset(go, aPrefab);
             Object.DestroyImmediate(go);
-            log.AppendLine("Prefab: " + PathPrefab);
+            log.AppendLine("Prefab: " + aPrefab);
         }
     }
 }

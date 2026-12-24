@@ -22,6 +22,8 @@ namespace AsSiyadah.Uji
     ///   -uji-varian a,b+c         daftar varian optimasi (lihat <see cref="TerapkanVarian"/>)
     ///   -uji-durasi 10 -uji-panas 3   detik ukur dan pemanasan
     ///   -uji-foto &lt;folder&gt;        simpan tangkapan layar tiap pengukuran
+    ///   -uji-layar                di Editor: ukur lewat jendela Game (bukan RenderTexture)
+    ///   -uji-model penuh|ringan   prefab yang dipakai (ringan = mesh digabung dan segitiga lebih sedikit)
     /// </summary>
     [DisallowMultipleComponent]
     public class UjiBeban : MonoBehaviour
@@ -65,6 +67,7 @@ namespace AsSiyadah.Uji
         string folderFoto;
         RenderTexture rtUji;
         bool animBerjenjang;
+        bool layarEditor;   // -uji-layar: di Editor ukur lewat jendela Game apa adanya (bukan RenderTexture)
         float[] sampel = new float[40000];
         int jumlahSampel;
         bool merekam;
@@ -112,6 +115,8 @@ namespace AsSiyadah.Uji
             var v = Arg("-uji-varian", null);
             if (v != null) varianUji = v.Split(',');
 
+            if (Arg("-uji-model", "penuh") == "ringan" && prefabPrajuritRingan != null) prefabPrajurit = prefabPrajuritRingan;
+            layarEditor = Array.IndexOf(args, "-uji-layar") >= 0;
             Application.targetFrameRate = -1;
             QualitySettings.vSyncCount = 0;
             urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
@@ -280,10 +285,9 @@ namespace AsSiyadah.Uji
         ///   bayangan-ringan     2 kaskade, jarak 35 m, bayangan keras, peta 1024
         ///   tanpa-bayangan-unit unit tidak melempar bayangan (tetap menerima)
         ///   anim-berjenjang     Animator unit jauh diperbarui tiap 2 atau 4 bingkai (Animator.Update manual)
-        ///   anim-jarak-culling  Animator.cullingMode = CullCompletely (tidak berpengaruh bila semua unit terlihat)
+        ///   anim-jarak-culling  Animator.cullingMode = CullCompletely (hanya berarti bila ada unit di luar layar)
         ///   skin-2tulang        QualitySettings.skinWeights = 2
         ///   tanpa-pascaproses   matikan Volume (tonemapping + bloom)
-        ///   model-ringan        pakai prefabPrajuritRingan (mesh digabung dan atau segitiga lebih sedikit)
         /// </summary>
         void TerapkanVarian(string varian)
         {
@@ -298,7 +302,7 @@ namespace AsSiyadah.Uji
             AturAnimBerjenjang(false);
             for (int i = 0; i < jumlahJumlah; i++)
             {
-                if (unit[i].an != null) unit[i].an.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+                if (unit[i].an != null) unit[i].an.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                 foreach (var r in rendererUnit[i]) r.shadowCastingMode = ShadowCastingMode.On;
             }
             foreach (var v in FindObjectsByType<Volume>()) v.enabled = true;
@@ -383,6 +387,7 @@ namespace AsSiyadah.Uji
         {
 #if UNITY_EDITOR
             // Editor: render ke RenderTexture sebesar resolusi uji (jendela Game tidak bisa diatur dari kode)
+            if (layarEditor) { yield return new WaitForSecondsRealtime(0.5f); yield break; }
             if (rtUji != null) { kamera.targetTexture = null; rtUji.Release(); Destroy(rtUji); }
             rtUji = new RenderTexture(res.x, res.y, 24, RenderTextureFormat.Default) { name = "RT-uji" };
             kamera.targetTexture = rtUji;

@@ -19,6 +19,8 @@ ARGV = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OUT = ARGV[ARGV.index("--render") + 1] if "--render" in ARGV else None
 GLB = ARGV[ARGV.index("--glb") + 1] if "--glb" in ARGV else None
 FBX = ARGV[ARGV.index("--fbx") + 1] if "--fbx" in ARGV else None   # untuk Unity
+SEGIEMPAT = int(ARGV[ARGV.index("--segiempat") + 1]) if "--segiempat" in ARGV else 6800   # sasaran jumlah segiempat badan (6800 = model penuh, ~13,6 ribu segitiga)
+GABUNG = "--gabung" in ARGV   # FBX: gabung semua mesh jadi satu SkinnedMeshRenderer (2 submesh: Seragam dan WARNA_TIM)
 SKRIP = next((sys.argv[i + 1] for i, a in enumerate(sys.argv) if a in ("-P", "--python")), None)
 HERE = os.path.dirname(os.path.abspath(SKRIP)) if SKRIP else os.getcwd()
 ACUAN = os.path.join(HERE, "acuan")
@@ -219,7 +221,7 @@ ls.iterations = 28
 ls.lambda_factor = 0.6
 ls.use_volume_preserve = True
 terapkan(badan)
-sasaran = 6800
+sasaran = SEGIEMPAT
 dm = badan.modifiers.new("Sederhana", "DECIMATE")
 dm.ratio = min(1.0, sasaran / max(1, len(badan.data.polygons)))
 terapkan(badan)
@@ -573,6 +575,13 @@ if FBX:
     # Perbaikan yang diuji (24 Des 2026): putar objek akar (rangka; mesh adalah anaknya) 180 derajat pada sumbu Z
     # sebelum ekspor, sehingga di Unity model menghadap +Z pada rotasi identitas. Sesudah ekspor putaran dikembalikan.
     from mathutils import Matrix
+    if GABUNG:
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in scene.objects:
+            if o.type == "MESH":
+                o.select_set(True)
+        bpy.context.view_layer.objects.active = badan
+        bpy.ops.object.join()
     akar_objek = [o for o in scene.objects if o.parent is None and o.type in {"ARMATURE", "MESH"}]
     for o in akar_objek:
         o.matrix_world = Matrix.Rotation(math.pi, 4, "Z") @ o.matrix_world
