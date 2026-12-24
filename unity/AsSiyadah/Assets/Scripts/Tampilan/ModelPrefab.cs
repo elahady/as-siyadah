@@ -1,0 +1,79 @@
+using System;
+using System.Collections.Generic;
+using AsSiyadah.Kontrak;
+using UnityEngine;
+
+namespace AsSiyadah.Tampilan
+{
+    /// <summary>
+    /// Model unit dari Blender (prefab). Bila ada <c>Resources/Unit/&lt;Jenis&gt;.prefab</c>, modul tampilan memasangnya
+    /// menggantikan <c>ModelUnit</c> prosedural untuk jenis itu (padanan model_glb.gd).
+    /// Kontrak prefab: menghadap +Z, kaki di y = 0; komponen yang mengimplementasi <see cref="IWarnaTim"/> mewarnai bagian tim;
+    /// komponen yang mengimplementasi <see cref="IAnimasiWujud"/> menggerakkan: <c>SetLaju</c> tiap bingkai,
+    /// <c>Serang(lama)</c> saat serangan baru, <c>Mati()</c> pada bangkai.
+    /// </summary>
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+    public static class ModelPrefab
+    {
+        private static Func<string, GameObject> _pemuat = Muat;
+        private static readonly Dictionary<string, GameObject> _cache = new Dictionary<string, GameObject>();
+
+        /// <summary>
+        /// Pemuat prefab menurut jenis (bawaan: <c>Resources.Load&lt;GameObject&gt;("Unit/" + jenis)</c>). Uji boleh mengganti
+        /// dengan prefab tiruan di memori; mengganti membersihkan cache.
+        /// </summary>
+        public static Func<string, GameObject> Pemuat
+        {
+            get => _pemuat;
+            set
+            {
+                _pemuat = value ?? Muat;
+                _cache.Clear();
+            }
+        }
+
+        private static GameObject Muat(string jenis) => Resources.Load<GameObject>("Unit/" + jenis);
+
+        /// <summary>Prefab untuk jenis itu atau null (hasil, termasuk "tidak ada", disimpan supaya tidak mencari berulang).</summary>
+        public static GameObject Cari(string jenis)
+        {
+            if (string.IsNullOrEmpty(jenis)) return null;
+            if (!_cache.TryGetValue(jenis, out var p))
+            {
+                p = _pemuat(jenis);
+                _cache[jenis] = p;
+            }
+            return p;
+        }
+
+        public static bool Ada(string jenis) => Cari(jenis) != null;
+
+        /// <summary>Bersihkan cache (mis. setelah memasang prefab baru saat jalan).</summary>
+        public static void Lupakan() => _cache.Clear();
+
+        /// <summary>
+        /// Instans baru model bernama "Wujud", sudah diwarnai lewat semua <see cref="IWarnaTim"/>. Induk diatur pemanggil.
+        /// Null bila jenis itu tidak punya prefab.
+        /// </summary>
+        public static GameObject Buat(string jenis, Color warna)
+        {
+            var prefab = Cari(jenis);
+            if (prefab == null) return null;
+            var go = UnityEngine.Object.Instantiate(prefab);
+            go.name = "Wujud";
+            go.SetActive(true);
+            var warnaTim = go.GetComponentsInChildren<IWarnaTim>(true);
+            for (int i = 0; i < warnaTim.Length; i++) warnaTim[i].Atur(warna);
+            return go;
+        }
+
+        /// <summary>Pengendali animasi pertama pada instans (atau null bila prefab tak punya).</summary>
+        public static IAnimasiWujud Animasi(GameObject wujud)
+        {
+            var semua = wujud.GetComponentsInChildren<MonoBehaviour>(true);
+            for (int i = 0; i < semua.Length; i++)
+                if (semua[i] is IAnimasiWujud a) return a;
+            return null;
+        }
+    }
+}
