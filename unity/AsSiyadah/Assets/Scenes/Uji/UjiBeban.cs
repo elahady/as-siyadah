@@ -22,6 +22,7 @@ namespace AsSiyadah.Uji
     ///   -uji-varian a,b+c         daftar varian optimasi (lihat <see cref="TerapkanVarian"/>)
     ///   -uji-durasi 10 -uji-panas 3   detik ukur dan pemanasan
     ///   -uji-foto &lt;folder&gt;        simpan tangkapan layar tiap pengukuran
+    ///   -uji-maks 400             jumlah maksimum unit yang dibuat (naikkan bila -uji-n lebih besar)
     ///   -uji-layar                di Editor: ukur lewat jendela Game (bukan RenderTexture)
     ///   -uji-model penuh|ringan   prefab yang dipakai (ringan = mesh digabung dan segitiga lebih sedikit)
     /// </summary>
@@ -117,6 +118,7 @@ namespace AsSiyadah.Uji
 
             if (Arg("-uji-model", "penuh") == "ringan" && prefabPrajuritRingan != null) prefabPrajurit = prefabPrajuritRingan;
             layarEditor = Array.IndexOf(args, "-uji-layar") >= 0;
+            jumlahJumlah = int.Parse(Arg("-uji-maks", jumlahJumlah.ToString()));
             Application.targetFrameRate = -1;
             QualitySettings.vSyncCount = 0;
             urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
