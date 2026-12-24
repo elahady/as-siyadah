@@ -14,6 +14,14 @@ const PRIORITAS_JALAN := 0.6
 var laju_maks := 6.0
 var berjalan := false
 var tugas: Tugas = null
+## Ruas tembok yang sedang dinaiki (null = di tanah). Diatur modul markas.
+var di_atas: Bangunan = null
+
+const TINGGI_TEMBOK := 2.0
+const BONUS_JANGKAUAN := 4.0
+const LUKA_DI_TEMBOK := 0.5  # pengali luka yang diterima
+
+var _pijakan := Vector3.ZERO  # tempat naik; turun selalu ke sisi itu
 
 var _peta: Peta
 var _agen := NavigationAgent3D.new()
@@ -72,6 +80,34 @@ func beri_tugas(baru: Tugas) -> void:
 	tugas = baru
 
 
+## Jangkauan serang saat ini, termasuk bonus di atas tembok.
+func jangkauan() -> float:
+	return Data.UNIT[jenis].jangkauan + (BONUS_JANGKAUAN if di_atas != null else 0.0)
+
+
+func kena(luka: float) -> void:
+	super.kena(luka * (LUKA_DI_TEMBOK if di_atas != null else 1.0))
+
+
+func naik(tembok: Bangunan) -> void:
+	berhenti()
+	_pijakan = global_position
+	di_atas = tembok
+	_agen.avoidance_enabled = false
+	_pos_tinggal = Vector3.INF
+	global_position = Vector3(tembok.global_position.x, TINGGI_TEMBOK, tembok.global_position.z)
+
+
+func turun() -> void:
+	if di_atas == null:
+		return
+	di_atas = null
+	var titik := _peta.titik_jalan(_pijakan)
+	global_position = Vector3(titik.x, 0.0, titik.z)
+	_agen.avoidance_enabled = true
+	berhenti()
+
+
 func berhenti() -> void:
 	berjalan = false
 	_agen.avoidance_priority = PRIORITAS_DIAM
@@ -79,7 +115,12 @@ func berhenti() -> void:
 	_lama_tergeser = 0.0
 
 
+## Di atas tembok: perintah jalan biasa membuat turun dulu; tugas (mis. serang) tidak bisa menariknya turun.
 func perintah_jalan(tujuan: Vector3) -> void:
+	if di_atas != null:
+		if tugas:
+			return
+		turun()
 	_agen.target_position = _peta.titik_jalan(tujuan)
 	_jarak_terbaik = INF
 	_lama_macet = 0.0
@@ -96,6 +137,8 @@ func tujuan() -> Vector3:
 func _physics_process(delta: float) -> void:
 	if tugas and not tugas.jalankan(self, delta):
 		tugas = null
+	if di_atas != null:
+		return
 	var laju := Vector3.ZERO
 	if berjalan:
 		var sisa := _datar(_agen.target_position - global_position).length()
@@ -134,6 +177,8 @@ func _physics_process(delta: float) -> void:
 
 func _geser(laju: Vector3) -> void:
 	laju = _datar(laju)
+	if di_atas != null:
+		return
 	if laju.length() < 0.05:
 		return
 	var baru := global_position + laju * get_physics_process_delta_time()

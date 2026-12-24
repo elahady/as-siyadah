@@ -29,6 +29,7 @@ func _jalankan() -> void:
 	await _tunggu(10)
 	await _uji_dirikan()
 	await _uji_latih()
+	await _uji_tembok()
 	print("GAGAL: %d" % _gagal if _gagal else "SEMUA LULUS")
 	quit(1 if _gagal else 0)
 
@@ -117,6 +118,64 @@ func _uji_latih() -> void:
 	barak.kena(100000)
 	_cek(lawan.stok.pangan == pangan_lawan + 60, "barak hancur: biaya antrean kembali")
 	await physics_frame
+
+
+func _uji_tembok() -> void:
+	var tim := _dunia.pemain()
+	tim.stok.batu = 1000
+	var batu: int = tim.stok.batu
+	var warga := _warga(tim)
+	var tembok: Array[Bangunan] = _markas.dirikan_tembok(tim, Vector3(-8, 0, 20), Vector3(8, 0, 20), warga)
+	_cek(tembok.size() == 9 and batu - tim.stok.batu == 180, "tembok 9 ruas, 180 batu (%d ruas)" % tembok.size())
+	var miring: Array[Vector3] = _markas.petak_tembok(Vector3.ZERO, Vector3(8, 0, 6))
+	var rapat := true
+	for i in range(1, miring.size()):
+		rapat = rapat and is_equal_approx(miring[i].distance_to(miring[i - 1]), 2.0)
+	_cek(rapat and miring.size() == 8, "tembok miring tidak bercelah")
+	await _sampai(func() -> bool: return tembok.all(func(b: Bangunan) -> bool: return b.selesai()), 90)
+	_cek(tembok.all(func(b: Bangunan) -> bool: return b.selesai()), "warga menyelesaikan seluruh tembok")
+
+	var penembak := _dunia.buat_unit("penembak", tim, Vector3(0, 0, 25))
+	var prajurit := _dunia.buat_unit("prajurit", tim, Vector3(3, 0, 25))
+	var ruas: Bangunan = tembok[4]
+	_cek(not _markas.naik(prajurit, ruas), "prajurit tidak bisa naik")
+	_cek(_markas.naik(penembak, ruas), "penembak disuruh naik")
+	await _sampai(func() -> bool: return penembak.di_atas != null, 15)
+	_cek(penembak.di_atas == ruas and is_equal_approx(penembak.global_position.y, 2.0), "penembak di atas tembok")
+	await _tunggu(120)
+	_cek(penembak.di_atas == ruas and is_equal_approx(penembak.global_position.y, 2.0), "tetap di atas")
+	_cek(penembak.jangkauan() > Data.UNIT.penembak.jangkauan, "jangkauan bertambah")
+	var hp := penembak.hp
+	penembak.kena(10)
+	_cek(is_equal_approx(hp - penembak.hp, 5.0), "luka berkurang separuh")
+
+	var penembak2 := _dunia.buat_unit("penembak", tim, Vector3(0, 0, 25))
+	_cek(not _markas.naik(penembak2, ruas), "satu ruas satu penembak")
+
+	penembak.beri_tugas(Tugas.new())
+	penembak.perintah_jalan(Vector3(0, 0, 30))
+	_cek(penembak.di_atas == ruas, "tugas lain tidak menariknya turun")
+	penembak.beri_tugas(null)
+	penembak.perintah_jalan(Vector3(0, 0, 30))
+	_cek(penembak.di_atas == null and is_zero_approx(penembak.global_position.y), "perintah jalan: turun")
+	_cek(penembak.global_position.z > 20.5, "turun di sisi tempat naik")
+	await _sampai(func() -> bool: return not penembak.berjalan, 15)
+	_cek(penembak.global_position.distance_to(Vector3(0, 0, 30)) < 2.0, "berjalan sesudah turun")
+
+	_markas.naik(penembak, ruas)
+	await _sampai(func() -> bool: return penembak.di_atas != null, 15)
+	hp = penembak.hp
+	ruas.kena(100000)
+	_cek(penembak.hidup and penembak.di_atas == null and is_zero_approx(penembak.global_position.y), "tembok runtuh: jatuh")
+	_cek(penembak.hp < hp, "jatuh melukai")
+	await _tunggu(10)
+
+	_markas.naik(penembak, tembok[2])
+	await _sampai(func() -> bool: return penembak.di_atas != null, 15)
+	var pop := tim.pop
+	penembak.kena(100000)
+	await _tunggu(5)
+	_cek(tim.pop == pop - 1 and _markas.penghuni(tembok[2]) == null, "mati di atas tembok aman")
 
 
 func _warga(tim: Tim) -> Array[Unit]:

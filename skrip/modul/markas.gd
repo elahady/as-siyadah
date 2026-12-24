@@ -2,9 +2,11 @@ extends Modul
 ## Markas (tahap 3) dan tembok (tahap 7): mendirikan bangunan, melatih unit, naik tembok.
 
 const TugasBangun := preload("res://skrip/modul/tugas_bangun.gd")
+const TugasNaik := preload("res://skrip/modul/tugas_naik.gd")
 
 const ANTREAN_MAKS := 10
 const UKURAN_KOTAK := 2.0  # tembok menempel ke petak ini supaya rapat
+const LUKA_JATUH := 0.25  # porsi hp maks saat tembok runtuh
 
 var _antrean := {}  # Bangunan -> Array berisi {"jenis", "maju", "biaya"}
 var _usir: Array[Dictionary] = []  # menunggu navmesh dipanggang ulang
@@ -56,6 +58,41 @@ func dirikan(pemilik: Tim, jenis: String, titik: Vector3, pekerja: Array[Unit]) 
 	if b:
 		_tugaskan(pekerja, pemilik, [b])
 	return b
+
+
+## Ruas tembok berurutan dari awal ke akhir; tiap ruas bersisian dengan ruas sebelumnya.
+func petak_tembok(awal: Vector3, akhir: Vector3) -> Array[Vector3]:
+	var a := Vector2i((Vector2(awal.x, awal.z) / UKURAN_KOTAK).round())
+	var z := Vector2i((Vector2(akhir.x, akhir.z) / UKURAN_KOTAK).round())
+	var jumlah := (z - a).abs()
+	var arah := (z - a).sign()
+	var kini := a
+	var hasil: Array[Vector3] = []
+	var x := 0
+	var y := 0
+	while true:
+		hasil.append(Vector3(kini.x * UKURAN_KOTAK, 0.0, kini.y * UKURAN_KOTAK))
+		if x >= jumlah.x and y >= jumlah.y:
+			break
+		if y >= jumlah.y or (x < jumlah.x and (1 + 2 * x) * jumlah.y < (1 + 2 * y) * jumlah.x):
+			kini.x += arah.x
+			x += 1
+		else:
+			kini.y += arah.y
+			y += 1
+	return hasil
+
+
+## Menarik tembok memanjang: ruas yang terhalang dilewati, berhenti bila bahan habis.
+func dirikan_tembok(pemilik: Tim, awal: Vector3, akhir: Vector3, pekerja: Array[Unit]) -> Array[Bangunan]:
+	var hasil: Array[Bangunan] = []
+	for p in petak_tembok(awal, akhir):
+		var b := _taruh(pemilik, "tembok", p)
+		if b:
+			hasil.append(b)
+	if not hasil.is_empty():
+		_tugaskan(pekerja, pemilik, hasil)
+	return hasil
 
 
 func _taruh(pemilik: Tim, jenis: String, titik: Vector3) -> Bangunan:
@@ -161,6 +198,55 @@ func _hilang(e: Entitas) -> void:
 	for pesanan: Dictionary in antrean(b):
 		_kembalikan(b.tim, pesanan)
 	_antrean.erase(b)
+	for u: Unit in dunia.unit.duplicate():
+		if u.di_atas == b:
+			u.turun()
+			u.kena(u.hp_maks * LUKA_JATUH)
+
+
+# --- Naik tembok ------------------------------------------------------------
+
+func penghuni(tembok: Bangunan) -> Unit:
+	for u in dunia.unit:
+		if u.di_atas == tembok:
+			return u
+	return null
+
+
+## Menyuruh penembak berjalan ke tembok sendiri lalu naik. Berlaku juga untuk komputer.
+func naik(u: Unit, tembok: Bangunan) -> bool:
+	if not is_instance_valid(u) or not u.hidup or u.jenis != "penembak":
+		return false
+	if not is_instance_valid(tembok) or not tembok.hidup or tembok.jenis != "tembok" \
+			or not tembok.selesai() or tembok.tim != u.tim or penghuni(tembok) != null:
+		return false
+	u.beri_tugas(TugasNaik.new(tembok))
+	return true
+
+
+func turun(u: Unit) -> void:
+	if is_instance_valid(u) and u.hidup:
+		u.beri_tugas(null)
+		u.turun()
+
+
+## Ruas kosong yang belum dituju siapa pun, terdekat dari titik.
+func _ruas_kosong(pemilik: Tim, titik: Vector3, jarak_maks: float) -> Bangunan:
+	var dipakai := {}
+	for u in dunia.unit:
+		if u.di_atas != null:
+			dipakai[u.di_atas] = true
+		elif u.tugas is TugasNaik and is_instance_valid(u.tugas.sasaran):
+			dipakai[u.tugas.sasaran] = true
+	var hasil: Bangunan = null
+	var terbaik := jarak_maks
+	for b in dunia.bangunan:
+		if b.tim == pemilik and b.jenis == "tembok" and b.selesai() and not dipakai.has(b):
+			var d := TugasBangun.jarak_alas(b.alas(), titik)
+			if d < terbaik:
+				terbaik = d
+				hasil = b
+	return hasil
 
 
 # --- Tiap frame fisika ------------------------------------------------------
@@ -179,5 +265,5 @@ func _physics_process(delta: float) -> void:
 ## Unit yang tertimpa alas bangunan baru disuruh keluar.
 func _keluarkan(alas: Rect2) -> void:
 	for u in dunia.unit:
-		if alas.has_point(Vector2(u.global_position.x, u.global_position.z)):
+		if u.di_atas == null and alas.has_point(Vector2(u.global_position.x, u.global_position.z)):
 			u.perintah_jalan(TugasBangun.titik_tepi(alas, u.global_position, 0.8))
