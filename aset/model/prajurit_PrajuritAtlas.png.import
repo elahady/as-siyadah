@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bp2qu6ysj4s1q"
-path="res://.godot/imported/prajurit_Kamuflase.png-83e3c3c3375677c9ac00c10897fd8614.ctex"
+uid="uid://cgs42gc8hte4n"
+path="res://.godot/imported/prajurit_PrajuritAtlas.png-c0193ba0a9e1c8b7053260860beb288a.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "38a13a7e0813e0d213a8538a1a5e6b7b"
+"md5": "61b53c1e17f13f9da4baab3778c66919"
 }
 
 [deps]
 
-source_file="res://aset/model/prajurit_Kamuflase.png"
-dest_files=["res://.godot/imported/prajurit_Kamuflase.png-83e3c3c3375677c9ac00c10897fd8614.ctex"]
+source_file="res://aset/model/prajurit_PrajuritAtlas.png"
+dest_files=["res://.godot/imported/prajurit_PrajuritAtlas.png-c0193ba0a9e1c8b7053260860beb288a.ctex"]
 
 [params]
 

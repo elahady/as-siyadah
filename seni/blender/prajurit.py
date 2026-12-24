@@ -1,19 +1,27 @@
-"""Prajurit modern As-Siyadah (acuan: docs/grafis/referensi-prajurit-modern.jpg). Jalankan tanpa jendela:
+"""Prajurit modern dari lembar acuan pemilik (docs/grafis/referensi-prajurit-modern.jpg), dibentuk dan diberi tekstur
+LANGSUNG dari gambar itu. Siapkan data sekali dengan `python seni/blender/siapkan_acuan.py`, lalu:
 
-  blender -b --factory-startup -P seni/blender/prajurit.py -- --render <folder PNG> --glb aset/model/prajurit.glb
+  blender -b --factory-startup -P seni/blender/prajurit.py -- --glb aset/model/prajurit.glb --render <folder>
 
-Menghadap +Y di Blender (jadi -Z di Godot setelah ekspor glTF). Tinggi sekitar 1,78 m, kaki di z=0.
-Kanan prajurit = +X (akhiran _K), kiri = -X (akhiran _N). Material "WARNA_TIM" diganti warna tim oleh game.
-Warna tim ada di tempat yang terlihat dari kamera atas: tutup ransel, garis helm, emblem dada, lencana lengan.
+Cara kerja (seperti seniman yang menelusuri gambar acuan):
+  1. Bentuk: siluet depan, samping, belakang diiriskan pada grid voxel 1 cm (visual hull). Lengan dibatasi bentuk bulat
+     di sekitar sumbunya supaya tidak menjadi papan. Permukaan dihaluskan lalu disederhanakan.
+  2. Tekstur: ketiga gambar diproyeksikan ke model menurut arah normal, lalu di-bake ke satu atlas (Cycles).
+  3. Rangka 16 tulang dan 4 animasi, dipasang pada titik sendi yang diukur dari gambar.
+  4. Warna tim: potongan kecil bermaterial WARNA_TIM di tempat yang terlihat dari kamera atas.
+Menghadap +Y (jadi -Z di Godot). Kanan prajurit = +X (akhiran _K). Tinggi 1,80 m, kaki di z=0.
 """
-import bpy, bmesh, math, sys, os
+import bpy, bmesh, math, sys, os, json
+import numpy as np
 from mathutils import Vector, Quaternion
 
 ARGV = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OUT = ARGV[ARGV.index("--render") + 1] if "--render" in ARGV else None
 GLB = ARGV[ARGV.index("--glb") + 1] if "--glb" in ARGV else None
+SKRIP = next((sys.argv[i + 1] for i, a in enumerate(sys.argv) if a in ("-P", "--python")), None)
+HERE = os.path.dirname(os.path.abspath(SKRIP)) if SKRIP else os.getcwd()
+ACUAN = os.path.join(HERE, "acuan")
 
-# ------------------------------------------------------------------ dasar
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 MATS = {}
@@ -33,96 +41,7 @@ def mat(nama, warna, kasar=0.7, logam=0.0):
     return m
 
 
-def camo_gambar(n=512):
-    """Kamuflase bergaya multicam: dasar pasir, bercak hijau, cokelat, dan zaitun gelap. Bisa disambung (tile)."""
-    import numpy as np
-    rng = np.random.default_rng(11)
-
-    def fbm(sel):
-        acc = np.zeros((n, n))
-        amp, tot = 1.0, 0.0
-        for o in sel:
-            g = rng.random((o + 1, o + 1))
-            g[-1, :] = g[0, :]
-            g[:, -1] = g[:, 0]
-            xs = np.linspace(0, o, n, endpoint=False)
-            i0 = xs.astype(int)
-            f = xs - i0
-            f = f * f * (3 - 2 * f)
-            a = g[np.ix_(i0, i0)]
-            b = g[np.ix_(i0 + 1, i0)]
-            c = g[np.ix_(i0, i0 + 1)]
-            d = g[np.ix_(i0 + 1, i0 + 1)]
-            fx, fy = f[:, None], f[None, :]
-            acc += (a * (1 - fx) * (1 - fy) + b * fx * (1 - fy) + c * (1 - fx) * fy + d * fx * fy) * amp
-            tot += amp
-            amp *= 0.5
-        return acc / tot
-
-    A = fbm([3, 6, 12])
-    B = fbm([4, 8, 16])
-    C = fbm([5, 10, 20])
-    img = np.zeros((n, n, 4))
-    img[:, :] = (0.60, 0.54, 0.41, 1)                  # pasir
-    img[A > 0.54] = (0.42, 0.45, 0.30, 1)               # hijau
-    img[(B > 0.58) & (A <= 0.54)] = (0.34, 0.27, 0.19, 1)   # cokelat
-    img[(C > 0.62) & (A > 0.54)] = (0.22, 0.27, 0.17, 1)    # zaitun gelap
-    img[(C < 0.34) & (B < 0.45)] = (0.66, 0.60, 0.46, 1)    # pasir terang
-    return img
-
-
-def mat_camo(nama="Kamuflase"):
-    if nama in MATS:
-        return MATS[nama]
-    img = bpy.data.images.new("Kamuflase", 512, 512, alpha=False)
-    img.pixels = camo_gambar(512).flatten().tolist()
-    img.pack()
-    img.update()
-    m = bpy.data.materials.new(nama)
-    m.use_nodes = True
-    nt = m.node_tree
-    b = nt.nodes["Principled BSDF"]
-    t = nt.nodes.new("ShaderNodeTexImage")
-    t.image = img
-    t.interpolation = "Linear"
-    nt.links.new(t.outputs["Color"], b.inputs["Base Color"])
-    b.inputs["Roughness"].default_value = 0.92
-    m.diffuse_color = (0.42, 0.40, 0.28, 1)
-    MATS[nama] = m
-    return m
-
-
-def uv_tiga_arah(o, k=3.0):
-    """UV dari koordinat dunia menurut sumbu dominan muka: pola kamuflase menyambung di bentuk organik."""
-    bm = bmesh.new()
-    bm.from_mesh(o.data)
-    uv = bm.loops.layers.uv.verify()
-    mw = o.matrix_world
-    for f in bm.faces:
-        n = f.normal
-        ax = max(range(3), key=lambda i: abs(n[i]))
-        for l in f.loops:
-            p = mw @ l.vert.co
-            u, v = ((p.y, p.z), (p.x, p.z), (p.x, p.y))[ax]
-            l[uv].uv = (u * k, v * k)
-    bm.to_mesh(o.data)
-    bm.free()
-
-
-KULIT = mat("Kulit", (0.78, 0.56, 0.42), 0.55)
-CAMO = mat_camo()
-SEPATU = mat("Sepatu", (0.42, 0.34, 0.24), 0.7)               # bot cokelat gurun
-SARUNG = mat("SarungTangan", (0.14, 0.14, 0.15), 0.7)
-HELM = mat("Helm", (0.33, 0.36, 0.25), 0.55, 0.1)
-HITAM = mat("Hitam", (0.05, 0.05, 0.06), 0.45, 0.2)
-KACA = mat("Kaca", (0.03, 0.04, 0.05), 0.12, 0.6)
-COYOTE = mat("Coyote", (0.42, 0.35, 0.24), 0.85)
-COYOTE_GELAP = mat("CoyoteGelap", (0.30, 0.25, 0.17), 0.85)
-OLIVE = mat("Olive", (0.27, 0.30, 0.20), 0.9)
-LOGAM = mat("Logam", (0.42, 0.43, 0.45), 0.4, 0.85)
 TIM = mat("WARNA_TIM", (0.80, 0.10, 0.10), 0.85)
-BUSA = mat("Busa", (0.12, 0.12, 0.13), 0.9)
-PISTOL = mat("Pistol", (0.2, 0.2, 0.21), 0.4, 0.8)
 
 
 def aktifkan(o):
@@ -132,11 +51,10 @@ def aktifkan(o):
     o.select_set(True)
 
 
-def terapkan(o, modifier=None):
+def terapkan(o):
     aktifkan(o)
     for m in list(o.modifiers):
-        if modifier is None or m.name == modifier:
-            bpy.ops.object.modifier_apply(modifier=m.name)
+        bpy.ops.object.modifier_apply(modifier=m.name)
 
 
 def baru(nama, mesh):
@@ -150,23 +68,7 @@ def halus(o):
         p.use_smooth = True
 
 
-def bevel(o, lebar=0.012, seg=2):
-    m = o.modifiers.new("Bevel", "BEVEL")
-    m.width = lebar
-    m.segments = seg
-    m.limit_method = "ANGLE"
-    m.angle_limit = math.radians(35)
-    return m
-
-
-def selesai(o, camo=False):
-    if camo:
-        uv_tiga_arah(o)
-    halus(o)
-    return o
-
-
-def kotak(nama, pos, ukuran, bahan, rot=(0, 0, 0), lebar=0.012, camo=False):
+def kotak(nama, pos, ukuran, bahan, rot=(0, 0, 0), lebar=0.006):
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
     me = bpy.data.meshes.new(nama)
@@ -179,221 +81,294 @@ def kotak(nama, pos, ukuran, bahan, rot=(0, 0, 0), lebar=0.012, camo=False):
     o.data.materials.append(bahan)
     aktifkan(o)
     bpy.ops.object.transform_apply(scale=True)
-    bevel(o, lebar)
+    m = o.modifiers.new("Bevel", "BEVEL")
+    m.width = lebar
+    m.segments = 2
     terapkan(o)
-    return selesai(o, camo)
+    halus(o)
+    return o
 
 
-def silinder(nama, pos, r1, r2, tinggi, bahan, rot=(0, 0, 0), sisi=24, skala=(1, 1, 1), lebar=0.008, camo=False):
-    bm = bmesh.new()
-    bmesh.ops.create_cone(bm, cap_ends=True, segments=sisi, radius1=r1, radius2=r2, depth=tinggi)
-    me = bpy.data.meshes.new(nama)
-    bm.to_mesh(me)
-    bm.free()
-    o = baru(nama, me)
-    o.scale = skala
-    o.location = pos
-    o.rotation_euler = [math.radians(a) for a in rot]
-    o.data.materials.append(bahan)
-    aktifkan(o)
-    bpy.ops.object.transform_apply(scale=True)
-    if lebar:
-        bevel(o, lebar)
-        terapkan(o)
-    return selesai(o, camo)
+# ================================================================== 1. bentuk dari siluet
+M = json.load(open(os.path.join(ACUAN, "metrik.json")))
+S = M["skala"]
+T = M["tampak"]
+Z = np.load(os.path.join(ACUAN, "siluet.npz"))
+
+VOX = 0.01
+xs = np.arange(-0.60, 0.60, VOX) + VOX / 2
+ys = np.arange(-0.45, 0.45, VOX) + VOX / 2
+zs = np.arange(0.0, 1.85, VOX) + VOX / 2
+nx, ny, nz = len(xs), len(ys), len(zs)
 
 
-def bola(nama, pos, skala, bahan, rot=(0, 0, 0), seg=24, ring=14, camo=False):
-    bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=ring, radius=1.0)
-    me = bpy.data.meshes.new(nama)
-    bm.to_mesh(me)
-    bm.free()
-    o = baru(nama, me)
-    o.scale = skala
-    o.location = pos
-    o.rotation_euler = [math.radians(a) for a in rot]
-    o.data.materials.append(bahan)
-    aktifkan(o)
-    bpy.ops.object.transform_apply(scale=True)
-    return selesai(o, camo)
+def ambil(mask, rows, cols):
+    rows, cols = np.broadcast_arrays(rows, cols)
+    r = np.round(rows).astype(int)
+    c = np.round(cols).astype(int)
+    ok = (r >= 0) & (r < mask.shape[0]) & (c >= 0) & (c < mask.shape[1])
+    out = np.zeros(r.shape, bool)
+    out[ok] = mask[r[ok], c[ok]]
+    return out
 
 
-def cangkang(nama, z, tinggi, rx, ry, bahan, depan, tebal=0.02):
-    """Setengah silinder yang membalut dada atau punggung."""
-    o = silinder(nama, (0, 0.0, z), 1.0, 1.0, tinggi, bahan, sisi=32, skala=(rx, ry, 1), lebar=0)
-    bm = bmesh.new()
-    bm.from_mesh(o.data)
-    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 0),
-                           plane_no=(0, 1 if depan else -1, 0), clear_inner=True)
-    bmesh.ops.delete(bm, geom=[f for f in bm.faces if abs(f.normal.z) > 0.9], context="FACES")
-    bm.to_mesh(o.data)
-    bm.free()
-    so = o.modifiers.new("Tebal", "SOLIDIFY")
-    so.thickness = tebal
-    so.offset = 1
-    bevel(o, 0.006, 2)
-    terapkan(o)
-    return selesai(o)
+d, sd, bk = T["depan"], T["samping"], T["belakang"]
+# depan: kanan prajurit (+X) ada di kiri gambar; belakang: sebaliknya; samping: menghadap kanan (+Y ke kanan)
+Fm = ambil(Z["depan"], (d["base"] - zs * S)[None, :], (d["pusat"] - xs * S)[:, None])        # (nx, nz)
+Bm = ambil(Z["belakang"], (bk["base"] - zs * S)[None, :], (bk["pusat"] + xs * S)[:, None])    # (nx, nz)
+Sm = ambil(Z["samping"], (sd["base"] - zs * S)[None, :], (sd["pusat"] + ys * S)[:, None])     # (ny, nz)
+
+XX, ZZ = np.meshgrid(xs, zs, indexing="ij")
+# titik sendi (meter), diukur dari gambar depan
+LENGAN = [(0.235, 1.38), (0.385, 1.10), (0.435, 0.975), (0.455, 0.84)]
+LENGAN_R = [0.085, 0.066, 0.055, 0.055]
+LENGAN_Y = [0.0, 0.04, 0.09, 0.11]
 
 
-# ------------------------------------------------------------------ badan (modifier Skin), A-pose seperti acuan
-TULANG = [
-    (0, (0, 0, 0.98), 0.180, 0.120),    # panggul
-    (1, (0, 0, 1.16), 0.165, 0.112),    # perut
-    (2, (0, 0, 1.36), 0.215, 0.135),    # dada
-    (3, (0, 0.01, 1.54), 0.056, 0.056),  # leher
-    (4, (0, 0.02, 1.60), 0.050, 0.050),
-]
-edges = [(0, 1), (1, 2), (2, 3), (3, 4)]
-verts = [t[1] for t in TULANG]
-rads = [(t[2], t[3]) for t in TULANG]
-TITIK = {}
+def zona_lengan(sg):
+    P = np.array([(sg * x, z) for x, z in LENGAN])
+    bd = np.full(XX.shape, 9.0)
+    bt = np.zeros(XX.shape)
+    for i in range(3):
+        a, b = P[i], P[i + 1]
+        ab = b - a
+        ax_, az_ = XX - a[0], ZZ - a[1]
+        u = np.clip((ax_ * ab[0] + az_ * ab[1]) / (ab @ ab), 0, 1)
+        dist = np.hypot(ax_ - u * ab[0], az_ - u * ab[1])
+        m_ = dist < bd
+        bd[m_] = dist[m_]
+        bt[m_] = i + u[m_]
+    return bd, bt
 
 
-def tambah(pos, rx, ry=None):
-    verts.append(pos)
-    rads.append((rx, ry if ry else rx))
-    return len(verts) - 1
+dR, tR = zona_lengan(1)
+dL, tL = zona_lengan(-1)
+dist_l = np.where(XX >= 0, dR, dL)
+t_l = np.where(XX >= 0, tR, tL)
+zona = dist_l <= 0.115
+r_t = np.interp(t_l, range(4), LENGAN_R)
+yc_t = np.interp(t_l, range(4), LENGAN_Y)
+
+badan3 = Fm[:, None, :] & Bm[:, None, :] & Sm[None, :, :]
+badan3 &= ~(zona & (np.abs(XX) > 0.235))[:, None, :]
+lengan3 = (zona & Fm & Bm)[:, None, :] & (np.abs(ys[None, :, None] - yc_t[:, None, :]) <= r_t[:, None, :])
+occ = badan3 | lengan3
+print("VOXEL terisi:", int(occ.sum()))
 
 
-for s in (-1, 1):
-    bahu = tambah((s * 0.235, 0.0, 1.455), 0.086)
-    siku = tambah((s * 0.395, 0.0, 1.175), 0.074)
-    pergel = tambah((s * 0.505, 0.06, 0.925), 0.058)
-    tangan = tambah((s * 0.545, 0.09, 0.845), 0.066, 0.058)
-    edges += [(2, bahu), (bahu, siku), (siku, pergel), (pergel, tangan)]
-    pinggul = tambah((s * 0.11, 0.0, 0.93), 0.122)
-    lutut = tambah((s * 0.13, 0.02, 0.52), 0.092)
-    mata_kaki = tambah((s * 0.138, 0.0, 0.12), 0.078)
-    kaki = tambah((s * 0.138, 0.095, 0.014), 0.082, 0.125)
-    edges += [(0, pinggul), (pinggul, lutut), (lutut, mata_kaki), (mata_kaki, kaki)]
-    TITIK[s] = {"bahu": (s * 0.235, 0.0, 1.455), "siku": (s * 0.395, 0.0, 1.175), "pergel": (s * 0.505, 0.06, 0.925),
-                "tangan": (s * 0.545, 0.09, 0.845), "pinggul": (s * 0.10, 0.0, 0.93), "lutut": (s * 0.125, 0.02, 0.52),
-                "kaki_atas": (s * 0.135, 0.0, 0.11)}
+# bangun mesh: tetapkan pola belitan menurut sumbu dan arah
+verts_idx = {}
+vlist = []
+faces = []
 
+
+def vid(p):
+    key = (int(p[0]), int(p[1]), int(p[2]))
+    v = verts_idx.get(key)
+    if v is None:
+        v = len(vlist)
+        verts_idx[key] = v
+        vlist.append(key)
+    return v
+
+
+pad = np.pad(occ, 1)
+BELIT = {  # (sumbu, arah): urutan sudut (da, db) pada bidang (a_, b_) agar normal keluar
+    (0, 1): ((0, 0), (1, 0), (1, 1), (0, 1)),      # a=y,b=z: y x z = +x
+    (0, -1): ((0, 0), (0, 1), (1, 1), (1, 0)),
+    (1, 1): ((0, 0), (0, 1), (1, 1), (1, 0)),      # a=x,b=z: z x x = +y... (diatur: lihat uji normal)
+    (1, -1): ((0, 0), (1, 0), (1, 1), (0, 1)),
+    (2, 1): ((0, 0), (1, 0), (1, 1), (0, 1)),      # a=x,b=y: x x y = +z
+    (2, -1): ((0, 0), (0, 1), (1, 1), (1, 0)),
+}
+for sumbu in range(3):
+    for arah in (1, -1):
+        n_ = np.roll(pad, -arah, axis=sumbu)
+        buka = (pad & ~n_)[1:-1, 1:-1, 1:-1]
+        idx = np.argwhere(buka)
+        a_, b_ = [s for s in range(3) if s != sumbu]
+        for ijk in idx:
+            base = ijk.copy()
+            if arah == 1:
+                base[sumbu] += 1
+            ids = []
+            for da, db in BELIT[(sumbu, arah)]:
+                v = base.copy()
+                v[a_] += da
+                v[b_] += db
+                ids.append(vid(v))
+            faces.append(ids)
+print("VOXEL permukaan: titik", len(vlist), "muka", len(faces))
+pos = [(xs[0] - VOX / 2 + p[0] * VOX, ys[0] - VOX / 2 + p[1] * VOX, zs[0] - VOX / 2 + p[2] * VOX) for p in vlist]
+me = bpy.data.meshes.new("PrajuritMesh")
+me.from_pydata(pos, [], faces)
+me.update()
+badan = baru("Prajurit", me)
 bm = bmesh.new()
-capa = bm.verts.layers.skin.verify()
-bv = [bm.verts.new(v) for v in verts]
-for a_, b_ in edges:
-    bm.edges.new((bv[a_], bv[b_]))
-for i, (rx, ry) in enumerate(rads):
-    bv[i][capa].radius = (rx, ry)
-    bv[i][capa].use_root = i == 0
-me = bpy.data.meshes.new("BadanMesh")
+bm.from_mesh(me)
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 bm.to_mesh(me)
 bm.free()
-badan = baru("Badan", me)
-sk = badan.modifiers.new("Skin", "SKIN")
-sk.use_smooth_shade = True
-sub = badan.modifiers.new("Sub", "SUBSURF")
-sub.levels = 2
-sub.render_levels = 2
+aktifkan(badan)
+bpy.ops.object.shade_smooth()
+
+# haluskan tangga voxel, lalu sederhanakan
+ls = badan.modifiers.new("Haluskan", "LAPLACIANSMOOTH")
+ls.iterations = 28
+ls.lambda_factor = 0.6
+ls.use_volume_preserve = True
 terapkan(badan)
-halus(badan)
-
-for m_ in (KULIT, CAMO, SEPATU, SARUNG):
-    badan.data.materials.append(m_)
-IDX = {"kulit": 0, "camo": 1, "sepatu": 2, "sarung": 3}
-TANGAN_POS = [Vector(TITIK[s]["tangan"]) for s in (-1, 1)]
-for p in badan.data.polygons:
-    c = p.center
-    if c.z > 1.50 and abs(c.x) < 0.11:
-        k = "kulit"
-    elif any((c - t).length < 0.105 for t in TANGAN_POS):
-        k = "sarung"
-    elif c.z < 0.31:
-        k = "sepatu"
-    else:
-        k = "camo"
-    p.material_index = IDX[k]
-uv_tiga_arah(badan)
-
-# ------------------------------------------------------------------ kepala
-bola("Kepala", (0, 0.02, 1.665), (0.100, 0.112, 0.124), KULIT)
-bola("Hidung", (0, 0.127, 1.655), (0.016, 0.024, 0.026), KULIT)
-bola("Telinga", (-0.101, 0.0, 1.66), (0.016, 0.022, 0.035), KULIT)
-bola("Telinga2", (0.101, 0.0, 1.66), (0.016, 0.022, 0.035), KULIT)
-kotak("Rahang", (0, 0.075, 1.595), (0.15, 0.1, 0.05), KULIT, lebar=0.02)
-# kacamata pelindung
-kotak("Kacamata", (0, 0.122, 1.682), (0.158, 0.028, 0.044), KACA, lebar=0.012)
-for sg in (-1, 1):
-    kotak("KacamataTangkai", (sg * 0.101, 0.07, 1.682), (0.012, 0.11, 0.014), HITAM, lebar=0.003)
-# syal leher
-silinder("SyalLeher", (0, 0.012, 1.525), 0.082, 0.088, 0.075, OLIVE, sisi=24, lebar=0.01)
-
-# helm taktis: kubah olive, penyangga night-vision, rel samping, garis dan pelat warna tim
-helm = bola("Helm", (0, 0.015, 1.695), (0.122, 0.133, 0.105), HELM)
+sasaran = 6800
+dm = badan.modifiers.new("Sederhana", "DECIMATE")
+dm.ratio = min(1.0, sasaran / max(1, len(badan.data.polygons)))
+terapkan(badan)
 bm = bmesh.new()
-bm.from_mesh(helm.data)
-bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 1.672), plane_no=(0, 0, 1),
-                       clear_inner=True)
-bm.to_mesh(helm.data)
+bm.from_mesh(badan.data)
+bmesh.ops.triangulate(bm, faces=bm.faces)
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+bm.to_mesh(badan.data)
 bm.free()
-silinder("HelmTepi", (0, 0.015, 1.676), 0.128, 0.122, 0.018, HELM, sisi=32, skala=(1, 1.07, 1), lebar=0.004)
-kotak("PenyanggaNVG", (0, 0.138, 1.775), (0.07, 0.035, 0.05), HITAM, lebar=0.008)
-kotak("PenyanggaNVG2", (0, 0.158, 1.752), (0.04, 0.03, 0.035), LOGAM, lebar=0.006)
-for sg in (-1, 1):
-    kotak("RelHelm", (sg * 0.128, 0.02, 1.705), (0.012, 0.14, 0.03), HITAM, lebar=0.004)
-kotak("HelmGarisTim", (0, 0.0, 1.8), (0.034, 0.215, 0.012), TIM, lebar=0.004)
-kotak("HelmPelatTim", (0, -0.133, 1.715), (0.09, 0.014, 0.05), TIM, lebar=0.005)
+halus(badan)
+print("MODEL segitiga:", len(badan.data.polygons))
+zmin = min(v.co.z for v in badan.data.vertices)
+print("UKUR zmin=%.3f zmax=%.3f" % (zmin, max(v.co.z for v in badan.data.vertices)))
 
-# headset dan mikrofon
-for sg in (-1, 1):
-    silinder("Headset", (sg * 0.112, 0.0, 1.655), 0.046, 0.046, 0.04, HITAM, rot=(0, 90, 0), sisi=20, lebar=0.006)
-    silinder("HeadsetBantalan", (sg * 0.094, 0.0, 1.655), 0.04, 0.04, 0.012, BUSA, rot=(0, 90, 0), sisi=20, lebar=0.003)
-silinder("MikLengan", (-0.1, 0.075, 1.64), 0.005, 0.005, 0.16, HITAM, rot=(80, 0, 15), sisi=8, lebar=0)
-silinder("MikUjung", (-0.04, 0.147, 1.615), 0.01, 0.01, 0.02, HITAM, sisi=10, lebar=0)
+# ================================================================== 2. tekstur: proyeksi tiga tampak lalu bake
+aktifkan(badan)
+bpy.ops.object.mode_set(mode="EDIT")
+bpy.ops.mesh.select_all(action="SELECT")
+bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.004)
+bpy.ops.object.mode_set(mode="OBJECT")
 
-# ------------------------------------------------------------------ perlengkapan
-silinder("Sabuk", (0, 0.0, 1.02), 0.205, 0.205, 0.065, COYOTE_GELAP, sisi=32, skala=(1, 0.68, 1), lebar=0.006)
-kotak("SabukGesper", (0, 0.143, 1.02), (0.07, 0.016, 0.05), LOGAM, lebar=0.005)
-# plate carrier
-cangkang("RompiDada", 1.335, 0.30, 0.228, 0.156, COYOTE, True, 0.024)
-cangkang("RompiPunggung", 1.335, 0.30, 0.228, 0.156, COYOTE, False, 0.024)
-for sg in (-1, 1):
-    kotak("RompiTali", (sg * 0.145, 0.0, 1.535), (0.075, 0.2, 0.02), COYOTE, rot=(0, sg * -8, 0), lebar=0.006)
-    kotak("RompiSisi", (sg * 0.232, 0.0, 1.17), (0.03, 0.2, 0.17), COYOTE_GELAP, lebar=0.008)
-# kantong magasin
-for x in (-0.085, 0.0, 0.085):
-    kotak("KantongMagasin", (x, 0.205, 1.235), (0.072, 0.055, 0.125), COYOTE_GELAP, lebar=0.008)
-    kotak("Magasin", (x, 0.208, 1.325), (0.048, 0.04, 0.045), HITAM, lebar=0.005)
-    kotak("KantongPenutup", (x, 0.235, 1.265), (0.062, 0.012, 0.05), COYOTE, lebar=0.004)
-# emblem dada, radio, lencana lengan
-kotak("EmblemTim", (0, 0.192, 1.43), (0.17, 0.014, 0.085), TIM, lebar=0.005)
-kotak("Radio", (0.155, 0.19, 1.40), (0.05, 0.04, 0.12), HITAM, lebar=0.008)
-silinder("Antena", (0.165, 0.19, 1.54), 0.007, 0.005, 0.30, HITAM, sisi=8, lebar=0)
-kotak("PTT", (-0.06, 0.2, 1.50), (0.04, 0.025, 0.05), HITAM, lebar=0.006)
-for sg in (-1, 1):
-    kotak("LencanaLengan", (sg * 0.355, 0.03, 1.255), (0.012, 0.075, 0.075), TIM, rot=(0, sg * 28, 0), lebar=0.003)
-# ransel dengan tutup berwarna tim
-kotak("Ransel", (0, -0.235, 1.27), (0.32, 0.16, 0.42), COYOTE, lebar=0.03)
-kotak("RanselTutup", (0, -0.235, 1.50), (0.30, 0.17, 0.06), COYOTE, lebar=0.02)
-kotak("RanselPelatTim", (0, -0.235, 1.534), (0.17, 0.11, 0.012), TIM, lebar=0.004)
-kotak("RanselKantongBawah", (0, -0.31, 1.15), (0.24, 0.05, 0.2), COYOTE_GELAP, lebar=0.015)
-for sg in (-1, 1):
-    kotak("RanselSamping", (sg * 0.185, -0.235, 1.2), (0.05, 0.12, 0.25), COYOTE_GELAP, lebar=0.012)
-# kantong sabuk dan holster paha kanan
-for sg in (-1, 1):
-    kotak("KantongSabuk", (sg * 0.215, 0.07, 1.0), (0.075, 0.1, 0.13), COYOTE_GELAP, lebar=0.01)
-    kotak("KantongSabukBelakang", (sg * 0.11, -0.145, 1.0), (0.085, 0.07, 0.12), COYOTE_GELAP, lebar=0.01)
-kotak("Holster", (0.235, 0.05, 0.78), (0.055, 0.12, 0.22), HITAM, lebar=0.012)
-kotak("HolsterPistol", (0.235, 0.075, 0.86), (0.03, 0.1, 0.05), PISTOL, lebar=0.004)
-kotak("HolsterTali", (0.19, 0.02, 0.84), (0.11, 0.1, 0.03), HITAM, lebar=0.006)
-# saku celana, pelindung lutut, manset bot
-for sg in (-1, 1):
-    kotak("SakuPaha", (sg * 0.225, 0.0, 0.7), (0.05, 0.11, 0.17), CAMO, lebar=0.012, camo=True)
-    kotak("SakuPahaTutup", (sg * 0.248, 0.0, 0.735), (0.012, 0.1, 0.07), CAMO, lebar=0.005, camo=True)
-    kotak("PelindungSiku", (sg * 0.40, -0.06, 1.17), (0.075, 0.04, 0.09), OLIVE, rot=(0, 0, sg * 12), lebar=0.014)
-    kotak("PelindungLutut", (sg * 0.13, 0.12, 0.535), (0.11, 0.045, 0.15), OLIVE, lebar=0.02)
-    silinder("ManisetBot", (sg * 0.138, 0.0, 0.305), 0.098, 0.09, 0.05, COYOTE_GELAP, sisi=20, lebar=0.006)
+ATLAS = 2048
+atlas = bpy.data.images.new("PrajuritAtlas", ATLAS, ATLAS, alpha=False)
+mp = bpy.data.materials.new("Proyeksi")
+mp.use_nodes = True
+nt = mp.node_tree
+for n_ in list(nt.nodes):
+    if n_.type != "OUTPUT_MATERIAL":
+        nt.nodes.remove(n_)
+keluar = nt.nodes["Material Output"]
+prin = nt.nodes.new("ShaderNodeBsdfPrincipled")
+nt.links.new(prin.outputs["BSDF"], keluar.inputs["Surface"])
+geo = nt.nodes.new("ShaderNodeNewGeometry")
+pos_ = nt.nodes.new("ShaderNodeSeparateXYZ")
+nt.links.new(geo.outputs["Position"], pos_.inputs["Vector"])
+nor_ = nt.nodes.new("ShaderNodeSeparateXYZ")
+nt.links.new(geo.outputs["Normal"], nor_.inputs["Vector"])
 
-# ukur: titik terendah dan tinggi total (harus kaki di z=0)
-_z = [(o.matrix_world @ v.co).z for o in bpy.data.objects if o.type == "MESH" for v in o.data.vertices]
-_xs = [(o.matrix_world @ v.co).x for o in bpy.data.objects if o.type == "MESH" for v in o.data.vertices]
-print("UKUR zmin=%.3f zmax=%.3f xmin=%.3f xmax=%.3f" % (min(_z), max(_z), min(_xs), max(_xs)))
 
-# ------------------------------------------------------------------ rangka
+def mat_node(op, a=None, b=None, c=None, nilai=None):
+    n_ = nt.nodes.new("ShaderNodeMath")
+    n_.operation = op
+    if a is not None:
+        (nt.links.new(a, n_.inputs[0]) if not isinstance(a, (int, float)) else n_.inputs[0].__setattr__("default_value", a))
+    if b is not None:
+        (nt.links.new(b, n_.inputs[1]) if not isinstance(b, (int, float)) else n_.inputs[1].__setattr__("default_value", b))
+    if c is not None:
+        (nt.links.new(c, n_.inputs[2]) if not isinstance(c, (int, float)) else n_.inputs[2].__setattr__("default_value", c))
+    return n_.outputs[0]
+
+
+def proyeksi(nama_gambar, info, sumbu_u, kali_u, sumbu_v="Z"):
+    img = bpy.data.images.load(os.path.join(ACUAN, nama_gambar + ".png"))
+    img.colorspace_settings.name = "sRGB"
+    W, H = info["w"], info["h"]
+    u = mat_node("MULTIPLY_ADD", pos_.outputs[sumbu_u], kali_u * S / W, (info["pusat"] / W))
+    v = mat_node("MULTIPLY_ADD", pos_.outputs[sumbu_v], S / H, 1.0 - info["base"] / H)
+    kom = nt.nodes.new("ShaderNodeCombineXYZ")
+    nt.links.new(u, kom.inputs["X"])
+    nt.links.new(v, kom.inputs["Y"])
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = img
+    tex.extension = "EXTEND"
+    tex.interpolation = "Linear"
+    nt.links.new(kom.outputs["Vector"], tex.inputs["Vector"])
+    return tex.outputs["Color"]
+
+
+c_depan = proyeksi("depan", d, "X", -1.0)
+c_belakang = proyeksi("belakang", bk, "X", 1.0)
+c_samping = proyeksi("samping", sd, "Y", 1.0)
+ny_ = nor_.outputs["Y"]
+nx_ = nor_.outputs["X"]
+EPS = 0.03
+w_d = mat_node("ADD", mat_node("POWER", mat_node("MAXIMUM", ny_, 0.0), 8.0), EPS)
+w_b = mat_node("ADD", mat_node("POWER", mat_node("MAXIMUM", mat_node("MULTIPLY", ny_, -1.0), 0.0), 8.0), EPS)
+w_s = mat_node("ADD", mat_node("POWER", mat_node("ABSOLUTE", nx_), 8.0), EPS)
+f1 = mat_node("DIVIDE", w_b, mat_node("ADD", w_d, w_b))
+mix1 = nt.nodes.new("ShaderNodeMix")
+mix1.data_type = "RGBA"
+nt.links.new(f1, mix1.inputs["Factor"])
+nt.links.new(c_depan, mix1.inputs["A"])
+nt.links.new(c_belakang, mix1.inputs["B"])
+f2 = mat_node("DIVIDE", w_s, mat_node("ADD", mat_node("ADD", w_d, w_b), w_s))
+mix2 = nt.nodes.new("ShaderNodeMix")
+mix2.data_type = "RGBA"
+nt.links.new(f2, mix2.inputs["Factor"])
+nt.links.new(mix1.outputs["Result"], mix2.inputs["A"])
+nt.links.new(c_samping, mix2.inputs["B"])
+nt.links.new(mix2.outputs["Result"], prin.inputs["Base Color"])
+tujuan = nt.nodes.new("ShaderNodeTexImage")
+tujuan.image = atlas
+nt.nodes.active = tujuan
+tujuan.select = True
+badan.data.materials.clear()
+badan.data.materials.append(mp)
+
+scene.render.engine = "CYCLES"
+scene.cycles.device = "CPU"
+scene.cycles.samples = 1
+aktifkan(badan)
+bpy.ops.object.bake(type="DIFFUSE", pass_filter={"COLOR"}, margin=10, margin_type="EXTEND")
+atlas.pack()
+print("BAKE selesai")
+
+mf = bpy.data.materials.new("Seragam")
+mf.use_nodes = True
+b2 = mf.node_tree.nodes["Principled BSDF"]
+t2 = mf.node_tree.nodes.new("ShaderNodeTexImage")
+t2.image = atlas
+mf.node_tree.links.new(t2.outputs["Color"], b2.inputs["Base Color"])
+b2.inputs["Roughness"].default_value = 0.9
+badan.data.materials.clear()
+badan.data.materials.append(mf)
+
+# ================================================================== 3. warna tim (potongan kecil, terlihat dari atas)
+
+
+def tinggi_di(x0, x1, y0, y1):
+    """z tertinggi voxel pada jendela (meter)."""
+    ix = (xs >= x0) & (xs <= x1)
+    iy = (ys >= y0) & (ys <= y1)
+    sub = occ[np.ix_(ix, iy)].any(axis=(0, 1))
+    return float(zs[np.where(sub)[0].max()] + VOX / 2) if sub.any() else None
+
+
+def depan_di(z, x0, x1):
+    iz = int(z / VOX)
+    ix = (xs >= x0) & (xs <= x1)
+    sub = occ[ix, :, iz].any(axis=0)
+    return float(ys[np.where(sub)[0].max()] + VOX / 2)
+
+
+def belakang_di(z, x0, x1):
+    iz = int(z / VOX)
+    ix = (xs >= x0) & (xs <= x1)
+    sub = occ[ix, :, iz].any(axis=0)
+    return float(ys[np.where(sub)[0].min()] - VOX / 2)
+
+
+z_helm = tinggi_di(-0.05, 0.05, -0.12, 0.20)
+z_ransel = tinggi_di(-0.10, 0.10, -0.40, -0.14)
+y_ransel = (belakang_di(z_ransel - 0.05, -0.1, 0.1) + -0.12) / 2
+y_dada = depan_di(1.28, -0.05, 0.05)
+print("TITIK z_helm=%.3f z_ransel=%.3f y_ransel=%.3f y_dada=%.3f" % (z_helm, z_ransel, y_ransel, y_dada))
+kotak("HelmGarisTim", (0, 0.02, z_helm - 0.006), (0.04, 0.20, 0.014), TIM, lebar=0.004)
+kotak("RanselPelatTim", (0, y_ransel, z_ransel - 0.004), (0.20, 0.13, 0.014), TIM, lebar=0.004)
+kotak("EmblemTim", (0, y_dada + 0.002, 1.27), (0.12, 0.012, 0.07), TIM, lebar=0.003)
+
+# ================================================================== 4. rangka dan animasi
 if bpy.context.object and bpy.context.object.mode != "OBJECT":
     bpy.ops.object.mode_set(mode="OBJECT")
 arm_d = bpy.data.armatures.new("Rangka")
@@ -414,60 +389,78 @@ def tulang(nama, kepala, ekor, induk=None):
 
 
 tulang("Akar", (0, 0, 0), (0, 0, 0.12))
-tulang("Panggul", (0, 0, 0.98), (0, 0, 1.12), "Akar")
-tulang("Perut", (0, 0, 1.12), (0, 0, 1.36), "Panggul")
-tulang("Dada", (0, 0, 1.36), (0, 0, 1.52), "Perut")
-tulang("Kepala", (0, 0.01, 1.52), (0, 0.02, 1.84), "Dada")
+tulang("Panggul", (0, 0, 0.90), (0, 0, 1.05), "Akar")
+tulang("Perut", (0, 0, 1.05), (0, 0, 1.26), "Panggul")
+tulang("Dada", (0, 0, 1.26), (0, 0, 1.50), "Perut")
+tulang("Kepala", (0, 0.0, 1.50), (0, 0.0, 1.82), "Dada")
+KAKI = [(0.115, 0.90), (0.14, 0.50), (0.175, 0.21)]
 for sfx, sg in (("K", 1), ("N", -1)):
-    T = TITIK[sg]
-    tulang("LenganAtas_" + sfx, T["bahu"], T["siku"], "Dada")
-    tulang("LenganBawah_" + sfx, T["siku"], T["pergel"], "LenganAtas_" + sfx)
-    tulang("Tangan_" + sfx, T["pergel"], (T["tangan"][0] * 1.03, T["tangan"][1] + 0.08, T["tangan"][2] - 0.07), "LenganBawah_" + sfx)
-    tulang("Paha_" + sfx, T["pinggul"], T["lutut"], "Panggul")
-    tulang("Betis_" + sfx, T["lutut"], T["kaki_atas"], "Paha_" + sfx)
-    tulang("Kaki_" + sfx, T["kaki_atas"], (sg * 0.138, 0.18, 0.01), "Betis_" + sfx)
+    P = [(sg * x, 0.0 + y_, z) for (x, z), y_ in zip(LENGAN, LENGAN_Y)]
+    tulang("LenganAtas_" + sfx, P[0], P[1], "Dada")
+    tulang("LenganBawah_" + sfx, P[1], P[2], "LenganAtas_" + sfx)
+    tulang("Tangan_" + sfx, P[2], P[3], "LenganBawah_" + sfx)
+    tulang("Paha_" + sfx, (sg * KAKI[0][0], 0, KAKI[0][1]), (sg * KAKI[1][0], 0.01, KAKI[1][1]), "Panggul")
+    tulang("Betis_" + sfx, (sg * KAKI[1][0], 0.01, KAKI[1][1]), (sg * KAKI[2][0], 0, KAKI[2][1]), "Paha_" + sfx)
+    tulang("Kaki_" + sfx, (sg * KAKI[2][0], 0, KAKI[2][1]), (sg * 0.185, 0.17, 0.03), "Betis_" + sfx)
 bpy.ops.object.mode_set(mode="OBJECT")
 
 aktifkan(badan)
 arm.select_set(True)
 bpy.context.view_layer.objects.active = arm
 bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+def grup_kosong():
+    terpakai = {x.group for v in badan.data.vertices for x in v.groups}
+    return [g.name for g in badan.vertex_groups if g.index not in terpakai]
 
-PETA = {"Kepala": "Kepala", "Hidung": "Kepala", "Telinga": "Kepala", "Telinga2": "Kepala", "Rahang": "Kepala",
-        "Kacamata": "Kepala", "KacamataTangkai": "Kepala", "SyalLeher": "Kepala", "Helm": "Kepala", "HelmTepi": "Kepala",
-        "PenyanggaNVG": "Kepala", "PenyanggaNVG2": "Kepala", "RelHelm": "Kepala", "HelmGarisTim": "Kepala",
-        "HelmPelatTim": "Kepala", "Headset": "Kepala", "HeadsetBantalan": "Kepala", "MikLengan": "Kepala", "MikUjung": "Kepala",
-        "Sabuk": "Panggul", "SabukGesper": "Panggul", "KantongSabuk": "Panggul", "KantongSabukBelakang": "Panggul",
-        "RompiDada": "Dada", "RompiPunggung": "Dada", "RompiTali": "Dada", "RompiSisi": "Perut",
-        "KantongMagasin": "Dada", "Magasin": "Dada", "KantongPenutup": "Dada", "EmblemTim": "Dada", "Radio": "Dada",
-        "Antena": "Dada", "PTT": "Dada", "Ransel": "Dada", "RanselTutup": "Dada", "RanselPelatTim": "Dada",
-        "RanselKantongBawah": "Dada", "RanselSamping": "Dada"}
+
+kosong = grup_kosong()
+print("BOBOT otomatis: grup", len(badan.vertex_groups), "kosong:", kosong)
+
+# cadangan: bobot berdasarkan jarak ke ruas tulang (selalu berhasil); jari-jari pengaruh menurut jenis tulang
+if kosong or len(badan.vertex_groups) < 15:
+    PENGARUH = {"Akar": 0.0, "Panggul": 0.22, "Perut": 0.22, "Dada": 0.24, "Kepala": 0.16}
+    for g in list(badan.vertex_groups):
+        badan.vertex_groups.remove(g)
+    ruas = {}
+    for b_ in arm_d.bones:
+        ruas[b_.name] = (Vector(b_.head_local), Vector(b_.tail_local))
+        badan.vertex_groups.new(name=b_.name)
+    MAKS = 4
+    for v in badan.data.vertices:
+        p = v.co
+        kandidat = []
+        for nama, (h, t) in ruas.items():
+            r = PENGARUH.get(nama, 0.11)
+            if r <= 0:
+                continue
+            ab = t - h
+            u = max(0.0, min(1.0, (p - h).dot(ab) / max(ab.dot(ab), 1e-9)))
+            dist = (p - (h + ab * u)).length
+            w = max(0.0, 1.0 - dist / r) ** 2
+            if nama.startswith(("LenganAtas", "LenganBawah", "Tangan")):
+                # lengan hanya memengaruhi titik di luar sisi badan, supaya rompi tidak tertarik saat lengan diangkat
+                w *= max(0.0, min(1.0, (abs(p.x) - 0.18) / 0.17))
+            kandidat.append((w, dist, nama))
+        kandidat.sort(reverse=True)
+        pilih = [k for k in kandidat if k[0] > 1e-4][:MAKS]
+        if not pilih:                                 # di luar semua pengaruh: tulang terdekat
+            pilih = [(1.0, 0, min(kandidat, key=lambda k: k[1])[2] if kandidat else "Dada")]
+        tot = sum(k[0] for k in pilih)
+        for w, _, nama in pilih:
+            badan.vertex_groups[nama].add([v.index], w / tot, "REPLACE")
+    print("BOBOT jarak: grup kosong:", grup_kosong())
+
 for o in list(bpy.data.objects):
     if o.type != "MESH" or o == badan:
         continue
-    n = o.name.split(".")[0]
-    sisi = "K" if o.location.x > 0 else "N"
-    if n == "LencanaLengan":
-        t = "LenganAtas_" + sisi
-    elif n in ("SakuPaha", "SakuPahaTutup", "PelindungLutut"):
-        t = "Paha_" + sisi
-    elif n == "ManisetBot":
-        t = "Betis_" + sisi
-    elif n in ("Holster", "HolsterPistol", "HolsterTali"):
-        t = "Paha_K"
-    elif n == "BukuJari":
-        t = "Tangan_" + sisi
-    elif n == "PelindungSiku":
-        t = "LenganAtas_" + sisi
-    else:
-        t = PETA.get(n, "Dada")
+    n = o.name
+    t = "Kepala" if n.startswith("Helm") else "Dada"
     vg = o.vertex_groups.new(name=t)
     vg.add([v.index for v in o.data.vertices], 1.0, "REPLACE")
     md = o.modifiers.new("Rangka", "ARMATURE")
     md.object = arm
     o.parent = arm
 
-# ------------------------------------------------------------------ animasi
 FPS = 24
 scene.render.fps = FPS
 aktifkan(arm)
@@ -479,7 +472,6 @@ LOK = {pb.name: arm_d.bones[pb.name].matrix_local.to_3x3() for pb in PB}
 
 
 def putar(nama, sumbu, derajat):
-    """Putar tulang mengelilingi sumbu dunia (X = ayun maju/mundur, Z = putar badan)."""
     lokal = LOK[nama].inverted() @ Vector(sumbu)
     return Quaternion(lokal.normalized(), math.radians(derajat))
 
@@ -502,7 +494,7 @@ def kunci(frame, pose):
         pb.keyframe_insert("location", frame=frame)
 
 
-X, Z = (1, 0, 0), (0, 0, 1)
+X, ZA = (1, 0, 0), (0, 0, 1)
 aksi = {}
 
 
@@ -514,7 +506,6 @@ def aksi_baru(nama):
 
 
 sin, cos, pi = math.sin, math.cos, math.pi
-
 aksi_baru("Diam-loop")
 for fr in range(1, 50, 6):
     t = (fr - 1) / 48 * 2 * pi
@@ -525,9 +516,8 @@ for fr in range(1, 50, 6):
 aksi_baru("Jalan-loop")
 for fr in range(1, 26, 2):
     ph = (fr - 1) / 24 * 2 * pi
-    pose = {"Panggul": [("geser", (0, 0, 0.035 * abs(sin(ph)) - 0.02)), (Z, 5 * sin(ph))],
-            "Perut": [(X, -5), (Z, -6 * sin(ph))],
-            "Kepala": [(X, 3), (Z, 4 * sin(ph))]}
+    pose = {"Panggul": [("geser", (0, 0, 0.035 * abs(sin(ph)) - 0.02)), (ZA, 5 * sin(ph))],
+            "Perut": [(X, -5), (ZA, -6 * sin(ph))], "Kepala": [(X, 3), (ZA, 4 * sin(ph))]}
     for sfx, off in (("K", 0.0), ("N", pi)):
         p2 = ph + off
         pose["Paha_" + sfx] = [(X, 34 * sin(p2))]
@@ -537,18 +527,21 @@ for fr in range(1, 26, 2):
     pose["LenganAtas_N"] = [(X, 16 * sin(ph))]
     kunci(fr, pose)
 
-# Serang: membidik dan menembak (dua lengan terangkat ke depan, sentakan balik), sekali main
 aksi_baru("Serang")
-TEMBAK = {1: (0, 0, 0), 6: (78, 0, -3), 8: (80, 4, -3), 10: (78, 0, -3), 13: (80, 4, -3), 16: (78, 0, -3), 22: (0, 0, 0)}
-for fr, (naik, sentak, condong) in TEMBAK.items():
-    kunci(fr, {"LenganAtas_K": [(X, naik + sentak)], "LenganAtas_N": [(X, naik * 0.85 + sentak)],
-               "LenganBawah_K": [(X, -naik * 0.35)], "LenganBawah_N": [(X, -naik * 0.35)],
-               "Dada": [(X, condong - sentak)], "Kepala": [(X, -condong * 1.5)],
-               "Paha_K": [(X, 8 if naik else 0)], "Paha_N": [(X, -10 if naik else 0)]})
+# sikap menembak yang aman bagi model satu badan: badan memutar dan menyentak, lengan hanya menekuk sedikit
+# (mengangkat lengan tinggi melar kulit di ketiak karena hull tidak punya rongga ketiak)
+for fr, (putar_b, sentak, bungkuk, tekuk) in {1: (0, 0, 0, 0), 5: (-12, 0, 4, 14), 8: (-14, 6, 2, 18), 11: (-12, 0, 4, 14),
+                                              14: (-14, 6, 2, 18), 17: (-12, 0, 4, 14), 22: (0, 0, 0, 0)}.items():
+    kunci(fr, {"Perut": [(ZA, putar_b), (X, bungkuk)], "Dada": [(ZA, putar_b * 0.5), (X, -sentak)],
+               "Kepala": [(ZA, -putar_b * 0.8), (X, -bungkuk)],
+               "LenganAtas_K": [(X, tekuk * 0.6)], "LenganAtas_N": [(X, tekuk * 0.5)],
+               "LenganBawah_K": [(X, tekuk)], "LenganBawah_N": [(X, tekuk * 0.9)],
+               "Paha_K": [(X, 10 if putar_b else 0)], "Paha_N": [(X, -12 if putar_b else 0)],
+               "Panggul": [("geser", (0, -0.01 * sentak / 6.0, 0))]})
 
 aksi_baru("Mati")
-MATI = {1: (0, 0, 0), 6: (-8, -0.04, 25), 14: (-60, -0.12, 40), 22: (-90, -0.2, 8), 26: (-90, -0.2, 0)}
-for fr, (sudut, turun, lutut) in MATI.items():
+for fr, (sudut, turun, lutut) in {1: (0, 0, 0), 6: (-8, -0.04, 25), 14: (-60, -0.12, 40), 22: (-90, -0.2, 8),
+                                  26: (-90, -0.2, 0)}.items():
     kunci(fr, {"Akar": [(X, sudut), ("geser", (0, 0, turun))], "Paha_K": [(X, lutut)], "Paha_N": [(X, lutut * 0.6)],
                "Betis_K": [(X, -lutut * 1.4)], "LenganAtas_K": [(X, 30 if fr > 5 else 0)],
                "LenganAtas_N": [(X, 40 if fr > 5 else 0)], "Kepala": [(X, 20 if fr > 8 else 0)]})
@@ -563,7 +556,7 @@ for nama, a in aksi.items():
     tr.strips.new(nama, int(a.frame_range[0]), a)
 scene.frame_set(1)
 
-# ------------------------------------------------------------------ ekspor glTF
+# ================================================================== 5. ekspor dan pratinjau
 if GLB:
     os.makedirs(os.path.dirname(GLB), exist_ok=True)
     bpy.ops.object.select_all(action="SELECT")
@@ -572,7 +565,6 @@ if GLB:
                               export_yup=True, export_materials="EXPORT")
     print("GLB_SELESAI", GLB)
 
-# ------------------------------------------------------------------ render pratinjau
 if OUT:
     os.makedirs(OUT, exist_ok=True)
     scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in [
@@ -591,9 +583,9 @@ if OUT:
     w = bpy.data.worlds.new("Dunia")
     w.use_nodes = True
     w.node_tree.nodes["Background"].inputs[0].default_value = (0.62, 0.74, 0.88, 1)
-    w.node_tree.nodes["Background"].inputs[1].default_value = 0.45
+    w.node_tree.nodes["Background"].inputs[1].default_value = 0.6
     scene.world = w
-    for nama, tipe, lok, rot, energi in [("Matahari", "SUN", (3, -4, 6), (50, 0, 35), 5.0), ("Isi", "SUN", (-4, 3, 3), (65, 0, -140), 0.7)]:
+    for nama, tipe, lok, rot, energi in [("Matahari", "SUN", (3, -4, 6), (50, 0, 35), 4.0), ("Isi", "SUN", (-4, 3, 3), (65, 0, -140), 1.0)]:
         l = bpy.data.lights.new(nama, tipe)
         l.energy = energi
         lo_ = baru(nama, l)
