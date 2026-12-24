@@ -97,10 +97,7 @@ func _dengar(nama: String, posisi: Vector3) -> void:
 	if sekarang - _terakhir.get(nama, -10.0) < d[2]:
 		return
 	_terakhir[nama] = sekarang
-	var berkas: String = d[0]
-	if berkas == "kena_unit":
-		berkas = "kena_unit"
-	_main_3d(berkas, posisi, d[1])
+	_main_3d(d[0], posisi, d[1])
 
 
 func _main_3d(nama: String, posisi: Vector3, db: float) -> void:

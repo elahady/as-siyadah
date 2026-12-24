@@ -194,12 +194,8 @@ static func _menara(r: Rakit, w: Color) -> void:
 	r.limas(Vector3(0, 5.0, 0), Vector2(2.5, 2.5), Vector2(0.2, 0.2), 1.0, w)
 	r.mode = Rakit.KILAP  # busur kepung
 	r.batang(Vector3(-0.6, 4.55, -0.1), Vector3(0.6, 4.55, -0.1), 0.06, GELAP)
-	r.batang(Vector3(0, 4.55, 0.4), Vector3(0, 4.55, -0.9), 0.07, LOGAM_TUA())
+	r.batang(Vector3(0, 4.55, 0.4), Vector3(0, 4.55, -0.9), 0.07, Color(0.4, 0.4, 0.44))
 	r.mode = Rakit.BIASA
-
-
-static func LOGAM_TUA() -> Color:
-	return Color(0.4, 0.4, 0.44)
 
 
 # ---------------------------------------------------------------- landmark
@@ -266,7 +262,7 @@ static func _pelabuhan(r: Rakit, w: Color) -> void:
 	for i in 4:
 		var lantai := i % 2
 		var kolom := i / 2
-		r.kotak(Vector3(1.9 + kolom * 0.0, 0.25 + lantai * 0.75, -1.7 + kolom * 1.9), Vector3(1.25, 0.72, 2.6) if false else Vector3(1.25, 0.72, 1.7), warna_peti[i])
+		r.kotak(Vector3(1.9 + kolom * 0.0, 0.25 + lantai * 0.75, -1.7 + kolom * 1.9), Vector3(1.25, 0.72, 1.7), warna_peti[i])
 	r.kotak(Vector3(-2.3, 0.25, 1.8), Vector3(1.2, 0.72, 1.7), warna_peti[2])
 	for sz in [2.4]:  # kran portal
 		for sx in [-2.6, 2.6]:

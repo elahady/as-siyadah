@@ -200,7 +200,6 @@ static func _tank(w: Color) -> Dictionary:
 	var b := Rakit.new(31)
 	var cat := w.darkened(0.25)
 	b.kotak(Vector3(0, 0.3, 0), Vector3(1.2, 0.42, 1.9), cat)
-	b.limas(Vector3(0, 0.3, -0.95), Vector2(1.2, 0.01), Vector2(1.2, 0.01), 0.01, cat)  # penutup tipis
 	b.kotak(Vector3(0, 0.3, -1.0), Vector3(1.1, 0.35, 0.3), cat.lightened(0.08), Vector3(0.5, 0, 0))  # miring depan
 	b.silinder(Vector3(0, 0.72, 0.1), 0.52, 0.44, 0.3, 8, cat.lightened(0.05))  # menara
 	b.silinder(Vector3(0.22, 1.02, 0.25), 0.14, 0.14, 0.06, 6, GELAP)  # palka

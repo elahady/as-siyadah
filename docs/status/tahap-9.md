@@ -15,7 +15,12 @@ Branch: `tahap-9-tampilan`
 - `uji/uji_tampilan.gd` (56 pemeriksaan) lulus; enam uji lama lulus (uji_tahap1 kadang gagal di "tengah hutan": sudah dicatat sebelumnya, tidak memakai modul).
 
 ## Sedang
-- Pemeriksaan FPS dan tangkapan layar lanjutan (layar akhir, nuklir, tombol panel).
+- Tidak ada.
+
+- Tangkapan layar jendela sungguhan dicek: awal, markas dan perancah, pertempuran, runtuh, tank meledak, nuklir (peringatan, bola api, jamur, bekas), layar menang, panel tombol membungkus di 1000x640.
+- FPS 60 (batas vsync) dengan 62 unit bertempur di RTX 3050 pada 1600x900.
 
 ## Belum
-- Ukur FPS di RTX 3050 selama pertempuran besar.
+- Dicoba pemilik (suara dan musik hanya diuji lewat sintesis dan pemutaran, belum didengar manusia).
+- Animasi kerja warga di sumber minyak/uranium memakai gerak yang sama dengan menebang.
+- Model masih bentuk kotak dan bola sederhana; bisa dipercantik lagi.

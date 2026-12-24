@@ -805,7 +805,7 @@ func _rudal_jatuh(titik: Vector3) -> void:
 	var jamur := _mesh_efek(_awan_jamur(), titik)
 	jamur.scale = Vector3.ONE * 0.15
 	var j := jamur.create_tween()
-	j.tween_property(jamur, "scale", Vector3.ONE * radius / 11.0, 4.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	j.tween_property(jamur, "scale", Vector3.ONE * radius / 14.0, 4.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	j.tween_interval(3.0)
 	j.tween_property(jamur.material_override, "albedo_color:a", 0.0, 5.0)
 	j.tween_callback(jamur.queue_free)
