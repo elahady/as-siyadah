@@ -26,16 +26,18 @@ Diputuskan pemilik pada 24 Desember 2026: game As-Siyadah dibangun di **Unity**,
 | Ekonomi (`ekonomi.gd`, `tugas_kumpul.gd`) | `unity-ekonomi` | **di `main`** | agent: 11/11 uji |
 | Markas + tembok (`markas.gd`, `tugas_bangun.gd`, `tugas_naik.gd`) | `unity-markas` | **di `main`** | agent: 24/24 uji markas |
 | HUD + minimap (`hud.gd`) | `unity-hud` | **di `main`** | agent: 19/19 uji; tangkapan layar belum diambil |
-| Tempur + lawan (`tempur.gd`, `lawan.gd`) | `unity-tempur` | **WIP, belum digabung** | 4 commit, terkompilasi (0 error, diperiksa terpisah); uji ditulis (`UjiTempur`, `UjiLawan`) tetapi belum dijalankan penuh; lihat `docs/status-unity/tempur.md` di cabang itu |
-| Peradaban + kampanye (`peradaban.gd`, `kampanye.gd`) | `unity-peradaban` | **WIP, belum digabung** | 3 commit, terkompilasi; kode (modul peradaban, peta kampanye, progres) dan uji ditulis, belum dijalankan penuh |
-| Tampilan + efek + modul suara (`tampilan.gd`) | `unity-tampilan` | **WIP, belum digabung** | 1 commit WIP, terkompilasi; modul, efek, nuklir, mati, alam, animasi, `ModelPrefab`, `ModulSuara`, `IHud` ada; belum selesai dan belum diuji penuh |
+| Tempur + lawan (`tempur.gd`, `lawan.gd`) | `unity-tempur` | **di `main`** (selesai 25 Des) | uji tempur + lawan + gabungan 39/39 dengan modul asli; lihat `docs/status-unity/tempur.md` |
+| Peradaban + kampanye (`peradaban.gd`, `kampanye.gd`) | `unity-peradaban` | **di `main`** (selesai 25 Des) | uji peradaban + kampanye 50/50, termasuk 7 uji gabungan; lihat `docs/status-unity/peradaban.md` |
+| Tampilan + efek + modul suara (`tampilan.gd`) | `unity-tampilan` | **di `main`** (selesai 25 Des) | 41/41 uji; HUD tersambung ke tampilan, `KilatPutih` ke nuklir; 8 tangkapan layar di `docs/grafis/unity-tampilan-*.png`; lihat `docs/status-unity/tampilan.md` |
 
 Semua cabang ada di GitHub (`origin/unity-*`). "Di `main`" berarti sudah digabung dan `main` terkompilasi 0 error.
 
 ### Hasil yang sudah terukur
 
-- **Uji terakhir yang saya jalankan penuh di `main`** (setelah fondasi + suara + model + prajurit): **EditMode 40/40, PlayMode 33/33**, konsol 0 error.
-- Sesudah itu ekonomi, markas, dan HUD digabung: `main` **terkompilasi 0 error**, dan tiap agent melaporkan lulus uji modulnya (angka di tabel). **Uji penuh gabungan terbaru belum dijalankan** (pemilik meminta tidak perlu).
+- **Uji penuh di `main`, 25 Desember 2026 (PC rumah, RTX 3060): EditMode 40/40, PlayMode 216 lulus, 0 gagal, 1 dilewati (217)**, konsol 0 error. Yang dilewati sengaja: `TampilanUji.TangkapanLayar.PertempuranDanEfek` (`[Explicit]`, pembuat tangkapan layar).
+- **Semua cabang `unity-*` sudah digabung ke `main`.** Agent peradaban dan tempur melaporkan tidak ada bagian Godot di modulnya yang belum dipindah.
+- **Pelajaran uji gabungan:** `Utama.Mulai` memasang SEMUA modul yang ditemukan, jadi uji yang mengandaikan "tanpa modul X" harus menyaring modul (lihat `HarnaPertempuran.IsiPertempuran` di `Tests/Tempur/DasarUji.cs`). Uji yang memuat adegan (`SceneManager.LoadSceneAsync`) harus menghancurkan akar adegan aktif di `finally`, kalau tidak isinya membocor ke uji berikutnya.
+- **Smart App Control Windows harus dimatikan** di PC yang menjalankan Unity: ia memblokir `Google.Protobuf.dll` (ILPP) dan DLL Burst, sehingga kompilasi skrip gagal.
 - **Uji beban prajurit** (build Windows sungguhan, RTX 3050, 10 detik per sel; belum ada bangunan, medan berdetail, HUD, AI, atau navigasi di uji ini, dan GPU sempat dipakai 34-36% oleh sesi lain):
 
   | Unit | 1920x1080 | 3440x1440 |
@@ -60,14 +62,14 @@ Semua cabang ada di GitHub (`origin/unity-*`). "Di `main`" berarti sudah digabun
 
 ### Langkah berikutnya (urut)
 
-1. Pasang peralatan di PC yang dipakai: `docs/PANDUAN-PASANG-PC-BARU.md` (Blender 4.5.18 portabel, Unity Hub + CLI, Unity 6000.7.1f1, lisensi Personal).
-2. `git pull`, lalu `git fetch origin` untuk cabang `unity-*`.
-3. Gabungkan cabang WIP satu per satu ke `main`, dengan kompilasi (`unity open ... --batchmode --until-ready` lalu `unity command console status`) setelah tiap penggabungan: **`unity-peradaban`, lalu `unity-tempur`, lalu `unity-tampilan`**. Konflik yang diperkirakan: berkas `.meta` folder induk (ikuti versi `main`), dan `Assets/Scripts/Kontrak/IMarkas.cs` / `ITempur.cs` (anggota ditambahkan agent berbeda; gabungkan semua anggota, jangan hapus).
-4. Selesaikan yang belum di tiap cabang WIP (baca `docs/status-unity/<nama>.md`): jalankan `unity test`, perbaiki yang gagal, lengkapi bagian Godot yang belum dipindah.
-5. **Sambungkan HUD ke tampilan:** `Hud.Pasang(Dunia, RectTransform, KameraRts, Modul)` dipanggil oleh modul tampilan; `IHud` ada di cabang tampilan. Sambungkan `Hud.KilatPutih` ke efek nuklir.
-6. Jalankan **uji penuh** EditMode + PlayMode, lalu mainkan satu pertempuran dari awal sampai menang atau kalah (adegan `Kampanye.unity` lalu `Utama.unity`).
-7. Ambil tangkapan layar di tiga resolusi, nilai tampilan, dan perbaiki sesuai penilaian pemilik.
-8. Setelah paritas dengan Godot tercapai: pindahkan Godot ke `godot-prototipe/`, perbaiki cacat model prajurit, buat model karakter lain dengan `docs/METODE-MODEL-KARAKTER.md` (butuh lembar acuan tiga tampak dari pemilik), perbaiki medan dan pencahayaan, putuskan Git LFS.
+1. ~~Pasang peralatan di PC yang dipakai~~ **selesai di PC rumah, 25 Desember 2026.**
+2. ~~`git pull`~~ **selesai.**
+3. ~~Gabungkan cabang WIP (peradaban, tempur, tampilan)~~ **selesai**; konflik hanya berkas `.meta`, dan dua kelas tiruan `MarkasTiruan` di uji disesuaikan dengan anggota baru `IMarkas`.
+4. ~~Selesaikan yang belum di tiap cabang WIP~~ **selesai** (cabang `unity-selesai-*` dan `unity-uji-*` sudah digabung).
+5. ~~Sambungkan HUD ke tampilan~~ **selesai:** `ModulTampilan.Pasang` memanggil `Hud.Pasang`, nuklir memanggil `Hud.KilatPutih`.
+6. ~~Uji penuh EditMode + PlayMode~~ **selesai (40/40 dan 216/217)**. **Belum:** mainkan satu pertempuran dari awal sampai menang atau kalah dengan tangan (adegan `Kampanye.unity` lalu `Utama.unity`); semua uji sejauh ini lewat kode dan input tiruan.
+7. Tangkapan layar 1600x900 sudah ada (`docs/grafis/unity-tampilan-*.png`). **Belum:** 3440x1440 dan 1000x640, dan penilaian pemilik; perbaiki sesuai penilaian itu.
+8. Setelah paritas dengan Godot tercapai (kode sudah; tinggal dicoba dan dinilai pemilik): pindahkan Godot ke `godot-prototipe/`, perbaiki cacat model prajurit, buat model karakter lain dengan `docs/METODE-MODEL-KARAKTER.md` (butuh lembar acuan tiga tampak dari pemilik), perbaiki medan dan pencahayaan, putuskan Git LFS.
 
 ### Pelajaran proses dari pengerjaan paralel (untuk kali berikut)
 

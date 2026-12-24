@@ -13,6 +13,8 @@ Baca [README.md](README.md) dulu: kesepakatan game dan tahapannya ada di sana.
 
 Tahap 0 sampai 10 (bagian pertama kampanye) sudah di `main` dan lulus semua uji, tetapi pemilik belum mencoba tahap 2 dan seterusnya. Layar penuh sudah jadi. **Pemilik menilai grafis jelek (jauh dari AoE 4)**: rencana perbaikan dan keputusan yang menunggu ada di [docs/RENCANA-GRAFIS.md](docs/RENCANA-GRAFIS.md), baca itu dulu sebelum menyentuh grafis. **Mulai dari sini: `docs/PINDAH-UNITY.md` bagian "Status 24 Desember 2026 malam dan cara melanjutkan" (peta cabang, langkah berikutnya). PC baru: `docs/PANDUAN-PASANG-PC-BARU.md`.** **Keputusan 24 Desember 2026: game dilanjutkan di Unity** (bukan Godot/Unreal), rencana di [docs/PINDAH-UNITY.md](docs/PINDAH-UNITY.md); Godot tetap sebagai prototipe acuan. **Karakter baru dibuat dengan metode baku di [docs/METODE-MODEL-KARAKTER.md](docs/METODE-MODEL-KARAKTER.md)** (mulai dari lembar acuan tiga tampak dari pemilik; jangan menafsirkan sendiri). Pekerjaan dilanjutkan di PC rumah. Status umum di `docs/STATUS.md`.
 
+**25 Desember 2026 (PC rumah): kode Godot sudah seluruhnya dipindah ke Unity.** Semua cabang `unity-*` sudah di `main`; uji penuh EditMode 40/40 dan PlayMode 216/217 (1 sengaja dilewati), konsol 0 error. Yang belum: dimainkan dengan tangan (klik, layar penuh, audio nyata), tangkapan layar 3440x1440 dan 1000x640, penilaian grafis oleh pemilik, lalu memindahkan Godot ke `godot-prototipe/`. Rincian dan langkah berikutnya: `docs/PINDAH-UNITY.md`. PC ini: Smart App Control Windows sudah dimatikan (wajib, kalau tidak kompilasi Unity gagal).
+
 PC kantor: RTX 3050, i5-12400F, RAM 48 GB, Windows 10 64-bit, Godot 4.8 (winget). Di rumah RTX 3060.
 
 ## Arah cerita
