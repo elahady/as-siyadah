@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text.RegularExpressions;
 using AsSiyadah.Inti;
 using UnityEngine;
 
@@ -19,6 +20,7 @@ namespace AsSiyadah.Kampanye
         }
 
         private static string _berkas;
+        private static readonly Regex KunciLarik = new Regex(@"""dikuasai""\s*:\s*\[", RegexOptions.Compiled);
 
         /// <summary>Berkas simpanan (Godot: user://kampanye.json); uji menggantinya supaya progres asli tidak tertimpa.</summary>
         public static string Berkas
@@ -48,7 +50,10 @@ namespace AsSiyadah.Kampanye
             try
             {
                 if (!File.Exists(Berkas)) return;
-                isi = JsonUtility.FromJson<IsiBerkas>(File.ReadAllText(Berkas));
+                string teks = File.ReadAllText(Berkas);
+                // JsonUtility mengisi daftar kosong untuk kunci yang hilang; Godot membiarkan keadaan bila "dikuasai" bukan larik.
+                if (!KunciLarik.IsMatch(teks)) return;
+                isi = JsonUtility.FromJson<IsiBerkas>(teks);
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException)
             {
