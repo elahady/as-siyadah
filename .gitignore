@@ -6,3 +6,5 @@ build/
 *.pck
 # Tangkapan layar uji
 uji/*.png
+# Salinan kerja agent
+.claude/
