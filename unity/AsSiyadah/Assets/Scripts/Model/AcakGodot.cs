@@ -116,7 +116,9 @@ namespace AsSiyadah.Model
 
         static string Heks(float v)
         {
-            int i = (int)Math.Floor(v * 255f + 0.5f);
+            float p = (float)(v * 255f);          // paksa ke presisi float32 seperti C++ Godot
+            float q = (float)(p + 0.5f);
+            int i = (int)Math.Floor(q);
             i = Math.Max(0, Math.Min(255, i));
             return i.ToString("x2");
         }
