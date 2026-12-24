@@ -1,0 +1,614 @@
+using System;
+using System.Collections.Generic;
+using AsSiyadah.Inti;
+using AsSiyadah.Kontrak;
+using UnityEngine;
+using Random = UnityEngine.Random;
+
+namespace AsSiyadah.Lawan
+{
+    /// <summary>
+    /// Tahap 5: lawan komputer (padanan skrip/modul/lawan.gd). Mengumpulkan, membangun, melatih, meriset, lalu menyerang bergelombang.
+    /// Memakai modul ekonomi/markas/tempur/peradaban lewat antarmuka kontrak (<c>Dunia.AmbilModul("nama") as IX</c>) bila ada;
+    /// bila tidak, punya cadangan sendiri (pasokan, bangun, latih, naik zaman, jalan biasa).
+    /// Angka dan urutan keputusan persis Godot; satu keputusan per <see cref="Selang"/> detik.
+    /// </summary>
+    [UrutanModul(40)]
+    public sealed class Lawan : Modul
+    {
+        public const double Selang = 1.0;               // detik antar keputusan
+        public const int BarisWarga = 8;
+        public const double SeranganMin = 180.0;        // serangan pertama tidak pernah lebih cepat dari ini
+        public const float JarakBahaya = 20f;           // unit pemain sedekat ini ke bangunan lawan: dihadang
+        public const int BatasGelombang = 25;
+        public const double PasokanCadangan = 0.8;      // bahan per detik per warga bila tidak ada modul ekonomi
+
+        /// <summary>Bobot memilih bahan (urutan penting untuk seri: pangan, kayu, emas, batu).</summary>
+        private static readonly (string bahan, double bobot)[] Bobot =
+        {
+            ("pangan", 4.0), ("kayu", 3.0), ("emas", 2.5), ("batu", 1.0),
+        };
+
+        /// <summary>Naik zaman bila tidak ada modul peradaban: zaman tujuan -> biaya.</summary>
+        private static readonly Dictionary<int, Dictionary<string, int>> BiayaZaman = new Dictionary<int, Dictionary<string, int>>
+        {
+            { 2, new Dictionary<string, int> { { "pangan", 300 }, { "emas", 150 } } },
+            { 3, new Dictionary<string, int> { { "pangan", 500 }, { "emas", 300 } } },
+        };
+
+        /// <summary>Jam modul (detik, mulai 0 saat dipasang). Boleh diatur uji untuk melompati waktu (seperti lawan.waktu di Godot).</summary>
+        public double Waktu;
+        public int Tingkat;
+        public int Koalisi;                 // 0 = pemain belum terlalu besar
+        public int Gelombang;
+        public double SeranganBerikut;
+
+        private readonly List<Unit> _penyerang = new List<Unit>();
+        private Dictionary<Unit, string> _bahanWarga = new Dictionary<Unit, string>();   // bahan yang sedang dikumpulkan
+        private Dictionary<Unit, string> _bahanWargaBaru = new Dictionary<Unit, string>();
+        private readonly Dictionary<string, double> _sisaBahan = new Dictionary<string, double>(); // pecahan pasokan belum genap 1
+        private readonly Dictionary<Bangunan, double> _latihLagi = new Dictionary<Bangunan, double>(); // waktu boleh melatih lagi
+        private readonly List<Antrean> _antre = new List<Antrean>();  // cadangan tanpa markas
+        private bool _menabung;             // bahan disimpan untuk naik zaman
+        private double _tunggu;
+
+        private sealed class Antrean
+        {
+            public Bangunan Asal;
+            public string Jenis;
+            public double Siap;
+        }
+
+        private static double LangkahDetik => Mathf.Approximately(Time.fixedDeltaTime, 1f / 60f) ? 1.0 / 60.0 : Time.fixedDeltaTime;
+
+        public override void Pasang()
+        {
+            Tingkat = Data.Daerah[Sesi.DaerahLawan].Tingkat;
+            Koalisi = Math.Max(0, Sesi.Dikuasai.Count - 2);
+            SeranganBerikut = Math.Max(SeranganMin, (330.0 - 25.0 * Tingkat) * Math.Pow(0.95, Koalisi));
+        }
+
+        public int UkuranGelombang() => Math.Min(BatasGelombang, 3 + Tingkat / 2 + Gelombang * 2 + Koalisi);
+
+        public double SelangGelombang() => Math.Max(60.0, 130.0 - 10.0 * Tingkat) / (1.0 + 0.15 * Koalisi);
+
+        private void FixedUpdate()
+        {
+            if (Dunia == null || Dunia.Berakhir) return;
+            double dt = LangkahDetik;
+            Waktu += dt;
+            _tunggu -= dt;
+            if (_tunggu > 0.0) return;
+            _tunggu += Selang;
+            Pasokan();
+            AturWarga();
+            UrusBangunan();
+            NaikZaman();
+            Meriset();
+            Nuklir();
+            Latih();
+            LatihCadangan();
+            Bertahan();
+            Menyerang();
+        }
+
+        // ---------------------------------------------------------------- daftar
+
+        private Tim Pihak => Dunia.Musuh;
+
+        private IEkonomi ModulEkonomi => Dunia.AmbilModul("ekonomi") as IEkonomi;
+        private IMarkas ModulMarkas => Dunia.AmbilModul("markas") as IMarkas;
+        private ITempur TempurModul => Dunia.AmbilModul("tempur") as ITempur;
+        private IPeradaban ModulPeradaban => Dunia.AmbilModul("peradaban") as IPeradaban;
+
+        private List<Unit> Warga()
+        {
+            var hasil = new List<Unit>();
+            var t = Pihak;
+            foreach (var u in Dunia.DaftarUnit) if (u.Tim == t && u.Jenis == "warga") hasil.Add(u);
+            return hasil;
+        }
+
+        private List<Unit> Pasukan()
+        {
+            var hasil = new List<Unit>();
+            var t = Pihak;
+            foreach (var u in Dunia.DaftarUnit) if (u.Tim == t && u.Jenis != "warga") hasil.Add(u);
+            return hasil;
+        }
+
+        private List<Bangunan> BangunanMilik(string jenis = "")
+        {
+            var hasil = new List<Bangunan>();
+            var t = Pihak;
+            foreach (var b in Dunia.DaftarBangunan) if (b.Tim == t && (jenis == "" || b.Jenis == jenis)) hasil.Add(b);
+            return hasil;
+        }
+
+        private Vector3 MarkasPusat()
+        {
+            var balai = BangunanMilik("balai_kota");
+            if (balai.Count > 0) return balai[0].Posisi;
+            var semua = BangunanMilik();
+            return semua.Count > 0 ? semua[0].Posisi : new Vector3(0, 0, -38);
+        }
+
+        private static int Bulatkan(double x) => (int)Math.Round(x, MidpointRounding.AwayFromZero);   // roundi Godot
+
+        private Dictionary<string, int> Biaya(string jenis)
+        {
+            var hasil = new Dictionary<string, int>();
+            foreach (var kv in Data.Bangunan[jenis].Biaya)
+            {
+                float kali = Pihak.Kali(KunciPengubah.BiayaBangunan);
+                if (kv.Key == "minyak") kali *= Pihak.Kali(KunciPengubah.BiayaMinyak);
+                hasil[kv.Key] = Bulatkan(kv.Value * kali);
+            }
+            return hasil;
+        }
+
+        // ---------------------------------------------------------------- ekonomi
+
+        private void TambahPecahan(string bahan, double jumlah)
+        {
+            _sisaBahan.TryGetValue(bahan, out double sisa);
+            sisa += jumlah;
+            int utuh = (int)sisa;
+            if (utuh > 0)
+            {
+                sisa -= utuh;
+                Pihak.Tambah(bahan, utuh);
+            }
+            _sisaBahan[bahan] = sisa;
+        }
+
+        private bool EkonomiNyata() => ModulEkonomi != null && Dunia.DaftarSumber.Count > 0;
+
+        private void Pasokan()
+        {
+            // Kelonggaran sesuai tingkat kesulitan dan besarnya koalisi.
+            double bonus = (0.3 * Tingkat + 0.4 * Koalisi) * Selang;
+            TambahPecahan("pangan", bonus);
+            TambahPecahan("kayu", bonus);
+            TambahPecahan("emas", bonus);
+            if (!EkonomiNyata())
+            {
+                double total = PasokanCadangan * Warga().Count * Pihak.Kali(KunciPengubah.Kumpul) * Selang;
+                foreach (var (bahan, bobot) in Bobot)
+                    TambahPecahan(bahan, total * bobot / 10.5);
+                if (Pihak.Zaman >= 3) TambahPecahan("minyak", total * 0.15);
+            }
+        }
+
+        private void AturWarga()
+        {
+            if (!EkonomiNyata()) return;
+            var ekonomi = ModulEkonomi;
+            var t = Pihak;
+            // Daftar bahan beserta bobotnya menurut zaman (urutan Godot: pangan, kayu, emas, batu, minyak, uranium).
+            int n = Bobot.Length + (t.Zaman >= 3 ? 1 : 0) + (t.Zaman >= 4 ? 1 : 0);
+            var bahan = new string[n];
+            var bobot = new double[n];
+            for (int i = 0; i < Bobot.Length; i++) { bahan[i] = Bobot[i].bahan; bobot[i] = Bobot[i].bobot; }
+            int k = Bobot.Length;
+            if (t.Zaman >= 3) { bahan[k] = "minyak"; bobot[k++] = 2.0; }
+            if (t.Zaman >= 4) { bahan[k] = "uranium"; bobot[k] = 1.0; }
+
+            var jumlah = new Dictionary<string, int>();
+            var menganggur = new List<Unit>();
+            _bahanWargaBaru.Clear();
+            foreach (var u in Warga())
+            {
+                if (u.Tugas == null && !u.Berjalan) menganggur.Add(u);
+                else if (_bahanWarga.TryGetValue(u, out var b))
+                {
+                    _bahanWargaBaru[u] = b;
+                    jumlah.TryGetValue(b, out int c);
+                    jumlah[b] = c + 1;
+                }
+            }
+            (_bahanWarga, _bahanWargaBaru) = (_bahanWargaBaru, _bahanWarga);
+            var pusat = MarkasPusat();
+            foreach (var u in menganggur)
+            {
+                SumberDaya pilih = null;
+                double nilai = double.NegativeInfinity;
+                for (int i = 0; i < n; i++)
+                {
+                    var s = SumberTerdekat(bahan[i], pusat);
+                    if (s == null) continue;
+                    jumlah.TryGetValue(bahan[i], out int c);
+                    double v = bobot[i] / (c + 1.0) - t.Stok[bahan[i]] * 0.001;
+                    if (v > nilai)
+                    {
+                        nilai = v;
+                        pilih = s;
+                    }
+                }
+                if (pilih != null)
+                {
+                    ekonomi.SuruhKumpul(u, pilih);
+                    _bahanWarga[u] = pilih.Bahan;
+                    jumlah.TryGetValue(pilih.Bahan, out int c);
+                    jumlah[pilih.Bahan] = c + 1;
+                }
+            }
+        }
+
+        private SumberDaya SumberTerdekat(string bahan, Vector3 titik)
+        {
+            SumberDaya hasil = null;
+            float terbaik = float.PositiveInfinity;
+            foreach (var s in Dunia.DaftarSumber)
+            {
+                if (s.Bahan == bahan && s.Isi > 0)
+                {
+                    float d = (s.transform.position - titik).sqrMagnitude;
+                    if (d < terbaik)
+                    {
+                        terbaik = d;
+                        hasil = s;
+                    }
+                }
+            }
+            return hasil;
+        }
+
+        // ---------------------------------------------------------------- bangunan
+
+        private void UrusBangunan()
+        {
+            var t = Pihak;
+            var belum = BangunanMilik().FindAll(b => !b.Selesai());
+            // Bangunan yang pekerjanya mati diberi pekerja lagi.
+            foreach (var b in belum)
+            {
+                bool dikerjakan = false;
+                foreach (var u in Warga())
+                {
+                    if (!Membangun(u)) continue;
+                    if (ReferenceEquals(((TugasBangunLawan)u.Tugas).Sasaran, b)) { dikerjakan = true; break; }
+                }
+                if (!dikerjakan)
+                    foreach (var u in Pekerja(2)) u.BeriTugas(TugasBangunUntuk(b));
+            }
+            if (belum.Count >= 2) return;
+            bool Sedang(string jenis) => belum.Exists(b => b.Jenis == jenis);
+
+            if (BangunanMilik("balai_kota").Count == 0)
+                Dirikan("balai_kota");
+            else if (t.PopBatas < Data.PopMaks && t.PopBatas - t.Pop <= 3 && !Sedang("rumah"))
+                Dirikan("rumah");
+            else if (BangunanMilik("barak").Count < (Tingkat >= 3 && Waktu > 240.0 ? 2 : 1) && Waktu > 40.0)
+                Dirikan("barak");
+            else if (t.Zaman >= Data.Bangunan["bengkel"].Zaman && BangunanMilik("bengkel").Count == 0)
+                Dirikan("bengkel");
+            else if (t.Zaman >= Data.Bangunan["menara"].Zaman && Tingkat >= 1 && !Sedang("menara")
+                     && BangunanMilik("menara").Count < Math.Min(4, 1 + Tingkat / 2))
+                Dirikan("menara");
+        }
+
+        /// <summary>
+        /// Padanan <c>_membangun(u)</c> Godot (<c>"sasaran" in u.tugas</c>). SENGAJA sama dengan Godot: hanya tugas bangun cadangan
+        /// (<see cref="TugasBangunLawan"/> yang <c>Terhitung</c>) yang dianggap sedang membangun. Tugas bangun milik modul markas
+        /// TIDAK terdeteksi (di Godot <c>tugas_bangun.gd</c> hanya punya <c>_sasaran</c> privat, jadi pemeriksaan itu selalu salah).
+        /// Jangan mendeteksinya lewat properti publik <c>Sasaran</c> milik markas: itu akan memperbaiki bug Godot secara diam-diam.
+        /// </summary>
+        private static bool Membangun(Unit u) => u.Tugas is TugasBangunLawan t && t.Terhitung;
+
+        /// <summary>
+        /// Godot memakai tugas_bangun.gd milik modul markas bila markas ada, dan tugas itu tidak terdeteksi oleh <see cref="Membangun"/>.
+        /// Di sini tugasnya selalu <see cref="TugasBangunLawan"/> (kontrak IMarkas lama tidak membuka tugas markas); bila markas ada,
+        /// <c>Terhitung = false</c> supaya hasil deteksinya sama dengan Godot (tiap detik 2 warga ditugasi ulang ke bangunan yang belum rampung).
+        /// </summary>
+        private Tugas TugasBangunUntuk(Bangunan b) => new TugasBangunLawan(b) { Terhitung = ModulMarkas == null };
+
+        private List<Unit> Pekerja(int n)
+        {
+            var hasil = new List<Unit>();
+            foreach (var u in Warga())
+            {
+                if (hasil.Count >= n) break;
+                if (!Membangun(u)) hasil.Add(u);
+            }
+            return hasil;
+        }
+
+        /// <summary>Markas memungut biayanya sendiri; cadangan membayar di sini.</summary>
+        private Bangunan Dirikan(string jenis)
+        {
+            var t = Pihak;
+            var biaya = Biaya(jenis);
+            var pekerja = Pekerja(3);
+            if (pekerja.Count == 0 || !t.BisaBayar(biaya)) return null;
+            var titik = CariTempat(jenis);
+            if (titik == null) return null;
+            var markas = ModulMarkas;
+            if (markas != null) return markas.Dirikan(t, jenis, titik.Value, pekerja);
+            t.Bayar(biaya);
+            var baru = Dunia.BuatBangunan(jenis, t, titik.Value, false);
+            foreach (var u in pekerja) u.BeriTugas(new TugasBangunLawan(baru));   // markas == null di sini: Terhitung = true
+            return baru;
+        }
+
+        /// <summary>Petak kosong di sekitar markas; menara condong ke arah pemain (+z).</summary>
+        private Vector3? CariTempat(string jenis)
+        {
+            float ukuran = Data.Bangunan[jenis].Ukuran;
+            var pusat = MarkasPusat();
+            float arahAwal = jenis == "menara" ? Mathf.PI * 0.5f : -Mathf.PI * 0.5f;
+            var markas = ModulMarkas;
+            for (int cincin = jenis != "menara" ? 10 : 14; cincin < 40; cincin += 2)
+            {
+                for (int i = 0; i < 16; i++)
+                {
+                    float sudut = arahAwal + Mathf.PI * 2f * ((i + 1) >> 1) / 16f * (i % 2 != 0 ? 1 : -1);
+                    var p = pusat + new Vector3(Mathf.Cos(sudut), 0f, Mathf.Sin(sudut)) * cincin;
+                    var r = new Rect(p.x - ukuran * 0.5f, p.z - ukuran * 0.5f, ukuran, ukuran);
+                    if (PetakKosong(r) && (markas == null || markas.TempatBoleh(Pihak, jenis, p)))
+                        return p;
+                }
+            }
+            return null;
+        }
+
+        private bool PetakKosong(Rect r)
+        {
+            float batas = Peta.Setengah - 3f;
+            if (r.xMin < -batas || r.yMin < -batas || r.xMax > batas || r.yMax > batas) return false;
+            var lega = Geo.Tumbuh(r, 1.5f);
+            foreach (var halangan in Dunia.Peta.Rintangan)
+                if (lega.Overlaps(halangan)) return false;
+            foreach (var s in Dunia.DaftarSumber)
+                if (Geo.Tumbuh(r, s.Radius + 1f).Contains(new Vector2(s.transform.position.x, s.transform.position.z)))
+                    return false;
+            return true;
+        }
+
+        // ---------------------------------------------------------------- zaman dan riset
+
+        /// <summary>Dengan modul peradaban: dirikan landmark. Tanpa itu: bayar lalu langsung naik.</summary>
+        private void NaikZaman()
+        {
+            var t = Pihak;
+            _menabung = false;
+            int tujuan = t.Zaman + 1;
+            double ambang;
+            switch (tujuan)
+            {
+                case 2: ambang = 240.0 - 15.0 * Tingkat; break;
+                case 3: ambang = 600.0 - 40.0 * Tingkat; break;
+                case 4: ambang = 960.0 - 60.0 * Tingkat; break;
+                default: ambang = double.PositiveInfinity; break;
+            }
+            if (Waktu < ambang) return;
+            var peradaban = ModulPeradaban;
+            if (peradaban != null)
+            {
+                if (!peradaban.LandmarkDibangun(t))
+                    _menabung = !peradaban.NaikZaman(t);
+            }
+            else if (BiayaZaman.TryGetValue(tujuan, out var biaya))
+            {
+                if (t.Bayar(biaya))
+                {
+                    t.Zaman = tujuan;
+                    t.PancarkanBerubah();
+                    Dunia.KirimPesan($"{t.Nama} naik ke zaman {tujuan}!");
+                }
+                else _menabung = true;
+            }
+        }
+
+        private void Meriset()
+        {
+            var peradaban = ModulPeradaban;
+            if (_menabung || Tingkat == 0 || Waktu < 150.0 || peradaban == null) return;
+            foreach (var nama in Data.Riset.Kunci)
+                if (peradaban.Riset(Pihak, nama)) return;
+        }
+
+        /// <summary>Rudal hanya dipakai lawan yang berat, dan tidak ke dekat bangunannya sendiri.</summary>
+        private void Nuklir()
+        {
+            var peradaban = ModulPeradaban;
+            if (Tingkat < 3 || peradaban == null || !peradaban.BisaNuklir(Pihak)) return;
+            var titik = Sasaran(MarkasPusat());
+            if (titik == null) return;
+            foreach (var b in BangunanMilik())
+                if (Vector3.Distance(b.Posisi, titik.Value) < 20f) return;
+            peradaban.LuncurkanNuklir(Pihak, titik.Value);
+        }
+
+        // ---------------------------------------------------------------- latih
+
+        private void Latih()
+        {
+            var t = Pihak;
+            int targetWarga = Math.Min(16, BarisWarga + Tingkat * 2);
+            var markas = ModulMarkas;
+            // Sedang menabung dan sudah punya penjaga: tahan pasukan baru.
+            bool tahan = _menabung && Pasukan().Count >= 4;
+            foreach (var b in BangunanMilik())
+            {
+                if (!b.Selesai()) continue;
+                if (_latihLagi.TryGetValue(b, out double lagi) && Waktu < lagi) continue;
+                if (markas != null && markas.AdaAntrean(b)) continue;
+                string jenis = "";
+                if (b.Jenis == "balai_kota" && Warga().Count < targetWarga)
+                    jenis = "warga";
+                else if (tahan)
+                    continue;
+                else if (b.Jenis == "barak" && Pasukan().Count < UkuranGelombang() + 4)
+                {
+                    jenis = "prajurit";
+                    if (t.Zaman >= Data.Unit["penembak"].Zaman && Random.value < 0.45f)
+                        jenis = "penembak";
+                }
+                else if (b.Jenis == "bengkel" && Pasukan().Count < UkuranGelombang() + 4)
+                    jenis = t.Stok["minyak"] >= Data.Unit["tank"].Biaya["minyak"] ? "tank" : "meriam";
+                if (jenis != "" && LatihSatu(b, jenis))
+                {
+                    if (markas == null)
+                        _latihLagi[b] = Waktu + Data.Unit[jenis].Waktu / t.Kali(KunciPengubah.Latih);
+                }
+            }
+        }
+
+        private bool LatihSatu(Bangunan b, string jenis)
+        {
+            var t = Pihak;
+            var d = Data.Unit[jenis];
+            if (t.Pop + d.Pop > t.PopBatas) return false;
+            var markas = ModulMarkas;
+            if (markas != null) return markas.Latih(b, jenis);
+            if (!t.Bayar(d.Biaya)) return false;
+            _antre.Add(new Antrean { Asal = b, Jenis = jenis, Siap = Waktu + d.Waktu / t.Kali(KunciPengubah.Latih) });
+            return true;
+        }
+
+        private void LatihCadangan()
+        {
+            var salinan = _antre.ToArray();
+            foreach (var a in salinan)
+            {
+                if (Waktu < a.Siap) continue;
+                _antre.Remove(a);
+                if (a.Asal != null && a.Asal.Hidup)
+                {
+                    var b = a.Asal;
+                    Dunia.BuatUnit(a.Jenis, Pihak, b.Posisi + new Vector3(Random.Range(-2f, 2f), 0f, b.Ukuran * 0.5f + 1.5f));
+                }
+            }
+        }
+
+        // ---------------------------------------------------------------- perang
+
+        private void PerintahSerang(List<Unit> kelompok, Vector3 titik)
+        {
+            var tempur = TempurModul;
+            if (tempur != null) tempur.SerangJalan(kelompok, titik);
+            else foreach (var u in kelompok) u.PerintahJalan(titik);
+        }
+
+        private Vector3? Sasaran(Vector3 dari)
+        {
+            Vector3? hasil = null;
+            float terbaik = float.PositiveInfinity;
+            foreach (var b in Dunia.DaftarBangunan)
+            {
+                if (b.Tim != Dunia.Pemain) continue;
+                float d = Vector3.Distance(b.Posisi, dari);
+                if (d < terbaik) { terbaik = d; hasil = b.Posisi; }
+            }
+            if (hasil == null)
+            {
+                foreach (var u in Dunia.DaftarUnit)
+                {
+                    if (u.Tim != Dunia.Pemain) continue;
+                    float d = Vector3.Distance(u.Posisi, dari);
+                    if (d < terbaik) { terbaik = d; hasil = u.Posisi; }
+                }
+            }
+            return hasil;
+        }
+
+        private void Bertahan()
+        {
+            var milik = BangunanMilik();
+            foreach (var musuh in Dunia.DaftarUnit)
+            {
+                if (musuh.Tim != Dunia.Pemain) continue;
+                bool dekat = false;
+                foreach (var b in milik)
+                    if (Vector3.Distance(b.Posisi, musuh.Posisi) < JarakBahaya) { dekat = true; break; }
+                if (dekat)
+                {
+                    var jaga = Pasukan().FindAll(u => u.Tugas == null && !u.Berjalan);
+                    if (jaga.Count > 0) PerintahSerang(jaga, musuh.Posisi);
+                    return;
+                }
+            }
+        }
+
+        private void Menyerang()
+        {
+            _penyerang.RemoveAll(u => u == null || !u.Hidup);
+            // Penyerang yang sudah menganggur diarahkan ke sasaran berikutnya.
+            var menganggur = _penyerang.FindAll(u => u.Tugas == null && !u.Berjalan);
+            if (menganggur.Count > 0)
+            {
+                var sasaran = Sasaran(menganggur[0].Posisi);
+                if (sasaran != null) PerintahSerang(menganggur, sasaran.Value);
+            }
+
+            if (Waktu < SeranganBerikut) return;
+            var siap = Pasukan().FindAll(u => !_penyerang.Contains(u));
+            bool cukup = siap.Count + 2 * Koalisi >= UkuranGelombang();
+            if (!cukup && (Waktu < SeranganBerikut + 60.0 || siap.Count + 2 * Koalisi < 2))
+                return;
+            siap.AddRange(BantuanSekutu());
+            var titik = Sasaran(MarkasPusat());
+            if (titik == null) return;
+            Gelombang++;
+            SeranganBerikut = Waktu + SelangGelombang();
+            _penyerang.AddRange(siap);
+            PerintahSerang(siap, titik.Value);
+            Dunia.KirimPesan($"{Pihak.Nama} menyerang! (gelombang {Gelombang})");
+        }
+
+        /// <summary>Pemain terlalu besar: daerah lain mengirim pasukan dari tepi peta lawan.</summary>
+        private List<Unit> BantuanSekutu()
+        {
+            var hasil = new List<Unit>();
+            if (Koalisi <= 0) return hasil;
+            int jumlah = Math.Min(12, Koalisi * 2);
+            for (int i = 0; i < jumlah; i++)
+            {
+                string jenis = i % 3 == 2 ? "penembak" : "prajurit";
+                if (Koalisi >= 3 && i % 5 == 4) jenis = "tank";
+                hasil.Add(Dunia.BuatUnit(jenis, Pihak, new Vector3((i % 6) * 2f - 5f, 0f, -46f + Mathf.Floor(i / 6f) * 2f)));
+            }
+            var sekutu = new List<string>();
+            foreach (var kv in Data.Daerah)
+                if (kv.Key != Sesi.DaerahLawan && !Sesi.Dikuasai.Contains(kv.Key))
+                    sekutu.Add(kv.Value.Nama);
+            string siapa = sekutu.Count > 0 ? string.Join(" dan ", sekutu.GetRange(0, Math.Min(2, sekutu.Count))) : "Koalisi";
+            Dunia.KirimPesan($"{siapa} bersekutu dengan {Pihak.Nama} melawanmu!");
+            return hasil;
+        }
+    }
+
+    /// <summary>Cadangan bila tidak ada modul markas (padanan kelas TugasBangun di lawan.gd).</summary>
+    public sealed class TugasBangunLawan : Tugas
+    {
+        public Bangunan Sasaran;
+        /// <summary>Dihitung sebagai "sedang membangun" oleh Lawan. false bila ditugaskan sementara modul markas ada (meniru Godot, lihat Lawan.Membangun).</summary>
+        public bool Terhitung = true;
+        private float _tunggu;
+
+        public TugasBangunLawan(Bangunan b) { Sasaran = b; }
+
+        public override bool Jalankan(Unit u, float delta)
+        {
+            if (Sasaran == null || !Sasaran.Hidup || Sasaran.Selesai()) return false;
+            var r = Sasaran.Alas();
+            var p = new Vector2(u.Posisi.x, u.Posisi.z);
+            if (Vector2.Distance(p, Geo.Jepit(r, p)) <= 1.6f)
+            {
+                if (u.Berjalan) u.Berhenti();
+                Sasaran.Bangun(delta / Data.Bangunan[Sasaran.Jenis].Waktu);
+                return true;
+            }
+            _tunggu -= delta;
+            if (_tunggu <= 0f || !u.Berjalan)
+            {
+                _tunggu = 3f;
+                var luar = Geo.Tumbuh(r, 0.8f);
+                var dekat = Geo.Jepit(luar, p);
+                u.PerintahJalan(new Vector3(dekat.x, 0f, dekat.y));
+            }
+            return true;
+        }
+    }
+}
