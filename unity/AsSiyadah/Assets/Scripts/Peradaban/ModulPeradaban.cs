@@ -1,0 +1,522 @@
+using System;
+using System.Collections.Generic;
+using AsSiyadah.Inti;
+using AsSiyadah.Kampanye;
+using AsSiyadah.Kontrak;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace AsSiyadah.Peradaban
+{
+    /// <summary>
+    /// Zaman dan landmark, riset, teknologi daerah, bonus komoditas, pahlawan, dan rudal nuklir (padanan peradaban.gd).
+    /// Dipakai pemain (tombol di balai kota dan landmark) maupun lawan komputer lewat <see cref="IPeradaban"/>:
+    /// <c>Dunia.AmbilModul("peradaban") as IPeradaban</c>. Urutan modul 50. Semua angka dan aturan sama dengan Godot.
+    /// Tidak butuh modul lain: markas (<see cref="IMarkas"/>) dan tempur (<see cref="ITempur"/>) dipakai bila ada, bila tidak ada jalur cadangan seperti Godot.
+    /// </summary>
+    [UrutanModul(50, Nama = "peradaban")]
+    public sealed partial class ModulPeradaban : Modul, IPeradaban
+    {
+        public const float BatasRusak = 0.5f;     // Amuk Ranggalawe: darah bangunan di bawah porsi ini
+        public const float JedaPalapa = 90f;
+        public const float JedaPahlawan = 60f;    // Roziq kembali sesudah gugur
+        public const float JarakAura = 8f;
+        public const float AuraPulih = 2f;        // darah per detik di sekitar Roziq
+
+        private sealed class RisetJalan
+        {
+            public string Nama;
+            public float Sisa;
+        }
+
+        private sealed class Rudal
+        {
+            public Vector3 Titik;
+            public float Sisa;
+            public GameObject Tanda;
+        }
+
+        public event Action<Vector3, float> NuklirLuncur;
+        public event Action<Vector3> NuklirJatuh;
+
+        /// <summary>Roziq (pahlawan pemain); null sebelum dipanggil atau sesudah gugur (kembali setelah <see cref="JedaPahlawan"/>).</summary>
+        public Unit Pahlawan;
+
+        private readonly Dictionary<int, RisetJalan> _risetJalan = new Dictionary<int, RisetJalan>();
+        private readonly Dictionary<int, float> _jedaNuklir = new Dictionary<int, float>();
+        private readonly List<Rudal> _rudal = new List<Rudal>();
+        private readonly List<Bangunan> _proyek = new List<Bangunan>();        // landmark yang dibangun tanpa modul markas
+        private readonly List<Bangunan> _landmarkJadi = new List<Bangunan>();
+        private readonly Dictionary<(int, string), double> _pecahan = new Dictionary<(int, string), double>();
+        private readonly HashSet<int> _sudahAmuk = new HashSet<int>();
+        private readonly Dictionary<int, float> _waktuPalapa = new Dictionary<int, float>();
+        private readonly Dictionary<string, float> _laju = new Dictionary<string, float>();
+        private static readonly Dictionary<string, float> BonusAmuk = new Dictionary<string, float> { { "serang", 1.3f } };
+        private float _waktuPahlawan;
+
+        // ------------------------------------------------------------------ pasang
+
+        public override void Pasang()
+        {
+            Dunia.EntitasDitambah += EntitasBaru;
+            Dunia.PenyediaAksi.Add(IsiAksi);
+            Dunia.Selesai += SelesaiPertempuran;
+            BuatHud();
+
+            var pemain = Dunia.Pemain;
+            var lawan = Dunia.Musuh;
+            foreach (var daerah in Sesi.Dikuasai)
+            {
+                var d = Data.Daerah[daerah];
+                BeriBonus(pemain, d.Bonus);
+                BeriTeknologi(pemain, "khas_" + daerah);
+                foreach (var kv in d.Bekal) pemain.Tambah(kv.Key, kv.Value);
+            }
+            BeriBonus(lawan, Data.Daerah[Sesi.DaerahLawan].Bonus);
+            BeriTeknologi(lawan, "khas_" + Sesi.DaerahLawan);
+
+            PanggilRoziq();
+            if (Sesi.DaerahLawan == "mojokerto") BuatDekatMarkas("gajah_mada", lawan);
+        }
+
+        private void OnDestroy()
+        {
+            if (Dunia == null) return;
+            Dunia.EntitasDitambah -= EntitasBaru;
+            Dunia.Selesai -= SelesaiPertempuran;
+        }
+
+        // ------------------------------------------------------------------ antarmuka untuk modul lain
+
+        /// <summary>
+        /// Mulai mendirikan landmark untuk zaman berikutnya (pilihan acak, di dekat balai kota).
+        /// True bila pembangunan dimulai; zaman baru berlaku setelah landmark rampung.
+        /// </summary>
+        public bool NaikZaman(Tim tim)
+        {
+            if (tim.Zaman >= Data.Zaman.Length || LandmarkDibangun(tim)) return false;
+            var opsi = PilihanLandmark(tim);
+            Kocok(opsi);
+            foreach (var jenis in opsi)
+            {
+                if (!tim.BisaBayar(BiayaBangun(tim, jenis))) continue;
+                var titik = CariTempat(tim, jenis);
+                if (titik != null && DirikanLandmark(tim, jenis, titik.Value)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Mulai riset; false bila belum waktunya, tidak mampu, atau masih meriset yang lain.</summary>
+        public bool Riset(Tim tim, string nama)
+        {
+            if (!BisaRiset(tim, nama) || !tim.Bayar(BiayaRiset(tim, nama))) return false;
+            _risetJalan[tim.Id] = new RisetJalan { Nama = nama, Sisa = Data.Riset[nama].Waktu };
+            return true;
+        }
+
+        public bool BisaRiset(Tim tim, string nama)
+        {
+            return Data.Riset.Ada(nama) && !tim.Teknologi.Contains(nama)
+                && !_risetJalan.ContainsKey(tim.Id) && tim.Zaman >= Data.Riset[nama].Zaman
+                && AdaTempatRiset(tim);
+        }
+
+        /// <summary>Nama riset yang sedang berjalan untuk tim itu, atau "".</summary>
+        public string SedangMeriset(Tim tim) => _risetJalan.TryGetValue(tim.Id, out var r) ? r.Nama : "";
+
+        /// <summary>Landmark yang bisa dipilih untuk naik ke zaman berikutnya (daftar baru).</summary>
+        public List<string> PilihanLandmark(Tim tim)
+        {
+            var hasil = new List<string>();
+            foreach (var kunci in Data.Bangunan.Kunci)
+            {
+                var d = Data.Bangunan[kunci];
+                if (d.Landmark && d.NaikKe == tim.Zaman + 1) hasil.Add(kunci);
+            }
+            return hasil;
+        }
+
+        /// <summary>Ada landmark milik tim itu untuk zaman berikutnya yang masih dibangun.</summary>
+        public bool LandmarkDibangun(Tim tim)
+        {
+            foreach (var b in Dunia.DaftarBangunan)
+                if (b.Tim == tim && b.Hidup && !b.Selesai() && Data.Bangunan[b.Jenis].NaikKe == tim.Zaman + 1)
+                    return true;
+            return false;
+        }
+
+        public bool DirikanLandmark(Tim tim, string jenis, Vector3 titik)
+        {
+            if (!PilihanLandmark(tim).Contains(jenis) || LandmarkDibangun(tim)) return false;
+            var warga = WargaTerdekat(tim, titik, 4);
+            var markas = Dunia.AmbilModul("markas") as IMarkas;
+            if (markas != null) return markas.Dirikan(tim, jenis, titik, warga) != null;
+            // Tanpa modul markas: bayar sendiri, bangunan rampung sendiri seiring waktu.
+            if (!tim.Bayar(BiayaBangun(tim, jenis))) return false;
+            _proyek.Add(Dunia.BuatBangunan(jenis, tim, titik, false));
+            return true;
+        }
+
+        public Dictionary<string, int> BiayaBangun(Tim tim, string jenis) =>
+            KaliBiaya(tim, Data.Bangunan[jenis].Biaya, tim.Kali(KunciPengubah.BiayaBangunan));
+
+        public Dictionary<string, int> BiayaRiset(Tim tim, string nama) =>
+            KaliBiaya(tim, Data.Riset[nama].Biaya, 1f);
+
+        /// <summary>Pengali baru; "hp_bangunan" juga diterapkan ke bangunan yang sudah berdiri.</summary>
+        public void BeriBonus(Tim tim, IReadOnlyDictionary<string, float> bonus)
+        {
+            tim.GabungPengubah(bonus);
+            float k = bonus.TryGetValue(KunciPengubah.HpBangunan, out var v) ? v : 1f;
+            if (k == 1f) return;
+            foreach (var b in Dunia.DaftarBangunan)
+            {
+                if (b.Tim != tim) continue;
+                b.HpMaks *= k;
+                b.Hp *= k;
+            }
+        }
+
+        /// <summary>Termasuk ciri khas daerah ("khas_&lt;daerah&gt;").</summary>
+        public void BeriTeknologi(Tim tim, string nama)
+        {
+            if (tim.Teknologi.Contains(nama)) return;
+            tim.Teknologi.Add(nama);
+            if (Data.Riset.CobaAmbil(nama, out var r)) BeriBonus(tim, r.Bonus);
+            if (nama == "khas_jombang")
+                foreach (var u in Dunia.DaftarUnit)
+                    if (u.Tim == tim) Perkuat(u);
+            tim.PancarkanBerubah();
+        }
+
+        /// <summary>Detik tersisa sebelum rudal berikutnya boleh diluncurkan.</summary>
+        public float JedaNuklir(Tim tim) => _jedaNuklir.TryGetValue(tim.Id, out var j) ? j : 0f;
+
+        public bool BisaNuklir(Tim tim)
+        {
+            return tim.Zaman >= 4 && tim.Teknologi.Contains("nuklir") && JedaNuklir(tim) <= 0f
+                && tim.BisaBayar(Data.Nuklir.Biaya) && !Dunia.Berakhir;
+        }
+
+        /// <summary>Rudal jatuh setelah jeda peringatan dan melukai SEMUA yang kena, kawan maupun lawan.</summary>
+        public bool LuncurkanNuklir(Tim tim, Vector3 titik)
+        {
+            if (!BisaNuklir(tim)) return false;
+            tim.Bayar(Data.Nuklir.Biaya);
+            _jedaNuklir[tim.Id] = Data.Nuklir.Jeda;
+            titik.y = 0f;
+            var tanda = EfekPeradaban.Tambah(Dunia.transform, EfekPeradaban.CincinLebar(Data.Nuklir.Radius - 0.5f, Data.Nuklir.Radius),
+                titik + new Vector3(0, 0.3f, 0), Vector3.one, new Color(1f, 0.1f, 0.05f), "TandaNuklir");
+            _rudal.Add(new Rudal { Titik = titik, Sisa = Data.Nuklir.Jatuh, Tanda = tanda });
+            Dunia.KirimPesan("PERINGATAN! " + tim.Nama + " meluncurkan rudal nuklir!");
+            NuklirLuncur?.Invoke(titik, Data.Nuklir.Jatuh);
+            return true;
+        }
+
+        // ------------------------------------------------------------------ jalannya waktu
+
+        private void FixedUpdate() => Langkah(Time.fixedDeltaTime);
+
+        /// <summary>Satu langkah fisika (padanan _physics_process). Publik supaya uji bisa memajukan waktu tanpa bingkai.</summary>
+        public void Langkah(float dt)
+        {
+            if (Dunia == null || Dunia.Berakhir) return;
+            foreach (var t in Dunia.DaftarTim)
+            {
+                JalankanRiset(t, dt);
+                JalankanHasil(t, dt);
+                JalankanKhas(t, dt);
+                if (_jedaNuklir.TryGetValue(t.Id, out var jeda)) _jedaNuklir[t.Id] = Mathf.Max(0f, jeda - dt);
+            }
+            JalankanProyek(dt);
+            JalankanPahlawan(dt);
+            JalankanRudal(dt);
+        }
+
+        private void JalankanRiset(Tim t, float dt)
+        {
+            // Tanpa balai kota atau landmark, riset tertunda.
+            if (!_risetJalan.TryGetValue(t.Id, out var r) || !AdaTempatRiset(t)) return;
+            r.Sisa -= dt;
+            if (r.Sisa > 0f) return;
+            _risetJalan.Remove(t.Id);
+            BeriTeknologi(t, r.Nama);
+            if (t == Dunia.Pemain) Dunia.KirimPesan("Riset selesai: " + Data.Riset[r.Nama].Nama);
+        }
+
+        private void JalankanHasil(Tim t, float dt)
+        {
+            _laju.Clear();
+            if (t.Teknologi.Contains("khas_lamongan")) _laju["pangan"] = 0.5f;
+            if (t.Teknologi.Contains("khas_gresik")) _laju["emas"] = 1.0f;
+            foreach (var nama in t.Teknologi)
+                if (Data.Riset.CobaAmbil(nama, out var r)) TambahLaju(_laju, r.Hasil);
+            foreach (var b in Dunia.DaftarBangunan)
+                if (b.Tim == t && b.Selesai()) TambahLaju(_laju, Data.Bangunan[b.Jenis].Hasil);
+            if (_laju.Count == 0) return;
+            foreach (var kv in _laju)
+            {
+                var kunci = (t.Id, kv.Key);
+                _pecahan.TryGetValue(kunci, out var lama);
+                double total = lama + (double)kv.Value * dt;
+                if (total >= 1.0) t.Tambah(kv.Key, (int)total);
+                _pecahan[kunci] = total % 1.0;
+            }
+        }
+
+        private static void TambahLaju(Dictionary<string, float> laju, IReadOnlyDictionary<string, float> hasil)
+        {
+            if (hasil.Count == 0) return;
+            if (hasil is Dictionary<string, float> kamus)   // jalur tanpa alokasi
+            {
+                foreach (var kv in kamus)
+                    laju[kv.Key] = (laju.TryGetValue(kv.Key, out var lama) ? lama : 0f) + kv.Value;
+                return;
+            }
+            foreach (var kv in hasil)
+                laju[kv.Key] = (laju.TryGetValue(kv.Key, out var lama) ? lama : 0f) + kv.Value;
+        }
+
+        private void JalankanKhas(Tim t, float dt)
+        {
+            if (t.Teknologi.Contains("khas_tuban") && !_sudahAmuk.Contains(t.Id))
+            {
+                bool rusak = false;
+                foreach (var b in Dunia.DaftarBangunan)
+                    if (b.Tim == t && b.Selesai() && b.Hp < b.HpMaks * BatasRusak) { rusak = true; break; }
+                if (rusak)
+                {
+                    _sudahAmuk.Add(t.Id);
+                    t.GabungPengubah(BonusAmuk);
+                    Dunia.KirimPesan("Amuk Ranggalawe! Serangan " + t.Nama + " menguat.");
+                }
+            }
+            if (t.Teknologi.Contains("khas_bojonegoro"))
+                foreach (var u in Dunia.DaftarUnit)
+                    if (u.Tim == t) u.Pulihkan(1.5f * dt);
+            if (t.Teknologi.Contains("khas_mojokerto"))
+            {
+                float waktu = (_waktuPalapa.TryGetValue(t.Id, out var w) ? w : JedaPalapa) - dt;
+                if (waktu <= 0f)
+                {
+                    waktu = JedaPalapa;
+                    for (int i = 0; i < 2; i++)
+                    {
+                        if (t.Pop >= t.PopBatas) continue;
+                        var u = BuatDekatMarkas("prajurit", t);
+                        if (u == null) continue;
+                        u.HpMaks *= 1.4f;
+                        u.Hp = u.HpMaks;
+                    }
+                }
+                _waktuPalapa[t.Id] = waktu;
+            }
+        }
+
+        private void JalankanProyek(float dt)
+        {
+            for (int i = _proyek.Count - 1; i >= 0; i--)
+            {
+                var b = _proyek[i];
+                if (b == null || !b.Hidup || b.Selesai()) _proyek.RemoveAt(i);
+                else b.Bangun(dt / Data.Bangunan[b.Jenis].Waktu);
+            }
+        }
+
+        private void JalankanPahlawan(float dt)
+        {
+            if (Entitas.Sah(Pahlawan))
+            {
+                var pos = Pahlawan.transform.position;
+                float pulih = AuraPulih * Pahlawan.Tim.Kali(KunciPengubah.Pulih) * dt;
+                foreach (var u in Dunia.DaftarUnit)
+                    if (u.Tim == Pahlawan.Tim && Vector3.Distance(u.transform.position, pos) <= JarakAura) u.Pulihkan(pulih);
+                return;
+            }
+            _waktuPahlawan -= dt;
+            if (_waktuPahlawan <= 0f) PanggilRoziq();
+        }
+
+        private void JalankanRudal(float dt)
+        {
+            for (int i = _rudal.Count - 1; i >= 0; i--)
+            {
+                var r = _rudal[i];
+                r.Sisa -= dt;
+                if (r.Sisa > 0f) continue;
+                _rudal.RemoveAt(i);
+                if (r.Tanda != null) Destroy(r.Tanda);
+                Ledakkan(r.Titik);
+            }
+        }
+
+        private void Ledakkan(Vector3 titik)
+        {
+            NuklirJatuh?.Invoke(titik);
+            float radius = Data.Nuklir.Radius;
+            var tempur = Dunia.AmbilModul("tempur") as ITempur;
+            foreach (var e in Dunia.SemuaEntitas())
+            {
+                if (e == null || !e.Hidup) continue;
+                float jarak = e.JarakDari(titik);
+                if (jarak > radius) continue;
+                float luka = Data.Nuklir.Luka * (1f - 0.6f * jarak / radius);
+                if (tempur != null) tempur.BeriLuka(e, luka, null);
+                else e.Kena(luka);
+            }
+            var api = EfekPeradaban.Tambah(Dunia.transform, Primitif.Bola, titik, Vector3.one * 2f, new Color(1f, 0.7f, 0.2f, 0.85f), "ApiNuklir");
+            StartCoroutine(EfekPeradaban.AnimasiApi(api, radius));
+        }
+
+        // ------------------------------------------------------------------ unit dan bangunan baru
+
+        private void EntitasBaru(Entitas e)
+        {
+            if (e is Unit unit)
+            {
+                if (unit.Tim.Teknologi.Contains("khas_jombang")) Perkuat(unit);
+                return;
+            }
+            var b = (Bangunan)e;
+            if (!Data.Bangunan[b.Jenis].Landmark) return;
+            EfekPeradaban.HiasLandmark(b);
+            if (b.Selesai()) LandmarkRampung(b);
+            else b.Rampung += LandmarkRampung;
+        }
+
+        private void LandmarkRampung(Bangunan b)
+        {
+            var d = Data.Bangunan[b.Jenis];
+            // Landmark kedua untuk zaman yang sama tidak memberi apa-apa.
+            if (_landmarkJadi.Contains(b) || d.NaikKe != b.Tim.Zaman + 1) return;
+            _landmarkJadi.Add(b);
+            b.Tim.Zaman = d.NaikKe;
+            BeriBonus(b.Tim, d.Bonus);
+            b.Tim.PancarkanBerubah();
+            Dunia.KirimPesan(b.Tim.Nama + " memasuki " + Data.Zaman[b.Tim.Zaman - 1] + ".");
+        }
+
+        /// <summary>Seruduk Kebo Kicak: lebih cepat dan lebih tahan.</summary>
+        private static void Perkuat(Unit u)
+        {
+            u.LajuMaks *= 1.2f;
+            var agen = u.GetComponent<NavMeshAgent>();
+            if (agen != null) agen.speed = u.LajuMaks;
+            u.HpMaks *= 1.15f;
+            u.Hp *= 1.15f;
+        }
+
+        private void PanggilRoziq()
+        {
+            Pahlawan = BuatDekatMarkas("roziq", Dunia.Pemain);
+            if (Pahlawan == null) return;
+            _waktuPahlawan = JedaPahlawan;
+            EfekPeradaban.PapanNama(Pahlawan.transform, "Roziq", new Color(1f, 0.85f, 0.3f), 2.6f,
+                () => Dunia != null && Dunia.Kamera != null ? Dunia.Kamera.Kamera : null);
+            Pahlawan.Mati += _ =>
+            {
+                _waktuPahlawan = JedaPahlawan;
+                Dunia.KirimPesan("Roziq terluka parah. Ia kembali dalam " + (int)JedaPahlawan + " detik.");
+            };
+        }
+
+        /// <summary>Null bila tim sudah tidak punya balai kota.</summary>
+        private Unit BuatDekatMarkas(string jenis, Tim tim)
+        {
+            foreach (var b in Dunia.DaftarBangunan)
+            {
+                if (b.Tim != tim || b.Jenis != "balai_kota" || !b.Selesai() || !b.Hidup) continue;
+                var p = b.transform.position;
+                float arah = p.z != 0f ? -Mathf.Sign(p.z) : 1f;
+                return Dunia.BuatUnit(jenis, tim, p + new Vector3(4f, 0f, arah * 5f));
+            }
+            return null;
+        }
+
+        // ------------------------------------------------------------------ tempat
+
+        /// <summary>Padanan tempat_kosong: di dalam peta, tidak menabrak rintangan, tidak menimpa sumber daya.</summary>
+        public bool TempatKosong(string jenis, Vector3 titik)
+        {
+            float ukuran = Data.Bangunan[jenis].Ukuran;
+            var alas = Geo.Tumbuh(new Rect(titik.x - ukuran * 0.5f, titik.z - ukuran * 0.5f, ukuran, ukuran), 1f);
+            float s = Peta.Setengah;
+            if (alas.xMin < -s || alas.yMin < -s || alas.xMax > s || alas.yMax > s) return false;
+            foreach (var r in Dunia.Peta.Rintangan)
+                if (r.Overlaps(alas)) return false;
+            foreach (var sd in Dunia.DaftarSumber)
+            {
+                var p = sd.transform.position;
+                if (Geo.Tumbuh(alas, sd.Radius).Contains(new Vector2(p.x, p.z))) return false;
+            }
+            return true;
+        }
+
+        private Vector3? CariTempat(Tim tim, string jenis)
+        {
+            foreach (var pusat in Dunia.DaftarBangunan)
+            {
+                if (pusat.Tim != tim || pusat.Jenis != "balai_kota") continue;
+                var p = pusat.transform.position;
+                foreach (float jari in new[] { 11f, 15f, 19f, 24f })
+                {
+                    for (int i = 0; i < 12; i++)
+                    {
+                        float sudut = 2f * Mathf.PI * i / 12f;
+                        // Godot: Vector3(jari, 0, 0).rotated(UP, sudut) = (jari cos, 0, -jari sin).
+                        var titik = p + new Vector3(jari * Mathf.Cos(sudut), 0f, -jari * Mathf.Sin(sudut));
+                        if (TempatKosong(jenis, titik)) return titik;
+                    }
+                }
+            }
+            return null;
+        }
+
+        private List<Unit> WargaTerdekat(Tim tim, Vector3 titik, int banyak)
+        {
+            var warga = new List<Unit>();
+            foreach (var u in Dunia.DaftarUnit)
+                if (u.Tim == tim && u.Jenis == "warga") warga.Add(u);
+            // Yang menganggur didahulukan, lalu yang terdekat.
+            warga.Sort((a, b) =>
+            {
+                bool ma = a.Tugas == null, mb = b.Tugas == null;
+                if (ma != mb) return ma ? -1 : 1;
+                return (a.transform.position - titik).sqrMagnitude.CompareTo((b.transform.position - titik).sqrMagnitude);
+            });
+            if (warga.Count > banyak) warga.RemoveRange(banyak, warga.Count - banyak);
+            return warga;
+        }
+
+        // ------------------------------------------------------------------ pembantu
+
+        private bool AdaTempatRiset(Tim tim)
+        {
+            foreach (var b in Dunia.DaftarBangunan)
+                if (b.Tim == tim && b.Hidup && b.Selesai() && TempatBisaRiset(b)) return true;
+            return false;
+        }
+
+        private static bool TempatBisaRiset(Bangunan b) => b.Jenis == "balai_kota" || Data.Bangunan[b.Jenis].Landmark;
+
+        private static Dictionary<string, int> KaliBiaya(Tim tim, IReadOnlyDictionary<string, int> biaya, float kali)
+        {
+            var hasil = new Dictionary<string, int>();
+            foreach (var kv in biaya)
+            {
+                double k = kali * (kv.Key == "minyak" ? tim.Kali(KunciPengubah.BiayaMinyak) : 1f);
+                hasil[kv.Key] = (int)Math.Round(kv.Value * k, MidpointRounding.AwayFromZero);
+            }
+            return hasil;
+        }
+
+        private static void Kocok<T>(List<T> daftar)
+        {
+            for (int i = daftar.Count - 1; i > 0; i--)
+            {
+                int j = UnityEngine.Random.Range(0, i + 1);
+                var x = daftar[i]; daftar[i] = daftar[j]; daftar[j] = x;
+            }
+        }
+    }
+}
