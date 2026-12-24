@@ -85,8 +85,11 @@ namespace AsSiyadah.Tampilan
             Dunia.Selesai += SaatSelesai;
             var per = Dunia.AmbilModul("peradaban") as IPeradaban;
             if (per != null) SambungPeradaban(per);
-            var hud = HudRefleksi.Buat(Ui);
-            if (hud != null) PasangHud(hud);
+            // Padanan hud = Hud.new(); ui.add_child(hud); hud.pasang(dunia, ui, kamera, self): Hud meregang penuh di bawah Ui,
+            // lalu KilatPutih nuklir lewat Hud (lihat KilatPutih di bawah).
+            var goHud = new GameObject("Hud", typeof(RectTransform));
+            goHud.transform.SetParent(Ui, false);
+            PasangHud(goHud.AddComponent<Hud>());
             _terpasang = true;
         }
 

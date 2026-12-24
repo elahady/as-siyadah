@@ -83,6 +83,7 @@ namespace AsSiyadah.Tampilan
                 w.Akar = prefab;
                 w.Prefab = true;
                 w.Anim = ModelPrefab.Animasi(prefab);
+                (w.Anim as PengendaliAnimasi)?.AcakFase();   // padanan ap.seek(randf() * panjang): unit banyak tidak bergerak serempak
             }
             else
             {
