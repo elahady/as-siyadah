@@ -69,7 +69,7 @@ namespace AsSiyadah.Model
         public static Material BuatBahan(int mode)
         {
             var shader = Shader.Find(NamaShader);
-            var m = new Material(shader) { name = NamaBahan[mode] };
+            var m = new Material(shader) { name = NamaBahan[mode], hideFlags = HideFlags.DontUnloadUnusedAsset };
             TerapkanSetelan(m, mode);
             return m;
         }
@@ -143,6 +143,8 @@ namespace AsSiyadah.Model
                 mode.Add(m);
             }
             var mesh = new Mesh();
+            // Cache statis memegang mesh ini; tanpa bendera ini pemuatan adegan (UnloadUnusedAssets) menghancurkannya.
+            mesh.hideFlags = HideFlags.DontUnloadUnusedAsset;
             if (nama != null)
                 mesh.name = nama;
             if (titik.Count > 65000)

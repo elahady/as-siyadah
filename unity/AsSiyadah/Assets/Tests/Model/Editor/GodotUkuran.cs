@@ -30,6 +30,7 @@ namespace AsSiyadah.Model.Tests
         public int[] Titik;
     }
 
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class GodotUkuran
     {
         public static readonly Dictionary<string, UkurUnit> Unit = new Dictionary<string, UkurUnit>

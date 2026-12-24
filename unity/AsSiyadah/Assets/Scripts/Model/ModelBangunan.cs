@@ -78,7 +78,7 @@ namespace AsSiyadah.Model
         {
             jenis = jenis ?? "";
             string kunci = jenis + "/" + w.KeHtml();
-            if (!_cache.TryGetValue(kunci, out var mesh))
+            if (!_cache.TryGetValue(kunci, out var mesh) || mesh == null)
             {
                 var r = new Rakit(AcakGodot.Hash(jenis));
                 switch (jenis)
@@ -115,7 +115,7 @@ namespace AsSiyadah.Model
         public static Mesh Perancah(float ukuran)
         {
             string kunci = "perancah/" + ukuran.ToString("F1", CultureInfo.InvariantCulture);
-            if (!_cache.TryGetValue(kunci, out var mesh))
+            if (!_cache.TryGetValue(kunci, out var mesh) || mesh == null)
             {
                 var r = new Rakit(3);
                 float s = ukuran * 0.5f + 0.1f;

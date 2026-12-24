@@ -74,7 +74,7 @@ namespace AsSiyadah.Model
         {
             jenis = jenis ?? "";
             string kunci = jenis + "/" + warnaTim.KeHtml();
-            if (!_cache.TryGetValue(kunci, out var data))
+            if (!_cache.TryGetValue(kunci, out var data) || data.Bagian.Exists(b => b.Mesh == null))
             {
                 data = Rakitkan(jenis, warnaTim);
                 _cache[kunci] = data;

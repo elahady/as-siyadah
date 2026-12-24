@@ -11,6 +11,7 @@ namespace AsSiyadah.Model.Tests
     /// Uji EditMode model prosedural (padanan bagian model di uji/uji_tampilan.gd). Angka acuan
     /// (batas, jumlah titik per permukaan, sudut) diukur dari model Godot 4.8 dan ada di GodotUkuran.cs.
     /// </summary>
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public class ModelTests
     {
         static readonly Color WarnaUji = new Color(0.7f, 0.1f, 0.1f);
@@ -647,6 +648,27 @@ namespace AsSiyadah.Model.Tests
             var kosong = new Rakit(3);
             Assert.IsTrue(kosong.Kosong());
             Assert.AreEqual(0, kosong.KeMesh().subMeshCount);
+        }
+
+        [Test]
+        public void Cache_BertahanSetelahUnloadUnusedAssets_SepertiPindahAdegan()
+        {
+            // Pemuatan adegan (mode Single) memanggil UnloadUnusedAssets; cache statis tidak boleh jadi mesh mati.
+            var unit = ModelUnit.Buat("tank", WarnaUji);
+            var meshUnit = unit.transform.Find("Badan").GetComponent<MeshFilter>().sharedMesh;
+            var meshBangunan = ModelBangunan.AmbilMesh("rumah", WarnaUji);
+            var meshAlam = ModelAlam.Pohon(0);
+            var tanah = ModelAlam.Tanah();
+            UnityEngine.Object.DestroyImmediate(unit);
+            EditorUtility.UnloadUnusedAssetsImmediate();
+            Assert.IsTrue(meshUnit != null, "mesh unit");
+            Assert.IsTrue(meshBangunan != null, "mesh bangunan");
+            Assert.IsTrue(meshAlam != null, "mesh alam");
+            Assert.IsTrue(tanah != null, "tanah");
+            Assert.IsTrue(Rakit.Bahan(Rakit.Biasa) != null, "bahan");
+            var lagi = ModelUnit.Buat("tank", WarnaUji);
+            Assert.AreSame(meshUnit, lagi.transform.Find("Badan").GetComponent<MeshFilter>().sharedMesh);
+            UnityEngine.Object.DestroyImmediate(lagi);
         }
 
         [Test]

@@ -104,7 +104,7 @@ namespace AsSiyadah.Model
 
         static Mesh Ambil(string kunci, Func<Mesh> buat)
         {
-            if (!_cache.TryGetValue(kunci, out var m))
+            if (!_cache.TryGetValue(kunci, out var m) || m == null)
             {
                 m = buat();
                 _cache[kunci] = m;
@@ -357,7 +357,7 @@ namespace AsSiyadah.Model
                         }
                     }
                 }
-                var mesh = new Mesh { name = "tanah" };
+                var mesh = new Mesh { name = "tanah", hideFlags = HideFlags.DontUnloadUnusedAsset };
                 mesh.indexFormat = IndexFormat.UInt32;
                 mesh.SetVertices(titik);
                 mesh.SetNormals(normal);
@@ -366,6 +366,20 @@ namespace AsSiyadah.Model
                 mesh.RecalculateBounds();
                 Rakit.Daftar(mesh, Rakit.Biasa);
                 return mesh;
+            });
+        }
+
+        /// <summary>
+        /// Bidang tanah luar peta 900 m x 900 m (padanan PlaneMesh "luar" di tampilan.gd, y = -0,06,
+        /// warna (0,3, 0,42, 0,24)), dibuat sebagai kotak tipis supaya memakai bahan model yang sama.
+        /// </summary>
+        public static Mesh BidangLuar()
+        {
+            return Ambil("bidang_luar", () =>
+            {
+                var r = new Rakit(74) { Jitter = 0f };
+                r.Kotak(new Vector3(0f, -0.26f, 0f), new Vector3(900f, 0.2f, 900f), new Color(0.3f, 0.42f, 0.24f));
+                return r.KeMesh("bidang_luar");
             });
         }
 
