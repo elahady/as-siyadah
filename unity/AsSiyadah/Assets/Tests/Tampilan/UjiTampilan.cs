@@ -784,6 +784,33 @@ namespace AsSiyadah.Tests.TampilanUji
         }
 
         [UnityTest]
+        public IEnumerator NuklirDariPeradabanSungguhanTampakLewatTampilanDanHud()
+        {
+            // Padanan _uji_nuklir uji_tampilan.gd: modul peradaban sungguhan meluncurkan, tampilan menggambar, suara dan Hud ikut.
+            var per = _d.AmbilModul("peradaban") as IPeradaban;
+            Assert.IsNotNull(per, "modul peradaban sungguhan dimuat");
+            var tim = _d.Pemain;
+            tim.Zaman = 4;
+            tim.Teknologi.Add("nuklir");
+            tim.Stok["uranium"] = 500;
+            tim.Stok["emas"] = 500;
+            var hud = (Hud)_t.Hud;
+            Assert.IsTrue(per.LuncurkanNuklir(tim, new Vector3(0, 0, 0)), "rudal diluncurkan");
+            yield return Detik(1f);
+            CollectionAssert.Contains(_ev, "nuklir_luncur");
+            Assert.AreEqual(1, _t.JumlahRudal, "rudal tampak melayang");
+            Assert.IsNotNull(_t.AkarEfek.Find("Rudal"));
+            Assert.IsTrue(_s.Pemutar.SireneMenyala, "sirene menyala selama rudal melayang");
+            yield return Detik(Data.Nuklir.Jatuh + 1f);
+            CollectionAssert.Contains(_ev, "nuklir_ledak");
+            Assert.AreEqual(0, _t.JumlahRudal);
+            Assert.IsFalse(_s.Pemutar.SireneMenyala, "sirene padam saat ledakan");
+            Assert.IsNotNull(_t.AkarEfek.Find("AwanJamur"), "awan jamur ada");
+            Assert.IsNotNull(_t.AkarEfek.Find("BekasLedakan"));
+            Assert.Greater(hud.AlfaKilat, 0f, "layar masih berkilat putih lewat Hud (memudar 1 detik waktu nyata)");
+        }
+
+        [UnityTest]
         public IEnumerator KilatPutihBawaanBilaTanpaHud()
         {
             _t.PasangHud(null);
