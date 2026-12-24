@@ -48,7 +48,7 @@ Versi pertama hanya **Utsmaniyah lawan Bizantium**. Empat lainnya menyusul setel
 Tiap tahap harus bisa dicoba sebelum lanjut ke tahap berikutnya. Gambarnya memakai bentuk sederhana dulu.
 
 - [x] **0. Persiapan:** pasang Godot, buat kerangka proyek.
-- [ ] **1. Peta dan gerak:** kamera, pilih unit, unit berjalan menghindari rintangan. *Sudah dibuat, menunggu dicoba pemilik.*
+- [x] **1. Peta dan gerak:** kamera, pilih unit, unit berjalan menghindari rintangan.
 - [ ] **2. Ekonomi:** warga mengumpulkan pangan, kayu, emas, dan batu.
 - [ ] **3. Markas:** balai kota, rumah, barak; latih warga dan prajurit.
 - [ ] **4. Pertempuran:** menyerang, darah, mati, bangunan bisa dihancurkan.

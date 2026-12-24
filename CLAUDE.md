@@ -11,7 +11,7 @@ Baca [README.md](README.md) dulu: kesepakatan game dan tahapannya ada di sana.
 
 ## Posisi terakhir (24 Desember 2026)
 
-Tahap 0 selesai, tahap 1 sudah dibuat dan lulus uji otomatis. **Menunggu pemilik mencobanya** (rasa gerak unit dan kamera) sebelum lanjut ke tahap 2 (ekonomi).
+Tahap 0 dan 1 selesai. Pemilik sudah mencoba: gerak unit dan kamera dinilai enak. Berikutnya tahap 2 (ekonomi), **didiskusikan dulu** sebelum dibuat.
 
 PC kantor: RTX 3050, i5-12400F, RAM 48 GB, Windows 10 64-bit, Godot 4.8 (winget). Di rumah RTX 3060.
 
