@@ -34,10 +34,26 @@ Pakai Blender dengan skrip Python (`bpy`), tanpa antarmuka, lalu ekspor ke glTF 
 - Boleh atau tidak memakai aset CC0 dari luar (Kenney, Quaternius) sebagai pembanding atau bahan dasar. Prompt tahap 9 melarang aset luar; belum ada keputusan baru.
 - Boleh atau tidak membeli aset berbayar.
 
+## Hasil pilot prajurit (24 Desember 2026, malam, di PC kantor)
+
+Blender 4.5.18 LTS **portabel** sudah dipasang di PC kantor: `C:\Users\pc2\tools\blender\blender.exe` (zip dari download.blender.org, checksum cocok, tanpa UAC). Di PC rumah pasang dengan cara yang sama.
+
+Pilot jadi dan berjalan di game: **prajurit** (badan organik lewat modifier Skin, helm baja berjambul tim, rompi melengkung, pundak dan kain warna tim, perisai, parang, rangka 16 tulang, empat animasi: `Diam` dan `Jalan` berulang, `Serang` dan `Mati` sekali main). Ukuran file 0,5 MB.
+
+- Sumber: `seni/blender/prajurit.py`. Jalankan: `blender -b --factory-startup -P seni/blender/prajurit.py -- --glb aset/model/prajurit.glb` (tambahkan `--render <folder>` untuk gambar pratinjau 4 sudut).
+- Hasil: `aset/model/prajurit.glb`. Godot memotong akhiran `-loop` dari nama animasi dan langsung mengatur berulang. Material **`WARNA_TIM`** harus diganti warna tim lewat *surface override* (duplikat `StandardMaterial3D`, ubah `albedo_color`).
+- Pratinjau: `docs/grafis/pilot-prajurit-*.png`.
+- Pelajaran teknis: lapisan Skin dibuat lewat `bmesh` (`bm.verts.layers.skin.verify()` sebelum membuat titik); batas material kulit/baju dihitung dari jarak ke titik tangan, bukan tinggi muka, supaya tidak bergerigi; bobot kulit otomatis (`ARMATURE_AUTO`) jalan; benda keras diberi vertex group satu tulang. Render Eevee tanpa jendela jalan; pakai AgX.
+- Penilaian jujur: jauh di atas silinder lama dan terbaca jelas di kamera game (warna tim terlihat dari atas lewat pundak, jambul, dan kain), tetapi masih **gaya low-poly stilisasi**, belum AoE 4. Kamera game jauh (jarak 32), jadi pencahayaan dan efek layar akan memberi lompatan visual terbesar sesudah ini.
+
+**Belum dikerjakan:**
+1. **Integrasi ke game:** `tampilan.gd` dan `model_unit.gd` masih memakai model buatan kode untuk semua unit. Perlu: muat `.glb` untuk `prajurit`, ganti `WARNA_TIM`, dan peta status unit (diam/jalan/serang/mati) ke animasi. Selama itu belum ada, pilot hanya terlihat di skrip uji sementara.
+2. Model lain: warga (+ animasi bekerja), penembak, tank, meriam, dua pahlawan, bangunan, landmark, alam.
+3. Pencahayaan dan efek layar (SSAO, bloom, kabut, penyetelan warna): belum disentuh.
+
 ## Keadaan teknis saat ini
 
-- **Blender belum terpasang** di PC kantor. Pemasangan lewat `winget install BlenderFoundation.Blender` menunggu klik UAC di layar, dan pemilik sedang jauh dari PC itu, jadi dibatalkan. Tidak ada yang setengah terpasang.
-- Opsi tanpa admin: unduh Blender versi portabel (zip) dari blender.org dan jalankan dengan `blender -b -P skrip.py`. Opsi lain yang belum dicoba: modul `bpy` lewat `pip`.
+- Blender: lihat bagian "Hasil pilot". Pemasangan lewat winget butuh UAC dan dibatalkan; yang dipakai versi portabel (tanpa admin).
 - PC rumah: RTX 3060. Godot 4.8 mungkin belum terpasang di sana (`winget install GodotEngine.GodotEngine`); lalu `git pull` dan jalankan `mainkan.bat`.
 - Layar penuh sudah jadi (commit `772678f`): game terbuka layar penuh, F11 atau Alt+Enter bolak-balik ke jendela. Diuji di 3440x1440 ultra lebar, HUD dan peta menyesuaikan lebar. FPS stabil di resolusi itu belum diukur (terbaca 48 pada 90 frame pertama).
 - `main` berisi tahap 2 sampai 10 (bagian pertama kampanye), tujuh uji di `uji/` lulus. Pemilik belum memainkannya dengan nyaman, jadi keseimbangan belum disetel.

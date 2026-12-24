@@ -10,7 +10,7 @@ Belum dicoba pemilik (tampilan, suara, musik belum dilihat atau didengar manusia
 
 ## Berikutnya
 
-0. **Grafis**: pemilik menilai jelek, lihat `docs/RENCANA-GRAFIS.md` (pencahayaan dulu, lalu pilot satu karakter dan satu bangunan lewat Blender).
+0. **Grafis**: pemilik menilai jelek. Pilot prajurit lewat Blender sudah jadi (`aset/model/prajurit.glb`, belum terpasang di game); lihat `docs/RENCANA-GRAFIS.md`.
 1. Pemilik mencoba permainan (`mainkan.bat`) dan memberi masukan.
 2. Setel keseimbangan, sempurnakan model, gerak warga di minyak dan uranium, penembak lawan di tembok.
 3. Perbarui README.
