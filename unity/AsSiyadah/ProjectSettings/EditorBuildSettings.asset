@@ -6,7 +6,10 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Scenes/SampleScene.unity
-    guid: 99c9720ab356a0642a771bea13969a05
+    path: Assets/Scenes/Kampanye.unity
+    guid: 4693e18f7b543f64c995230905b0900a
+  - enabled: 1
+    path: Assets/Scenes/Utama.unity
+    guid: 6233ed7bc1d4043478d3ced4a43243e2
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
