@@ -300,6 +300,11 @@ namespace AsSiyadah.Tests
             {
                 // Bila asersi gagal, pertempuran dari adegan tidak boleh tersisa: Peta-nya memegang navmesh yang akan mencemari uji berikutnya.
                 if (Utama.Saat != null) UnityEngine.Object.Destroy(Utama.Saat.gameObject);
+                // Adegan Kampanye (dan Utama bila asersi gagal) dimuat dengan mode tunggal, jadi isinya (peta daerah, EventSystem,
+                // AudioListener) tetap hidup di adegan aktif dan membocor ke uji berikutnya (GraphicRaycaster melempar
+                // MissingComponentException tiap bingkai). Hancurkan semua akar adegan aktif; objek pelari uji ada di adegan lain.
+                foreach (var akar in SceneManager.GetActiveScene().GetRootGameObjects())
+                    UnityEngine.Object.Destroy(akar);
                 Time.captureFramerate = 0;
             }
         }
