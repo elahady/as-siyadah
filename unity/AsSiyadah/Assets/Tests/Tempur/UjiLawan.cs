@@ -25,10 +25,14 @@ namespace AsSiyadah.Tests
         [TearDown]
         public void Bersihkan() => _h?.Selesai();
 
-        private IEnumerator Mulai(string daerahLawan = "tuban", string[] dikuasai = null)
+        /// <summary>Hanya modul tempur dan lawan (jalur cadangan lawan, atau ditambah modul tiruan).</summary>
+        private IEnumerator Mulai(string daerahLawan = "tuban", string[] dikuasai = null) =>
+            MulaiDengan(daerahLawan, dikuasai, "tempur", "lawan");
+
+        private IEnumerator MulaiDengan(string daerahLawan, string[] dikuasai, params string[] modul)
         {
-            _h = HarnaPertempuran.Mulai(modeUji: false, daerahLawan, dikuasai);
-            yield return null;
+            _h = HarnaPertempuran.Mulai(modeUji: true, daerahLawan, dikuasai);
+            yield return _h.IsiPertempuran(modul);
             _lawan = Dunia.AmbilModul("lawan") as LawanModul;
             Assert.IsNotNull(_lawan, "modul lawan ditemukan dan dipasang");
         }
@@ -385,7 +389,7 @@ namespace AsSiyadah.Tests
             var penyusup = Dunia.BuatUnit("prajurit", Dunia.Pemain, new Vector3(0, 0, -25));   // 13 m dari balai kota lawan (< 20)
             yield return Tunggu(1.5f);
             Assert.IsTrue(t.SerangJalanDipanggil.Exists(x => Mathf.Abs(x.titik.z - -25f) < 1f), "pasukan menganggur dikirim ke penyusup");
-            Assert.IsTrue(jaga.Berjalan || jaga.Tugas != null);
+            Assert.Greater(jaga.Posisi.z, -29.5f, "penjaga bergerak ke arah penyusup (keputusan pertama jatuh di bingkai pertama, jadi ia mungkin sudah tiba)");
         }
     }
 }

@@ -1,6 +1,6 @@
 # Status: tempur dan lawan di Unity (cabang `unity-tempur`)
 
-Diperbarui 24 Desember 2026. Padanan Godot: `skrip/modul/tempur.gd` (urutan modul 30) dan `skrip/modul/lawan.gd` (urutan 40), tahap 4 dan 5 (`docs/status/tahap-4-5.md`).
+Diperbarui 25 Desember 2026 (cabang `unity-selesai-tempur`, dari `main`). Padanan Godot: `skrip/modul/tempur.gd` (urutan modul 30) dan `skrip/modul/lawan.gd` (urutan 40), tahap 4 dan 5 (`docs/status/tahap-4-5.md`).
 
 ## Sudah
 
@@ -22,7 +22,7 @@ Diperbarui 24 Desember 2026. Padanan Godot: `skrip/modul/tempur.gd` (urutan modu
 
 ## Beda perilaku dari Godot (dan alasannya)
 
-- `lawan._tugas_bangun` dan `_membangun` (BUG GODOT YANG SENGAJA DIPERTAHANKAN, keputusan koordinator): Godot memeriksa `"sasaran" in u.tugas`, padahal `tugas_bangun.gd` milik markas hanya punya `_sasaran` (privat), jadi pekerja bangun milik markas TIDAK PERNAH dianggap sedang membangun oleh lawan. Akibatnya, bila modul markas ada, tiap detik dua warga ditugasi ulang ke bangunan lawan yang belum rampung (tugasnya diganti baru terus). Di Unity: `Lawan.Membangun(u)` hanya benar untuk `TugasBangunLawan` yang `Terhitung`; tugas milik markas (`AsSiyadah.Markas.TugasBangun` dan lainnya) tidak dideteksi walau punya properti publik `Sasaran`. Bila markas ada, lawan menugasi pekerja dengan `TugasBangunLawan { Terhitung = false }` supaya hasilnya sama dengan Godot (kontrak lama `IMarkas` tidak membuka tugas bangun markas; `IMarkas.BuatTugasBangun` yang baru belum dipakai). Diuji: `UjiLawan.Bangun_TanpaMarkas_...` dan `Bangun_DenganMarkas_MeniruGodot_...`. Memperbaikinya (deteksi `Sasaran`, atau `BuatTugasBangun` yang terdeteksi) adalah keputusan pemilik; ubah `Lawan.Membangun` dan `TugasBangunUntuk`.
+- `lawan._tugas_bangun` dan `_membangun` (BUG GODOT YANG SENGAJA DIPERTAHANKAN, keputusan koordinator): Godot memeriksa `"sasaran" in u.tugas`, padahal `tugas_bangun.gd` milik markas hanya punya `_sasaran` (privat), jadi pekerja bangun milik markas TIDAK PERNAH dianggap sedang membangun oleh lawan. Akibatnya, bila modul markas ada, tiap detik dua warga ditugasi ulang ke bangunan lawan yang belum rampung (tugasnya diganti baru terus). Di Unity: `Lawan.Membangun(u)` hanya benar untuk `TugasBangunLawan` yang `Terhitung`; tugas milik markas (`AsSiyadah.Markas.TugasBangun` dan lainnya) tidak dideteksi walau punya properti publik `Sasaran`. Bila markas ada, lawan menugasi pekerja dengan tugas bangun MILIK MARKAS lewat `IMarkas.BuatTugasBangun(b)` (padanan `load(TUGAS_MARKAS).new([b])` Godot; sejak 25 Desember; bila markas tidak menyediakannya, mis. tiruan uji, jatuh ke `TugasBangunLawan { Terhitung = false }`), dan itu tidak terdeteksi `Membangun`, jadi hasilnya sama dengan Godot. Diuji: `UjiLawan.Bangun_TanpaMarkas_...`, `Bangun_DenganMarkas_MeniruGodot_...` (markas tiruan) dan `UjiGabungan.MarkasAsli_BugGodotDipertahankan_...` (markas asli). Memperbaikinya (deteksi `Sasaran`, atau `BuatTugasBangun` yang terdeteksi) adalah keputusan pemilik; ubah `Lawan.Membangun` dan `TugasBangunUntuk`.
 - Waktu `Tempur.Waktu` dan `Lawan.Waktu` bertipe `double` dan bertambah 1/60 persis (Godot: delta double); meta `siap_pada`/`kena_pada` disimpan `float` (`MetaKamus`), selisih rumus beberapa puluh mikrodetik.
 - Pembulatan biaya bangunan lawan: `roundi` Godot (setengah menjauhi nol) dipakai lewat `Math.Round(..., AwayFromZero)`; pengali tim bertipe `float` (Godot `double`), selisih bisa terjadi hanya di perbatasan .5.
 - Acak (`randf`, `randf_range`) memakai `UnityEngine.Random`; urutan hasil tidak sama dengan Godot (jenis prajurit/penembak, titik sisi lain mengepung bangunan).
@@ -32,10 +32,38 @@ Diperbarui 24 Desember 2026. Padanan Godot: `skrip/modul/tempur.gd` (urutan modu
 
 ## Hasil uji
 
-Lihat bagian "Hasil" di bawah (diisi setelah `unity test`).
+Lihat bagian "Hasil" di bawah.
+
+## Hasil
+
+Dijalankan 25 Desember 2026 di PC rumah (Unity 6000.7.1f1, worktree `C:\w\tempur`), cabang `unity-selesai-tempur`:
+
+- **PlayMode `AsSiyadah.Tests.Tempur`: 39/39 lulus** (UjiTempur 14, UjiLawan 16, UjiGabungan 9). Perintah: `unity test . --mode PlayMode --filter "AsSiyadah.Tests.Tempur" --output C:/w/hasil-tempur.xml`.
+- **EditMode (seluruh proyek): 40/40 lulus.** PlayMode seluruh proyek tidak dijalankan di sesi ini (hanya uji tempur/lawan).
+- Pertempuran utuh (pemain diam, daerah gresik) lulus di tiga susunan modul: tempur+lawan saja (jalur cadangan, ±5 detik nyata untuk 900 detik permainan), ekonomi+markas+tempur+lawan asli, dan semua modul yang ditemukan Utama (ekonomi, markas, tempur, lawan, peradaban, tampilan, suara, HUD).
+
+### Yang gagal pada lari pertama (24/30) dan perbaikannya
+
+Semua kegagalan ada di uji, bukan di kode permainan:
+
+- 5 uji `UjiLawan` ("Cadangan_*", "Ekonomi_WargaMenganggur...", "Bangun_TanpaMarkas...", "Koalisi_NamaSekutu...") mengandaikan dunia hanya berisi modul tempur dan lawan. Sejak ekonomi, markas, peradaban digabung ke `main`, `Utama` memasang SEMUA modul yang ditemukan, jadi modul asli tercampur ke uji jalur cadangan dan modul tiruan. Perbaikan: `HarnaPertempuran.IsiPertempuran(params string[] nama)` (di `DasarUji.cs`) membangun dunia lewat `Utama` modeUji lalu memasang HANYA modul yang diminta; `UjiLawan.Mulai` memakai tempur+lawan.
+- 1 uji (`Bertahan_PasukanLawanMenghadangMusuhDekatBangunannya`) bergantung pada waktu keputusan pertama lawan (kini jatuh di bingkai pertama, penjaga sudah tiba saat diperiksa). Perbaikan: yang diperiksa kini panggilan `SerangJalan` ke penyusup dan penjaga bergerak ke arahnya.
+
+### Uji gabungan baru (`UjiGabungan.cs`, modul ASLI, bukan tiruan)
+
+- modul asli ditemukan lewat kontrak (`IEkonomi`, `IMarkas`, `ITempur`) dan ekonomi dianggap nyata (sumber daya ada);
+- ekonomi asli: 5 warga lawan dibagi menurut bobot (pangan, kayu, emas, pangan, kayu), tanpa pasokan cadangan (batu tetap 0), warga benar-benar membawa muatan;
+- markas asli: balai kota melatih warga, barak didirikan lewat `IMarkas.Dirikan` dan rampung, warga bertambah;
+- bug Godot dipertahankan dengan markas asli: tugas bangun markas tidak terdeteksi dan diganti tiap detik pada 2 warga; bangunan tetap rampung;
+- tempur asli: gelombang lawan menyerang balai kota pemain (luka, pesan "diserang", pesan gelombang);
+- tempur + markas asli: penembak di atas tembok (bonus jangkauan 4 m lewat `ITempur.Jangkauan`) tidak dipukul petarung jarak dekat, tembok diserang, penembak jatuh dan terluka saat tembok runtuh;
+- peradaban asli: lawan naik zaman lewat landmark;
+- pertempuran utuh (lihat atas).
 
 ## Belum / perlu diketahui
 
-- Modul ekonomi, markas, peradaban dibuat agent lain: lawan diuji di sini hanya lewat jalur cadangan dan modul tiruan; uji gabungan dengan modul asli menunggu penggabungan.
-- Klik tetikus sungguhan (klik kanan pada musuh lewat sinar kamera, Ctrl + klik kanan) tidak bisa diuji otomatis di batch; logikanya diuji lewat `PenanganPerintah` dan tombol Serang Jalan. Belum dicoba tangan.
+- Dari kode Godot tidak ada fungsi di `tempur.gd` dan `lawan.gd` yang belum dipindah (dibandingkan sub-rutin demi sub-rutin pada 25 Desember: kontrak, bantuan, pindai, menara, pulih, perintah pemain, aksi, menang/kalah, tugas, peluru; dan semua tahap keputusan lawan). Yang berbeda hanya yang ada di "Beda perilaku" di atas.
+- Belum diuji otomatis atau hanya diuji dengan tiruan: nuklir lawan (`Lawan.Nuklir`, tingkat >= 3) dan riset lawan dengan modul peradaban ASLI (hanya `PeradabanTiruan` dan naik zaman lewat landmark asli); koalisi bersama ekonomi/markas asli; Ctrl + klik kanan dan klik tetikus sungguhan (kamera) pada musuh (logika diuji lewat `PenanganPerintah` dan tombol Serang Jalan; tetikus di batch tidak bisa); tampilan bar darah dan layar akhir tidak diambil tangkapan layarnya.
+- Acak (`randf`) memakai `UnityEngine.Random`: jenis prajurit/penembak dan titik sisi lain mengepung bangunan tidak sama urutannya dengan Godot; uji memakai benih tetap.
 - Keseimbangan angka belum disetel (sama seperti Godot).
+- Belum pernah dicoba tangan oleh manusia (pertempuran utuh hanya diuji tanpa pemain).

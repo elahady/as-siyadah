@@ -46,6 +46,28 @@ namespace AsSiyadah.Tests
             Sesi.Setel();
         }
 
+        /// <summary>
+        /// Isi pertempuran dengan HANYA modul bernama <paramref name="nama"/> (bukan semua modul yang ditemukan): balai kota,
+        /// lima warga tiap pihak (seperti Utama.Mulai), lalu modul yang diminta. Harna harus dibuat dengan modeUji: true
+        /// (20 prajurit bawaan dibuang dulu). Dipakai uji jalur cadangan lawan dan uji dengan modul tiruan, yang tidak boleh
+        /// tercampur modul asli (ekonomi, markas, peradaban) yang kini ada di rakitan.
+        /// </summary>
+        public IEnumerator IsiPertempuran(params string[] nama)
+        {
+            yield return null;
+            foreach (var u in Dunia.DaftarUnit) u.Kena(99999f);
+            yield return null;
+            Dunia.BuatBangunan("balai_kota", Dunia.Pemain, new Vector3(0, 0, 36));
+            Dunia.BuatBangunan("balai_kota", Dunia.Musuh, new Vector3(0, 0, -38));
+            Dunia.Peta.PanggangSekarang();
+            for (int i = 0; i < 5; i++)
+            {
+                Dunia.BuatUnit("warga", Dunia.Pemain, new Vector3(i * 1.6f - 3.2f, 0, 30));
+                Dunia.BuatUnit("warga", Dunia.Musuh, new Vector3(i * 1.6f - 3.2f, 0, -32));
+            }
+            PenemuModul.PasangSemua(Dunia, Utama.UiAkar, Utama.transform, t => Array.IndexOf(nama, t.Nama) >= 0);
+        }
+
         /// <summary>Pasang modul tiruan (bertanda Eksplisit) menurut nama.</summary>
         public Modul PasangTiruan(string nama)
         {

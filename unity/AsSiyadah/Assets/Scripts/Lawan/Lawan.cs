@@ -297,11 +297,18 @@ namespace AsSiyadah.Lawan
         private static bool Membangun(Unit u) => u.Tugas is TugasBangunLawan t && t.Terhitung;
 
         /// <summary>
-        /// Godot memakai tugas_bangun.gd milik modul markas bila markas ada, dan tugas itu tidak terdeteksi oleh <see cref="Membangun"/>.
-        /// Di sini tugasnya selalu <see cref="TugasBangunLawan"/> (kontrak IMarkas lama tidak membuka tugas markas); bila markas ada,
-        /// <c>Terhitung = false</c> supaya hasil deteksinya sama dengan Godot (tiap detik 2 warga ditugasi ulang ke bangunan yang belum rampung).
+        /// Godot: <c>load(TUGAS_MARKAS).new([b])</c> bila markas ada, dan tugas itu tidak terdeteksi oleh <see cref="Membangun"/>
+        /// (bug Godot yang sengaja dipertahankan). Di sini sama: bila markas ada, tugasnya milik markas (<see cref="IMarkas.BuatTugasBangun"/>),
+        /// yang tidak dikenali <see cref="Membangun"/>, jadi tiap detik 2 warga ditugasi ulang ke bangunan yang belum rampung.
+        /// Bila markas tidak ada (atau tidak menyediakan tugas, mis. tiruan uji): <see cref="TugasBangunLawan"/>, dan hanya yang
+        /// ditugaskan tanpa markas yang <c>Terhitung</c>.
         /// </summary>
-        private Tugas TugasBangunUntuk(Bangunan b) => new TugasBangunLawan(b) { Terhitung = ModulMarkas == null };
+        private Tugas TugasBangunUntuk(Bangunan b)
+        {
+            var markas = ModulMarkas;
+            if (markas == null) return new TugasBangunLawan(b);
+            return markas.BuatTugasBangun(b) ?? new TugasBangunLawan(b) { Terhitung = false };
+        }
 
         private List<Unit> Pekerja(int n)
         {
