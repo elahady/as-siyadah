@@ -18,6 +18,7 @@ from mathutils import Vector, Quaternion
 ARGV = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OUT = ARGV[ARGV.index("--render") + 1] if "--render" in ARGV else None
 GLB = ARGV[ARGV.index("--glb") + 1] if "--glb" in ARGV else None
+FBX = ARGV[ARGV.index("--fbx") + 1] if "--fbx" in ARGV else None   # untuk Unity
 SKRIP = next((sys.argv[i + 1] for i, a in enumerate(sys.argv) if a in ("-P", "--python")), None)
 HERE = os.path.dirname(os.path.abspath(SKRIP)) if SKRIP else os.getcwd()
 ACUAN = os.path.join(HERE, "acuan")
@@ -564,6 +565,17 @@ if GLB:
                               export_animations=True, export_animation_mode="NLA_TRACKS", export_force_sampling=True,
                               export_yup=True, export_materials="EXPORT")
     print("GLB_SELESAI", GLB)
+
+if FBX:
+    # Unity: sumbu depan -Z dan atas Y diatur eksportir; semua aksi diekspor sebagai klip (perlu diperiksa arah hadap di Unity).
+    os.makedirs(os.path.dirname(FBX), exist_ok=True)
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.export_scene.fbx(filepath=FBX, use_selection=True, object_types={"ARMATURE", "MESH"}, add_leaf_bones=False,
+                             bake_anim=True, bake_anim_use_all_actions=True, bake_anim_use_nla_strips=False,
+                             bake_anim_force_startend_keying=True, bake_anim_simplify_factor=0.0,
+                             axis_forward="-Z", axis_up="Y", apply_scale_options="FBX_SCALE_ALL",
+                             path_mode="COPY", embed_textures=True, mesh_smooth_type="FACE")
+    print("FBX_SELESAI", FBX)
 
 if OUT:
     os.makedirs(OUT, exist_ok=True)

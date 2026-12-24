@@ -10,6 +10,8 @@ Belum dicoba pemilik (tampilan, suara, musik belum dilihat atau didengar manusia
 
 ## Berikutnya
 
+**Keputusan 24 Desember 2026: pindah ke Unity.** Rencana, pemetaan, dan urutan porting: `docs/PINDAH-UNITY.md`. Langkah pertama ada pada pemilik: memasang Unity Hub dan Unity 6 LTS di PC rumah, lalu potongan vertikal M1 (termasuk uji 100–200 unit).
+
 0. **Grafis**: pemilik menilai jelek. Prajurit modern dibentuk dari lembar acuan pemilik (siluet + proyeksi foto) dan sudah terpasang di game (`aset/model/prajurit.glb`); unit lain belum. Metode baku membuat karakter: `docs/METODE-MODEL-KARAKTER.md`; catatan hasil: `docs/RENCANA-GRAFIS.md`.
 1. Pemilik mencoba permainan (`mainkan.bat`) dan memberi masukan.
 2. Setel keseimbangan, sempurnakan model, gerak warga di minyak dan uranium, penembak lawan di tembok.

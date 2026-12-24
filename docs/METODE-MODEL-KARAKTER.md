@@ -70,7 +70,8 @@ Skrip mencetak `UKUR zmin=... zmax=...`: **zmin harus ≈ 0** (telapak menapak t
 - **Menghadap +Y di Blender** (jadi -Z di Godot). Kaki di z=0. Kanan karakter = +X, akhiran tulang `_K` (kanan) dan `_N` (kiri).
 - **Nama animasi**: `Diam-loop`, `Jalan-loop`, `Serang`, `Mati`. Godot memotong akhiran `-loop` dan mengatur berulang, jadi di game namanya `Diam`, `Jalan`, `Serang`, `Mati`. `Serang` dan `Mati` sekali main.
 - **Material `WARNA_TIM`** diganti warna tim oleh `skrip/modul/model_glb.gd` lewat *surface override*. Jangan memberi tekstur pada material itu.
-- **Satu berkas** `aset/model/<jenis>.glb`; daftarkan jenisnya di `BERKAS` pada `skrip/modul/model_glb.gd`. Jenis tanpa entri di `BERKAS` tetap memakai model buatan kode.
+- **Satu berkas** `aset/model/<jenis>.glb`; daftarkan jenisnya di `BERKAS` pada `skrip/modul/model_glb.gd`. Jenis tanpa entri di `BERKAS` tetap memakai model buatan kode. (Berlaku untuk prototipe Godot.)
+- **Untuk Unity** (keputusan 24 Desember 2026, lihat `docs/PINDAH-UNITY.md`): tambahkan opsi `--fbx <jalur>` pada perintah Blender; keluarannya FBX dengan semua aksi sebagai klip dan tekstur tertanam. Metode pembentukan model, kontrak nama animasi, dan material `WARNA_TIM` tetap sama. Arah hadap, skala, dan impor klip di Unity diperiksa di M1.
 - **Tinggi** ±1,8 m untuk manusia biasa. Pahlawan lebih besar: ubah skala di Blender, bukan di game.
 - Tinggi hitbox, laju, dan angka lain **tidak diubah** oleh model (murni visual).
 - Folder `docs/` dan `seni/` punya `.gdignore` supaya Godot tidak mengimpor gambar di dalamnya.
