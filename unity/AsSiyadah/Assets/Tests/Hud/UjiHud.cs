@@ -34,25 +34,42 @@ namespace AsSiyadah.Tests
             _p = null;
         }
 
-        /// <summary>Pertempuran penuh + tiga label tiruan milik modul lain (ekonomi, peradaban) + HUD, lalu beberapa bingkai.</summary>
+        /// <summary>
+        /// Pertempuran penuh + HUD, lalu beberapa bingkai. Label modul lain (BarisBahan, BarisZaman, PeringatanNuklir) adalah label
+        /// ASLI yang dibuat modul ekonomi dan peradaban saat Utama memasang semua modul; uji tidak boleh menambah label kembar
+        /// bernama sama karena Hud mencari label menurut nama dan mengambil yang pertama.
+        /// </summary>
         private IEnumerator Mulai()
         {
             _p = PermainanUji.Mulai(false);
             var ui = _p.Utama.UiAkar;
-            _barisBahan = UiBantu.Label(ui, "BarisBahan");
-            UiBantu.Jangkar(_barisBahan.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -8), new Vector2(900, 30));
-            _barisBahan.text = "Pangan 200  Kayu 200";
-            _barisZaman = UiBantu.Label(ui, "BarisZaman");
-            UiBantu.Jangkar(_barisZaman.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -66), new Vector2(900, 30));
-            _barisZaman.text = "Zaman 1: Kadipaten";
-            _peringatan = UiBantu.Label(ui, "PeringatanNuklir", 28);
-            UiBantu.Jangkar(_peringatan.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -120), new Vector2(900, 40));
-
-            var go = new GameObject("Hud");
-            _hud = go.AddComponent<Hud>();
-            _hud.Pasang(_p.Dunia, ui, _p.Kamera, null);
+            _barisBahan = AmbilLabel(ui, "BarisBahan");
+            _barisZaman = AmbilLabel(ui, "BarisZaman");
+            _peringatan = AmbilLabel(ui, "PeringatanNuklir");
+            _hud = HudModul(_p);
             yield return PermainanUji.Bingkai(3);
             _hud.Langkah(0.2f);
+        }
+
+        /// <summary>HUD yang dipasang modul tampilan asli saat Utama memasang semua modul (satu-satunya HUD di pertempuran).</summary>
+        private static Hud HudModul(PermainanUji p)
+        {
+            Hud hud = null;
+            foreach (var m in p.Utama.ModulTerpasang)
+                if (m is ModulTampilan tampilan) hud = tampilan.Hud as Hud;
+            Assert.IsNotNull(hud, "modul tampilan memasang HUD");
+            return hud;
+        }
+
+        /// <summary>Label modul lain menurut nama, di mana pun ia berada di bawah kanvas (HUD memindahkan sebagian ke bilahnya).</summary>
+        private static Text AmbilLabel(RectTransform ui, string nama)
+        {
+            Text hasil = null;
+            int jumlah = 0;
+            foreach (var t in ui.GetComponentsInChildren<Text>(true))
+                if (t.gameObject.name == nama) { jumlah++; hasil = t; }
+            Assert.AreEqual(1, jumlah, $"tepat satu label bernama {nama} (milik modul asli)");
+            return hasil;
         }
 
         private Rect DalamHud(RectTransform r)
