@@ -319,6 +319,8 @@ func _aksi(terpilih: Array[Entitas]) -> Array:
 	if ada_warga:
 		for jenis: String in Data.BANGUNAN:
 			var d: Dictionary = Data.BANGUNAN[jenis]
+			if d.get("landmark", false):
+				continue  # didirikan lewat naik zaman
 			var biaya := biaya_bangunan(pemain, jenis)
 			var terbuka: bool = pemain.zaman >= d.zaman
 			var info := "Klik kiri: taruh (Shift: taruh lagi). Klik kanan: batal"

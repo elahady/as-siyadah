@@ -10,5 +10,5 @@ if not defined GODOT (
   pause
   exit /b 1
 )
-if not exist "%~dp0.godot" "%GODOT%" --headless --path "%~dp0." --import
+"%GODOT%" --headless --path "%~dp0." --import
 start "" "%GODOT%" --path "%~dp0."

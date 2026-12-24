@@ -86,6 +86,7 @@ func _uji_latih() -> void:
 	_cek(not _markas.latih(balai, "prajurit"), "prajurit tidak bisa dilatih di balai kota")
 	_cek(_markas.latih(balai, "warga"), "warga masuk antrean")
 	_cek(pangan - tim.stok.pangan == 50, "biaya warga dibayar")
+	tim.pengubah.erase("latih")  # bonus komoditas Lamongan diuji terpisah
 	_markas.latih(balai, "warga")
 	_markas.batal_latih(balai)
 	_cek(_markas.antrean(balai).size() == 1 and pangan - tim.stok.pangan == 50, "batal mengembalikan biaya")
