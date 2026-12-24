@@ -15,8 +15,8 @@ const DEKAT_MARKAS := [
 const TENGAH := [
 	["pangan", 200, [Vector2(-16, 7), Vector2(-18.5, 7)]],
 	["kayu", 200, [Vector2(17, 7), Vector2(19.5, 7)]],
-	["emas", 600, [Vector2(9, 5)]],
-	["batu", 500, [Vector2(-9, 5)]],
+	["emas", 600, [Vector2(9, 8)]],
+	["batu", 500, [Vector2(-9, 8)]],
 	["uranium", 100, [Vector2(0, 7)]],
 ]
 const SUMUR_MINYAK: Array[Vector2] = [Vector2(-36, -1), Vector2(36, -1)]
