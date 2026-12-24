@@ -14,6 +14,13 @@ namespace AsSiyadah.Tests
     {
         private PermainanUji _p;
 
+        private static int JumlahJenis(Dunia d, string jenis, Tim tim = null)
+        {
+            int n = 0;
+            foreach (var u in d.DaftarUnit) if (u.Jenis == jenis && (tim == null || u.Tim == tim)) n++;
+            return n;
+        }
+
         [TearDown]
         public void Bersihkan() => _p?.Selesai();
 
@@ -119,8 +126,14 @@ namespace AsSiyadah.Tests
             yield return PermainanUji.Bingkai(5);
             var d = _p.Dunia;
             Assert.AreEqual(2, d.DaftarBangunan.Count, "dua balai kota");
-            Assert.AreEqual(10, d.DaftarUnit.Count, "5 warga tiap pihak");
-            Assert.AreEqual(5, d.Pemain.Pop);
+            // Modul peradaban memanggil pahlawan Roziq (perilaku Godot), jadi hanya jenis "warga" yang dihitung.
+            Assert.AreEqual(10, JumlahJenis(d, "warga"), "5 warga tiap pihak");
+            Assert.AreEqual(5, JumlahJenis(d, "warga", d.Pemain));
+            Assert.AreEqual(5, JumlahJenis(d, "warga", d.Musuh));
+            int popPemain = 0;
+            foreach (var u in d.DaftarUnit) if (u.Tim == d.Pemain) popPemain += Data.Unit[u.Jenis].Pop;
+            Assert.AreEqual(popPemain, d.Pemain.Pop, "penduduk = jumlah pop unit milik pemain (warga 5 + pahlawan dari modul)");
+            Assert.GreaterOrEqual(d.Pemain.Pop, 5);
             Assert.AreEqual(10, d.Pemain.PopBatas, "balai kota menambah batas penduduk");
             Assert.AreEqual(2, _p.Peta.Rintangan.FindAll(r => Mathf.Approximately(r.width, 6f)).Count, "alas balai kota jadi rintangan");
             Assert.IsTrue(_p.Peta.Siap);
@@ -270,19 +283,26 @@ namespace AsSiyadah.Tests
         {
             Sesi.Setel();
             Time.captureFramerate = 60;
-            yield return SceneManager.LoadSceneAsync(Sesi.AdeganPertempuran);
-            yield return PermainanUji.Bingkai(10);
-            Assert.IsNotNull(Utama.Saat, "pemicu bootstrap membangun dunia");
-            Assert.AreEqual(10, Utama.Saat.Dunia.DaftarUnit.Count);
-            Assert.AreEqual(2, Utama.Saat.Dunia.DaftarBangunan.Count);
-            Assert.IsNotNull(Camera.main, "kamera ber-tag MainCamera");
-            yield return SceneManager.LoadSceneAsync(Sesi.AdeganKampanye);
-            yield return PermainanUji.Bingkai(3);
-            Assert.IsNull(Utama.Saat);
-            Assert.IsNotNull(UnityEngine.Object.FindAnyObjectByType<PemicuKampanye>());
-            Time.captureFramerate = 0;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync(Sesi.AdeganPertempuran);
+                yield return PermainanUji.Bingkai(10);
+                Assert.IsNotNull(Utama.Saat, "pemicu bootstrap membangun dunia");
+                Assert.AreEqual(10, JumlahJenis(Utama.Saat.Dunia, "warga"), "5 warga tiap pihak (Roziq dari modul peradaban tidak dihitung)");
+                Assert.AreEqual(2, Utama.Saat.Dunia.DaftarBangunan.Count);
+                Assert.IsNotNull(Camera.main, "kamera ber-tag MainCamera");
+                yield return SceneManager.LoadSceneAsync(Sesi.AdeganKampanye);
+                yield return PermainanUji.Bingkai(3);
+                Assert.IsNull(Utama.Saat);
+                Assert.IsNotNull(UnityEngine.Object.FindAnyObjectByType<PemicuKampanye>());
+            }
+            finally
+            {
+                // Bila asersi gagal, pertempuran dari adegan tidak boleh tersisa: Peta-nya memegang navmesh yang akan mencemari uji berikutnya.
+                if (Utama.Saat != null) UnityEngine.Object.Destroy(Utama.Saat.gameObject);
+                Time.captureFramerate = 0;
+            }
         }
-
         // ------------------------------------------------------------------ beban
 
         [UnityTest, Timeout(600000)]
