@@ -47,6 +47,16 @@ namespace AsSiyadah.Tests
         }
 
         public bool AdaAntrean(Bangunan bangunan) => Antre;
+
+        // Anggota tambahan IMarkas (ditambah agent markas): tiruan ini tidak memakainya.
+        public void BatalLatih(Bangunan bangunan) { }
+        public int PopAntrean(Tim pemilik) => 0;
+        public IReadOnlyDictionary<string, int> BiayaBangunan(Tim pemilik, string jenis) => new Dictionary<string, int>();
+        public IReadOnlyDictionary<string, int> BiayaLatih(Tim pemilik, string jenisUnit) => new Dictionary<string, int>();
+        public Tugas BuatTugasBangun(Bangunan bangunan) => null;
+        public bool Naik(Unit penembak, Bangunan tembok) => false;
+        public void Turun(Unit unit) { }
+        public Unit Penghuni(Bangunan tembok) => null;
     }
 
     [UrutanModul(30, Nama = "tempur", Eksplisit = true)]

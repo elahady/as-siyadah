@@ -100,6 +100,16 @@ namespace AsSiyadah.Tests
         public IReadOnlyList<Bangunan> DirikanTembok(Tim pemilik, Vector3 awal, Vector3 akhir, IReadOnlyList<Unit> pekerja) => new Bangunan[0];
         public bool Latih(Bangunan bangunan, string jenisUnit) => false;
         public bool AdaAntrean(Bangunan bangunan) => false;
+
+        // Anggota tambahan IMarkas (ditambah agent markas): tiruan ini tidak memakainya.
+        public void BatalLatih(Bangunan bangunan) { }
+        public int PopAntrean(Tim pemilik) => 0;
+        public IReadOnlyDictionary<string, int> BiayaBangunan(Tim pemilik, string jenis) => new Dictionary<string, int>();
+        public IReadOnlyDictionary<string, int> BiayaLatih(Tim pemilik, string jenisUnit) => new Dictionary<string, int>();
+        public Tugas BuatTugasBangun(Bangunan bangunan) => null;
+        public bool Naik(Unit penembak, Bangunan tembok) => false;
+        public void Turun(Unit unit) { }
+        public Unit Penghuni(Bangunan tembok) => null;
     }
 
     /// <summary>Modul tempur tiruan (urutan 30, nama "tempur"): mencatat luka tanpa menerapkannya.</summary>
