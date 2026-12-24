@@ -10,7 +10,7 @@ namespace AsSiyadah.Tampilan
     /// <summary>
     /// Peluru yang dibuat modul tempur sebagai anak <c>Dunia.transform</c>. Modul tampilan memberinya jejak cahaya (dan asap bila
     /// berat). Godot mengenalinya lewat <c>"luka" in n and "penyerang" in n</c>; di sini cukup mengimplementasi antarmuka ini
-    /// ATAU memiliki anggota publik bernama <c>Luka</c> (angka) dan <c>Penyerang</c> pada salah satu komponen (dikenali lewat refleksi).
+    /// ATAU memiliki anggota (publik atau privat) bernama <c>Luka</c>/<c>_luka</c> (angka) dan <c>Penyerang</c>/<c>_penyerang</c> pada salah satu komponen (dikenali lewat refleksi; peluru modul tempur memakai bidang privat <c>_luka</c> dan <c>_penyerang</c>).
     /// </summary>
     public interface IPeluru
     {
@@ -31,10 +31,11 @@ namespace AsSiyadah.Tampilan
         private static readonly Dictionary<Type, Isi> _cache = new Dictionary<Type, Isi>();
         private static readonly List<MonoBehaviour> _sementara = new List<MonoBehaviour>();
 
-        /// <summary>true bila benda ini peluru; <paramref name="luka"/> terisi.</summary>
-        public static bool Kenali(GameObject go, out float luka)
+        /// <summary>true bila benda ini peluru; <paramref name="luka"/> terisi dan <paramref name="baca"/> membaca luka terbaru (peluru dikolamkan: luka berubah tiap tembakan).</summary>
+        public static bool Kenali(GameObject go, out float luka, out Func<float> baca)
         {
             luka = 0f;
+            baca = null;
             _sementara.Clear();
             go.GetComponents(_sementara);
             for (int i = 0; i < _sementara.Count; i++)
@@ -44,12 +45,16 @@ namespace AsSiyadah.Tampilan
                 if (c is IPeluru p)
                 {
                     luka = p.Luka;
+                    baca = () => p.Luka;
                     return true;
                 }
                 var isi = Ambil(c.GetType());
                 if (isi.Peluru)
                 {
                     luka = isi.Luka != null ? isi.Luka(c) : 0f;
+                    var komponen = c;
+                    var bacaLuka = isi.Luka;
+                    baca = () => komponen != null && bacaLuka != null ? bacaLuka(komponen) : 0f;
                     return true;
                 }
             }
@@ -60,9 +65,9 @@ namespace AsSiyadah.Tampilan
         {
             if (_cache.TryGetValue(tipe, out var isi)) return isi;
             isi = new Isi();
-            const BindingFlags semua = BindingFlags.Public | BindingFlags.Instance;
-            MemberInfo luka = (MemberInfo)tipe.GetProperty("Luka", semua) ?? tipe.GetField("Luka", semua);
-            MemberInfo penyerang = (MemberInfo)tipe.GetProperty("Penyerang", semua) ?? tipe.GetField("Penyerang", semua);
+            const BindingFlags semua = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+            MemberInfo luka = (MemberInfo)tipe.GetProperty("Luka", semua) ?? tipe.GetField("Luka", semua) ?? tipe.GetField("_luka", semua);
+            MemberInfo penyerang = (MemberInfo)tipe.GetProperty("Penyerang", semua) ?? tipe.GetField("Penyerang", semua) ?? tipe.GetField("_penyerang", semua);
             if (luka != null && penyerang != null)
             {
                 isi.Peluru = true;

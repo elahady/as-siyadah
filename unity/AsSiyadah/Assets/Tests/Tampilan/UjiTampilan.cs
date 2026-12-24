@@ -699,6 +699,37 @@ namespace AsSiyadah.Tests.TampilanUji
             Assert.AreEqual(1, _t.JumlahPeluru, "peluru yang hilang dibersihkan");
         }
 
+        [UnityTest]
+        public IEnumerator PeluruModulTempurSungguhanMendapatJejakSesuaiBeratnya()
+        {
+            // Peluru Tempur memakai bidang privat _luka/_penyerang; peluru dikolamkan dan dipakai ulang oleh unit berbeda.
+            var penembak = _d.BuatUnit("penembak", _d.Pemain, TitikAman(-30, 0));
+            var sasaran = _d.BuatUnit("prajurit", _d.Musuh, TitikAman(-30, -8));
+            AsSiyadah.Tempur.Peluru ringan = null;
+            for (int i = 0; i < 4 * 60 && ringan == null; i++)
+            {
+                yield return null;
+                foreach (var p in _d.GetComponentsInChildren<AsSiyadah.Tempur.Peluru>(false)) ringan = p;
+            }
+            Assert.IsNotNull(ringan, "penembak menembakkan peluru (modul tempur sungguhan)");
+            yield return null;
+            Assert.IsNotNull(ringan.transform.Find("Jejak"), "peluru tempur sungguhan diberi jejak cahaya");
+            Assert.AreEqual(0, ringan.GetComponentsInChildren<ParticleSystem>().Length, "peluru senapan tanpa asap");
+            Assert.GreaterOrEqual(_t.JumlahPeluru, 1);
+            Assert.IsNull(ringan.transform.Find("Visual"), "bola kuning bawaan modul tempur dilepas");
+
+            // Tank menembak peluru berat: asap. Peluru dari kolam (dipakai ulang) harus ikut berganti jenis.
+            _d.BuatUnit("tank", _d.Pemain, TitikAman(-26, 0));
+            AsSiyadah.Tempur.Peluru berat = null;
+            for (int i = 0; i < 8 * 60 && berat == null; i++)
+            {
+                yield return null;
+                foreach (var p in _d.GetComponentsInChildren<AsSiyadah.Tempur.Peluru>(false))
+                    if (p.GetComponentsInChildren<ParticleSystem>().Length > 0) berat = p;
+            }
+            Assert.IsNotNull(berat, "peluru berat (tank) berasap, termasuk bila berasal dari kolam yang dipakai ulang");
+        }
+
         // ------------------------------------------------------------------ nuklir
 
         [UnityTest]
