@@ -4,7 +4,7 @@ Diperbarui 24 Desember 2026 (sesudah tahap 9 digabung).
 
 ## Sudah di `main`
 
-Tahap 2 sampai 10 (bagian pertama kampanye) sudah digabung. Semua delapan uji di `uji/` lulus di hasil gabungan (24 Desember 2026, 18:5x): tahap1, ekonomi, markas, tempur, lawan, peradaban, tampilan. Catatan rinci ada di `docs/status/`.
+Tahap 2 sampai 10 (bagian pertama kampanye) sudah digabung. Semua tujuh uji di `uji/` lulus di hasil gabungan (24 Desember 2026, 18:5x): tahap1, ekonomi, markas, tempur, lawan, peradaban, tampilan. Catatan rinci ada di `docs/status/`.
 
 Belum dicoba pemilik (tampilan, suara, musik belum dilihat atau didengar manusia) dan belum diseimbangkan: pemain yang diam kalah sekitar 30 detik setelah gelombang pertama, bahan lawan menumpuk di permainan panjang.
 
