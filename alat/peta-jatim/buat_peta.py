@@ -25,7 +25,7 @@ sys.dont_write_bytecode = True
 
 import numpy as np
 import shapely
-from shapely.geometry import LineString, shape
+from shapely.geometry import LineString, Polygon, shape
 from shapely.ops import polylabel
 
 AKAR = os.path.dirname(os.path.abspath(__file__))
@@ -51,7 +51,27 @@ def muat():
         geo[k] = max(bagian, key=lambda p: p.area)   # daratan utama saja
         nama[k] = f["properties"]["nama"]
     assert len(geo) == 38
+    isi_lubang_kosong(geo)
     return geo, nama
+
+
+def isi_lubang_kosong(geo):
+    """Lubang yang tidak ditempati daerah lain (mis. bagian terpisah Kota Madiun yang dibuang bersama pulau) diisi lagi oleh induknya,
+    supaya tidak ada celah di peta. Lubang yang berisi daerah lain (enklaf kota) dipertahankan."""
+    kunci = sorted(geo)
+    for k in kunci:
+        p = geo[k]
+        if not p.interiors:
+            continue
+        lain = shapely.union_all([geo[j] for j in kunci if j != k])
+        tetap = []
+        for cincin in p.interiors:
+            lubang = Polygon(cincin)
+            if lubang.intersection(lain).area > 0.5 * lubang.area:
+                tetap.append(cincin)
+            else:
+                print("lubang kosong diisi:", k, "(%.1f km2)" % (lubang.area * 111.0 * 111.0 * 0.99))
+        geo[k] = Polygon(p.exterior, tetap)
 
 
 def proyeksi(geo):
