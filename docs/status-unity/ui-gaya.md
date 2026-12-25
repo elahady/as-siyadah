@@ -43,5 +43,29 @@ Menyatakan ukuran: tombol atau panel lebih kecil dari 2x irisan dipadatkan (Unit
 - `BilahProgres(induk, nama, nilai, warna, teks?)` mengembalikan `BilahGaya` (`Nilai` 0..1, `Teks`, `Akar`, `Isi`).
 - `Penuhi(rt, lahir = 0)` meregangkan RectTransform memenuhi induk.
 
-## HUD, panel bangun, minimap, menu jeda
-Lihat bagian "Status" di bawah (diperbarui saat pekerjaan selesai).
+## HUD, panel bangun, minimap, menu jeda (25 Desember 2026)
+
+### Yang jadi
+- **Bilah atas** (`Hud.cs`): enam chip bahan (ikon dari papan gaya + nama kecil + angka Rajdhani), chip penduduk, pemisah tegak cyan, ringkasan pilihan ("Dipilih 5: 5 Warga"), baris status amber dan baris petunjuk tombol redup; latar panel kaca bersudut dipotong. Tiga tombol kanan atas (Peta, Suara, Menu) bergaya tombol grafit empat keadaan. Perilaku tetap (membungkus baris di layar sempit, tombol Peta konfirmasi "Yakin?", kilat putih, tooltip `PetunjukHud` kini bergaya).
+- **Panel bangun** (`PanelBangun.cs`, dipasang `Utama.cs`): bingkai kaca dengan bilah judul ("MENU BANGUN // PERINTAH", "BALAI KOTA // PERINTAH"), kartu ikon + nama + biaya, keadaan redup, gembok, biaya kurang merah, bilah progres untuk bangun/latih, kartu "Bangunan khas" bertepi amber, tooltip bergaya di atas bingkai. Biaya panjang kini membungkus dua baris (sebelumnya melimpah ke kartu sebelah).
+- **Minimap**: bingkai bergaya (persegi sudut dipotong, penanda sudut amber, tombol zoom +/-) di sekeliling minimap arena; di medan Jatim `BuatMinimapJatim` masih kosong (milik paket B), bingkai otomatis ikut bila `Minimap` diisi.
+- **Menu jeda** (`Inti/MenuJeda.cs`): panel kaca, judul "JEDA" bergaris amber, Lanjut (cyan), Ganti layar penuh/jendela (grafit), Keluar dari game (merah), petunjuk Esc / F10; masuk dengan fade dan skala (waktu tak berskala). Tombol "Menu" kecil di layar tanpa HUD tetap ada (peta kampanye).
+- Ikon bahan dan bangunan dipotong dari gambar referensi (ikon bahan PNG referensi belum layak, jadi dipakai potongan papan gaya); huruf Rajdhani (OFL).
+
+### Yang sengaja tidak dibuat
+Tab Intelijen/Logistik/Pohon Teknologi, "Combat Requisition", dan penghitung ikon orang di sebelah ringkasan pilihan (tidak ada di game).
+
+### Perubahan uji
+- `UjiHud`: ukuran huruf `InfoBantuan` 14 (bukan 13) dan warna `BarisStatus` = `Hud.WarnaStatus`; lebar bilah pada kanvas sempit dihitung dari `Bilah.offsetMax` (tiga tombol kanan atas menyisakan lebih dari 190).
+- Baru: `Tests/Tampilan/TangkapanUi.cs` ([Explicit], kategori Tangkapan) membuat `docs/grafis/ui-hud-kosong.png`, `ui-hud-warga.png`, `ui-hud-balai.png`, `ui-menu-jeda.png` (1600x900). Jalankan dengan `--filter TangkapanUi`.
+
+### Hasil uji (cabang, sesudah gabung origin/main `0d56c1b`)
+- Kompilasi bersih. EditMode penuh: 79/79 lulus.
+- PlayMode penuh: 309 total, 306 lulus, 0 gagal, 3 dilewati (tiga tangkapan layar [Explicit]).
+
+### Risiko dan sisa pekerjaan
+- Bingkai minimap Jatim belum diuji dengan isi minimap paket B; `Hud.cs` dan `HudGrafik.cs` juga disentuh paket B (hanya `BuatMinimapJatim`): gabungkan UI-1 sesudah B atau selesaikan konflik di `BuatMinimap`.
+- `LayarAkhir` (paket D) belum memakai `DialogHasil` (paket UI-2); uji PlayMode mencari teks dan anak `LayarAkhir/MainLagi`, ubah bersamaan.
+- Tangkapan 2560x1080 dan 1000x640 belum dibuat; susunan sudah diuji lewat `Hud.Susun` pada ukuran kanvas lain.
+- Ikon bangunan khas semuanya satu ikon yang sama; ikon bahan menunggu PNG referensi baru dari pemilik.
+- Teks kartu bangun dengan biaya sangat panjang mengecil sampai huruf 8 (terbaca tipis).
