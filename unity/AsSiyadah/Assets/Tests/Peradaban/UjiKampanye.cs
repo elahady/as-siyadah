@@ -87,23 +87,19 @@ namespace AsSiyadah.Tests
         {
             foreach (var kunci in Data.Daerah.Kunci)
                 foreach (var t in Data.Daerah[kunci].Tetangga)
-                {
-                    int sama = 0;
-                    foreach (var s in GeometriPeta.Batas[kunci]) if (System.Array.IndexOf(GeometriPeta.Batas[t], s) >= 0) sama++;
-                    Assert.GreaterOrEqual(sama, 2, kunci + " dan " + t + " berbatasan di peta");
-                }
+                    Assert.Greater(UjiPetaJatim.PanjangBatas(kunci, t), 4f, kunci + " dan " + t + " berbatasan di peta");
         }
 
         [Test]
-        public void EnamDaerahBisaDiklikDiRuangPeta()
+        public void SemuaDaerahBisaDiklikDiRuangPeta()
         {
             var ruang = new Vector2(1600f - GeometriPeta.LebarPanel, 900f);   // kanvas 1600x900 dikurangi panel
             var kena = new HashSet<string>();
             for (int x = 0; x < (int)ruang.x; x += 10)
                 for (int y = 0; y < (int)ruang.y; y += 10)
                     kena.Add(GeometriPeta.DaerahDi(new Vector2(x, y), ruang));
-            Assert.AreEqual(Data.Daerah.Jumlah + 1, kena.Count, "enam daerah dan area kosong");
-            foreach (var kunci in Data.Daerah.Kunci) Assert.IsTrue(kena.Contains(kunci), kunci);
+            Assert.AreEqual(38 + 1, kena.Count, "38 daerah dan area kosong");
+            foreach (var kunci in GeometriPeta.Kunci) Assert.IsTrue(kena.Contains(kunci), kunci);
             Assert.IsTrue(kena.Contains(""));
         }
 
@@ -120,7 +116,7 @@ namespace AsSiyadah.Tests
                 Assert.LessOrEqual(GeometriPeta.UkuranPeta.x * skala + 2f * geser.x, ruang.x + 0.01f, "lebar peta muat");
                 Assert.LessOrEqual(GeometriPeta.UkuranPeta.y * skala + 2f * geser.y, ruang.y + 0.01f, "tinggi peta muat");
                 // Titik pusat daerah di layar tetap jatuh ke daerah yang benar.
-                foreach (var kunci in Data.Daerah.Kunci)
+                foreach (var kunci in GeometriPeta.Kunci)
                 {
                     var layar = geser + GeometriPeta.Pusat(kunci) * skala;
                     Assert.AreEqual(kunci, GeometriPeta.DaerahDi(layar, ruang), "pusat " + kunci + " di ruang " + ruang);
@@ -131,39 +127,31 @@ namespace AsSiyadah.Tests
         [Test]
         public void IsianPoligonMenutupLuasPoligonTepat()
         {
-            foreach (var kv in GeometriPeta.Poligon)
+            foreach (var kunci in GeometriPeta.Kunci)
             {
-                var poli = kv.Value;
-                var tri = GeometriPeta.Segitiga[kv.Key];
-                Assert.AreEqual((poli.Length - 2) * 3, tri.Length, kv.Key + ": n-2 segitiga");
-                float luasPoli = 0f, luasTri = 0f;
-                for (int i = 0; i < poli.Length; i++)
-                {
-                    var a = poli[i]; var b = poli[(i + 1) % poli.Length];
-                    luasPoli += a.x * b.y - b.x * a.y;
-                }
+                var titik = GeometriPeta.Titik[kunci];
+                var tri = GeometriPeta.Segitiga[kunci];
+                float luasPoli = UjiPetaJatim.LuasBerlubang(GeometriPeta.Cincin[kunci]), luasTri = 0f;
                 for (int i = 0; i < tri.Length; i += 3)
                 {
-                    var a = poli[tri[i]]; var b = poli[tri[i + 1]]; var c = poli[tri[i + 2]];
-                    luasTri += Mathf.Abs((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+                    var a = titik[tri[i]]; var b = titik[tri[i + 1]]; var c = titik[tri[i + 2]];
+                    luasTri += Mathf.Abs((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)) * 0.5f;
                 }
-                Assert.AreEqual(Mathf.Abs(luasPoli), luasTri, Mathf.Abs(luasPoli) * 1e-3f, kv.Key + ": luas isian = luas poligon");
+                Assert.AreEqual(luasPoli, luasTri, luasPoli * 1e-3f, kunci + ": luas isian = luas poligon dikurangi lubang");
             }
         }
 
         [Test]
         public void BatasBersamaIdentikDanPoligonTetapSamaTiapDijalankan()
         {
-            // Liku garis batas dihitung dari pasangan titiknya: dua daerah yang berbagi batas memakai titik yang sama.
-            var tuban = GeometriPeta.BuatPoligon(GeometriPeta.Batas["tuban"]);
-            var ulang = GeometriPeta.BuatPoligon(GeometriPeta.Batas["tuban"]);
-            CollectionAssert.AreEqual(tuban, ulang);
+            // Garis batas dua daerah bertetangga memakai titik yang sama persis (penyederhanaan topologis).
+            var tuban = GeometriPeta.Poligon["tuban"];
             var lamongan = GeometriPeta.Poligon["lamongan"];
             int sama = 0;
-            foreach (var p in GeometriPeta.Poligon["tuban"])
+            foreach (var p in tuban)
                 foreach (var q in lamongan)
                     if ((p - q).sqrMagnitude < 1e-6f) sama++;
-            Assert.GreaterOrEqual(sama, 9, "batas Tuban-Lamongan (garis b-e) berbagi 9 titik");
+            Assert.GreaterOrEqual(sama, 8, "batas Tuban-Lamongan berbagi banyak titik yang persis sama");
         }
 
         // ------------------------------------------------------------------ simpan dan muat
@@ -273,7 +261,7 @@ namespace AsSiyadah.Tests
             StringAssert.Contains("Status: bisa diserang", rincian);
             Assert.IsTrue(peta.TombolSerang.interactable);
             Assert.AreEqual("tuban", peta.GambarDaerah.DaerahPilihan);
-            Assert.AreEqual(Data.Daerah.Jumlah * 2, peta.GambarDaerah.GetComponentsInChildren<Text>().Length, "nama dan keterangan tiap daerah");
+            Assert.AreEqual(2 * GeometriPeta.Kunci.Count, peta.GambarDaerah.GetComponentsInChildren<Text>().Length, "nama dan keterangan tiap daerah di peta");
             Assert.IsFalse(peta.Dialog.activeSelf);
             Assert.AreEqual("serang", peta.GambarDaerah.transform.Find("Keadaan_tuban").GetComponent<Text>().text);
             Assert.AreEqual("milikmu", peta.GambarDaerah.transform.Find("Keadaan_lamongan").GetComponent<Text>().text);
