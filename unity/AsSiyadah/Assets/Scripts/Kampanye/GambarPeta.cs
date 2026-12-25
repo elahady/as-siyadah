@@ -62,10 +62,11 @@ namespace AsSiyadah.Kampanye
         public static string NamaDaerah(string kunci) =>
             Data.Daerah.CobaAmbil(kunci, out var d) && !string.IsNullOrEmpty(d.Nama) ? d.Nama : GeometriPeta.Nama(kunci);
 
-        /// <summary>Teks pada peta: kota kecil bertuliskan "Kota X" supaya tidak tertukar dengan kabupatennya; Surabaya cukup "Surabaya".</summary>
+        /// <summary>Teks pada peta: awalan "Kab. " dibuang; kota kecil bertuliskan "Kota X" supaya tidak tertukar dengan kabupatennya; Surabaya cukup "Surabaya".</summary>
         public static string NamaLabel(string kunci)
         {
             string n = NamaDaerah(kunci);
+            if (n.StartsWith("Kab. ", StringComparison.Ordinal)) n = n.Substring(5);   // kabupaten cukup nama kotanya; kota kecil memakai awalan "Kota"
             if (kunci == "surabaya") return n.StartsWith("Kota ", StringComparison.Ordinal) ? n.Substring(5) : n;
             if (kunci.StartsWith("kota_", StringComparison.Ordinal) && !n.StartsWith("Kota ", StringComparison.Ordinal)) return "Kota " + n;
             return n;
@@ -75,7 +76,7 @@ namespace AsSiyadah.Kampanye
         {
             int status = Status(kunci);
             Color dasar = status == 0 ? WarnaKuasa : status == 1 ? WarnaSerang : WarnaTerkunci;
-            if (Data.Daerah.CobaAmbil(kunci, out var d)) dasar = Color.Lerp(dasar, d.Warna, status == 2 ? 0.1f : 0.18f);
+            if (Data.Daerah.CobaAmbil(kunci, out var d)) dasar = Color.Lerp(dasar, d.Warna, status == 2 ? 0.06f : 0.1f);
             if (terpilih) dasar = Color.Lerp(dasar, Color.white, 0.28f);
             return dasar;
         }
