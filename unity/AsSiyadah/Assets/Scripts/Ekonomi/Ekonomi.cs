@@ -51,6 +51,7 @@ namespace AsSiyadah.Ekonomi
 
         private Text _baris;
         private Tim _timPemain;
+        private PemeliharaSumber _pemelihara;   // hanya medan Jatim
         private readonly StringBuilder _teks = new StringBuilder(160);
 
         /// <summary>Label baris bahan (GameObject bernama "BarisBahan"; HUD menatanya ulang lewat nama).</summary>
@@ -83,6 +84,7 @@ namespace AsSiyadah.Ekonomi
         private void OnDestroy()
         {
             if (_timPemain != null) _timPemain.Berubah -= Segarkan;
+            if (_pemelihara != null) _pemelihara.Bubarkan();
         }
 
         /// <summary>Suruh warga mengumpulkan dari sumber ini. Unit lain diabaikan.</summary>
@@ -166,10 +168,20 @@ namespace AsSiyadah.Ekonomi
         }
 
         /// <summary>
-        /// Titik sambung medan Jatim (KOSONG di P0): paket sumber daya menaruh gugus bahan awal di sekitar balai Lamongan dan
-        /// tiap daerah di sini (tidak memakai <c>Sesi.DaerahLawan</c> dan cermin Z arena).
+        /// Medan Jatim: sumber daya tiap daerah (data deterministik di <see cref="SebarSumber"/>), dibuat malas oleh
+        /// <see cref="PemeliharaSumber"/>: Lamongan (gugus awal di sekitar balai kota) langsung hidup, daerah lain bangun saat
+        /// unit/bangunan pemain atau kamera mendekat dan tidur saat menjauh. Tidak memakai <c>Sesi.DaerahLawan</c> dan cermin Z arena.
         /// </summary>
-        private void LetakkanSumberJatim() { }
+        private void LetakkanSumberJatim()
+        {
+            _pemelihara = new PemeliharaSumber(Dunia);
+            _pemelihara.Mulai();
+        }
+
+        private void Update()
+        {
+            if (_pemelihara != null) _pemelihara.Langkah(Time.deltaTime);
+        }
 
         private void Segarkan()
         {
