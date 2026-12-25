@@ -496,8 +496,9 @@ namespace AsSiyadah.Peradaban
             var alas = Geo.Tumbuh(new Rect(titik.x - ukuran * 0.5f, titik.z - ukuran * 0.5f, ukuran, ukuran), 1f);
             if (Dunia.Medan)
             {
-                // Medan Jatim: daratan, dalam batas, tanpa rintangan (Peta.AlasBebas).
+                // Medan Jatim: daratan, dalam batas, tanpa rintangan (Peta.AlasBebas), dan hanya di daerah milik pemain.
                 if (!Dunia.Peta.AlasBebas(alas, Dunia.Pemain)) return false;
+                if (Dunia.Wilayah != null && !Dunia.Wilayah.BolehBangunAlas(Dunia.Pemain, alas)) return false;
             }
             else
             {

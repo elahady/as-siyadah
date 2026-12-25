@@ -33,6 +33,9 @@ namespace AsSiyadah.Tempur
         /// <summary>Jam modul (detik). Double supaya penjumlahan 1/60 tidak menyimpang selama berjam-jam.</summary>
         public double Waktu;
 
+        /// <summary>Unit pemain yang gugur (tidak termasuk yang dilepas/menyerah); untuk statistik layar akhir.</summary>
+        public int UnitPemainGugur { get; private set; }
+
         private bool _modeSerangJalan;
         private float _tungguPindai;
         private float _tungguPulih;
@@ -360,6 +363,7 @@ namespace AsSiyadah.Tempur
         {
             // Dilepas = menyerah (Dunia.Lepas), bukan gugur: tidak menghitung dan tidak mengakhiri pertempuran.
             if (e.Dilepas) return;
+            if (e is Unit && e.Tim == Dunia.Pemain) UnitPemainGugur++;
             // Medan Jatim: penghuni AI satu tim bersama dan bertahan saja; hanya pemain yang bisa kalah
             // (menang = 38 daerah dikuasai, diputuskan paket kepemilikan lewat Dunia.Akhiri(true)).
             if (Dunia.Medan && e.Tim != Dunia.Pemain) return;
@@ -371,10 +375,31 @@ namespace AsSiyadah.Tempur
 
         private void TampilkanAkhir(bool menang)
         {
+            // Medan Jatim: layar akhir dengan statistik; tak ada tombol "Kembali ke peta" (layar kampanye dipensiunkan), hanya "Main lagi".
+            if (Dunia.Medan)
+            {
+                var hasil = new HasilAkhir
+                {
+                    Menang = menang,
+                    Waktu = Dunia.Waktu,
+                    UnitHilang = UnitPemainGugur,
+                    DaerahDikuasai = Dunia.Wilayah != null ? Dunia.Wilayah.Jumlah : Sesi.Dikuasai.Count,
+                    DaerahTotal = Wilayah.Total,
+                };
+                LayarAkhir.Tampilkan(Ui, hasil, null, UlangiJatim);
+                return;
+            }
             // Ada peta kampanye: modul peradaban yang mengurus tengah layar.
-            // Medan Jatim: tak ada tombol "Kembali ke peta" (layar kampanye dipensiunkan); varian teks "Jawa Timur dikuasai" menyusul (paket kepemilikan).
             bool kampanye = !Dunia.Medan && SceneUtility.GetBuildIndexByScenePath("Assets/Scenes/Kampanye.unity") >= 0;
             LayarAkhir.Buat(Ui, menang, kampanye);
+        }
+
+        /// <summary>"Main lagi" di Jatim: muat ulang adegan yang sedang berjalan sebagai medan Jatim (<c>Utama</c> membangun dunia baru).</summary>
+        private static void UlangiJatim()
+        {
+            Time.timeScale = 1f;
+            Sesi.Mode = ModeMedan.Jatim;
+            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
         }
     }
 }
