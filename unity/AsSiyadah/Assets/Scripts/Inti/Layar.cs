@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -23,7 +24,19 @@ namespace AsSiyadah.Inti
             _instans = go.AddComponent<Layar>();
 #if !UNITY_EDITOR
             if (!Application.isBatchMode)
-                Screen.fullScreenMode = FullScreenMode.FullScreenWindow;
+            {
+                // Unity menyimpan resolusi terakhir di registri; nilai kecil yang tersisa (mis. dari uji dengan -screen-width)
+                // membuat game dirender kecil lalu diregangkan ke layar: kabur dan ada bar hitam di monitor ultra lebar.
+                // Karena itu resolusi asli monitor ditegaskan setiap start, kecuali pemain memberi -screen-width sendiri.
+                bool resolusiManual = Array.Exists(Environment.GetCommandLineArgs(),
+                    a => string.Equals(a, "-screen-width", StringComparison.OrdinalIgnoreCase));
+                if (resolusiManual) Screen.fullScreenMode = FullScreenMode.FullScreenWindow;
+                else
+                {
+                    var layar = Display.main;
+                    Screen.SetResolution(layar.systemWidth, layar.systemHeight, FullScreenMode.FullScreenWindow);
+                }
+            }
 #endif
         }
 
