@@ -406,7 +406,18 @@ namespace AsSiyadah.Tests
             yield return Mulai();
             var markas = _d.AmbilModul("markas") as IMarkas;
             var peradaban = _d.AmbilModul("peradaban") as ModulPeradaban;
-            var lam = Medan.Pusat("lamongan") + new Vector3(30f, 0f, 0f);
+            // Gugus sumber daya Lamongan (paket E) menempati sekitar balai: cari titik bebas di cincin 30-90 m (bukan titik tetap).
+            var lam = Medan.Pusat("lamongan");
+            bool bebas = false;
+            for (float jari = 30f; jari <= 90f && !bebas; jari += 20f)
+                for (int sudut = 0; sudut < 360 && !bebas; sudut += 30)
+                {
+                    var cobaan = Medan.Pusat("lamongan") + new Vector3(Mathf.Cos(sudut * Mathf.Deg2Rad), 0f, Mathf.Sin(sudut * Mathf.Deg2Rad)) * jari;
+                    if (!markas.TempatBoleh(_d.Pemain, "rumah", cobaan) || !peradaban.TempatKosong("rumah", cobaan)) continue;
+                    lam = cobaan;
+                    bebas = true;
+                }
+            Assert.IsTrue(bebas, "ada titik bebas di Lamongan (milik pemain)");
             var tub = Medan.Pusat("tuban") + new Vector3(8f, 0f, 0f);
             Assert.IsTrue(markas.TempatBoleh(_d.Pemain, "rumah", lam), "Lamongan milik pemain");
             Assert.IsTrue(peradaban.TempatKosong("rumah", lam));
