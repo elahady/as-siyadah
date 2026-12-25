@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/Jatim.unity
+    guid: 7a3e9c1d5b2f4c68a1d0e4f93b6c8d27
+  - enabled: 1
     path: Assets/Scenes/Kampanye.unity
     guid: 4693e18f7b543f64c995230905b0900a
   - enabled: 1
