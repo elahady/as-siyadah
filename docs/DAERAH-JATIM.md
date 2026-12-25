@@ -1,6 +1,6 @@
 # Isi 38 daerah Jawa Timur
 
-Sumber data: `unity/AsSiyadah/Assets/Scripts/Inti/IsiDaerahJatim.cs` (`IsiDaerahJatim.Buat()`). Tabel ini dibuat dari berkas itu; bila berbeda, kode yang benar. Validasi otomatis: `Assets/Tests/Inti/UjiIsiDaerah.cs`.
+Sumber data: `unity/AsSiyadah/Assets/Scripts/Inti/IsiDaerahJatim.cs` (`IsiDaerahJatim.Buat()`). Tabel ini dibuat dari berkas itu; bila berbeda, kode yang benar. Validasi otomatis: `Assets/Tests/Inti/EditMode/UjiIsiDaerah.cs`.
 
 Yang diisi di sini: nama, komoditas, kisah, bonus, warna, minyak, bekal, ciri khas. **Tidak** diisi di sini: tetangga, tingkat lawan, dan syarat bos (itu urusan penyambung di `Data.cs` dan `TetanggaJatim.cs`).
 
