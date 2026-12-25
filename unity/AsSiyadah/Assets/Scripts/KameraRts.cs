@@ -127,10 +127,32 @@ namespace AsSiyadah
                 _jarakSebelumPenuh = Jarak;
                 _posisiSebelumPenuh = transform.position;
                 Jarak = JarakPetaPenuh(Kamera != null ? Kamera.aspect : 16f / 9f);
-                transform.position = Jepit(new Vector3(BatasGeser.center.x, 0f, BatasGeser.center.y));
+                var tengah = new Vector3(BatasGeser.center.x, 0f, BatasGeser.center.y);
+                transform.position = Jepit(tengah);
                 _petaPenuh = true;
+                Atur();
+                // Rumus datar meleset pada sudut pandang miring (tepi dekat tampak lebih lebar): jauhkan sedikit-sedikit sampai empat pojok masuk layar.
+                for (int i = 0; i < 40 && Jarak < JarakMaksJatim && !SeluruhPetaDiLayar(); i++)
+                {
+                    Jarak = Mathf.Min(Jarak * 1.03f, JarakMaksJatim);
+                    transform.position = Jepit(tengah);
+                    Atur();
+                }
             }
             Atur();
+        }
+
+        /// <summary>Keempat pojok peta Jatim berada di depan kamera dan di dalam layar.</summary>
+        private bool SeluruhPetaDiLayar()
+        {
+            var b = Medan.Batas;
+            for (int i = 0; i < 4; i++)
+            {
+                var pojok = new Vector3((i & 1) == 0 ? b.xMin : b.xMax, 0f, (i & 2) == 0 ? b.yMin : b.yMax);
+                var v = Kamera.WorldToViewportPoint(pojok);
+                if (v.z <= 0f || v.x < 0f || v.x > 1f || v.y < 0f || v.y > 1f) return false;
+            }
+            return true;
         }
 
         private void Awake()

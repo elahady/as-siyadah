@@ -35,10 +35,10 @@ Tahap 0 sampai 10 (bagian pertama kampanye) sudah di `main` dan lulus semua uji,
 |---|---|---|
 | P0 kontrak | di `main` | selesai, digabung (EditMode 73/73, PlayMode 281 lulus, 2 dilewati) |
 | D kepemilikan, segel bos, menang/kalah | di `main` | selesai, digabung `41066c1` (cabangnya: EditMode 79, PlayMode 297 lulus) |
-| A medan, NavMesh, adegan `Jatim.unity` | `unity-medan-peta` | satu commit besar (tanah 38 daerah, laut, Suramadu, NavMesh bertahap), uji belum dilaporkan, BELUM digabung |
-| B kamera, minimap Jatim, info daerah | `unity-medan-kamera` | satu commit, uji EditMode logika murni, BELUM digabung |
-| C penghuni AI 37 daerah | `unity-medan-penghuni` | WIP (TataLetak, ResepTingkat, RekamDaerah, PenjagaDaerah, TugasPulang; uji belum dijalankan penuh), BELUM digabung |
-| E sumber daya | `unity-medan-sumber` | satu commit + catatan "hasil uji penuh" di `docs/status-unity/medan-sumber.md`, BELUM digabung |
+| A medan, NavMesh, adegan `Jatim.unity` | di `main` | selesai, digabung `51e9934` (EditMode 84 lulus, PlayMode 308 lulus; 2 dilewati); catatan `docs/status-unity/integrasi-medan.md` |
+| B kamera, minimap Jatim, info daerah | di `main` | selesai, digabung `3ff4fda` (+ perbaikan `PetaPenuh` pada sudut miring); EditMode 115 lulus, PlayMode 340 lulus, 3 dilewati |
+| C penghuni AI 37 daerah | di `main` | digabung `e118e06`; uji lulus penuh sesudah uji lama disesuaikan (`3b09971`); kinerja ±1.270 entitas belum diukur |
+| E sumber daya | di `main` | selesai, digabung `c216485` (+ `fc599dc`); EditMode 104 lulus, PlayMode 325 lulus |
 | G tampilan medan (selimut daerah, LOD, shader) | belum dimulai | menunggu A |
 | F uji, integrasi, pensiun layar kampanye, tangkapan layar, benchmark | belum dimulai | terakhir |
 
