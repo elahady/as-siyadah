@@ -1,44 +1,68 @@
 using System;
 using System.Collections.Generic;
+using AsSiyadah.Dialog;
 using AsSiyadah.Inti;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace AsSiyadah.Kampanye
 {
     /// <summary>
-    /// Menggambar peta kampanye 38 kabupaten/kota Jawa Timur dengan uGUI (satu Graphic berisi isian, garis batas, dan penanda kota kecil)
+    /// Menggambar peta kampanye 38 kabupaten/kota Jawa Timur dengan uGUI (satu Graphic berisi isian, garis tepi menyala, dan penanda)
     /// dan menerima klik pada daerah. Rect Transform-nya adalah ruang peta (kiri panel); skala dan tengah ikut ukuran rect, jadi kanvas
     /// ultra lebar (Expand) tetap rapi. Pivot (0, 0): koordinat lokal dihitung dari kiri bawah. Nama daerah adalah anak Text (tidak menerima klik).
+    /// Latar (grid, bingkai) digambar <see cref="LatarKampanye"/>; Graphic ini transparan di luar daerah.
     ///
-    /// Isian menurut status: milikmu (merah), bisa diserang (kuning jingga), terkunci (abu-abu kebiruan); daerah terpilih lebih terang
-    /// dan bergaris putih tebal. Label: nama di dalam daerah bila muat; kota kecil (enklaf) diberi penanda titik dan namanya ditaruh di
-    /// sampingnya. Label ditata serakus: yang terpilih dan yang besar dulu, yang bertumpuk dengan label lebih penting disembunyikan.
+    /// Gaya hologram: milikmu biru bertepi cyan menyala, bisa diserang amber bertepi amber menyala, terkunci abu-abu pudar tanpa pendar.
+    /// Daerah terpilih lebih terang dan bergaris putih tebal; daerah di bawah kursor sedikit lebih terang. Penanda: segitiga bahaya di daerah
+    /// yang bisa diserang (merah untuk bos), bidik di daerah terpilih, pin markas di Lamongan; kota kecil (enklaf) diberi titik dan namanya
+    /// ditaruh di sampingnya. Label ditata serakus: yang terpilih dan yang besar dulu, yang bertumpuk dengan label lebih penting disembunyikan.
     /// </summary>
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class GambarPeta : MaskableGraphic, IPointerClickHandler
     {
-        public static readonly Color WarnaLatar = new Color(0.1f, 0.2f, 0.32f);
-        public static readonly Color WarnaKuasa = new Color(0.8f, 0.14f, 0.12f);
-        public static readonly Color WarnaGaris = new Color(0.93f, 0.89f, 0.75f);
-        public static readonly Color WarnaSerang = new Color(0.93f, 0.7f, 0.2f);
-        public static readonly Color WarnaTerkunci = new Color(0.3f, 0.35f, 0.41f);
-        private static readonly Color WarnaBatas = new Color(0.07f, 0.1f, 0.14f);
-        private static readonly Color WarnaPantai = new Color(0.62f, 0.72f, 0.8f);
+        public static readonly Color WarnaKuasa = new Color(0.05f, 0.36f, 0.6f);
+        public static readonly Color WarnaSerang = new Color(0.5f, 0.3f, 0.03f);
+        public static readonly Color WarnaTerkunci = new Color(0.16f, 0.21f, 0.28f);
+        public static readonly Color TepiKuasa = new Color(0.2f, 0.86f, 1f);
+        public static readonly Color TepiSerang = new Color(1f, 0.66f, 0.1f);
+        public static readonly Color TepiTerkunci = new Color(0.4f, 0.48f, 0.58f);
+        public static readonly Color WarnaBos = new Color(1f, 0.26f, 0.3f);
+        private static readonly Color TeksTerkunci = new Color(0.72f, 0.79f, 0.86f);
 
         /// <summary>Daerah yang disorot (garis putih tebal).</summary>
         public string DaerahPilihan = "";
+        /// <summary>Daerah di bawah kursor (sedikit lebih terang); diperbarui sendiri saat mouse bergerak.</summary>
+        public string DaerahSorot
+        {
+            get => _sorot;
+            set { if (_sorot != value) { _sorot = value ?? ""; SetVerticesDirty(); } }
+        }
         /// <summary>Dipanggil saat pemain mengklik sebuah daerah (kunci daerah).</summary>
         public Action<string> SaatKlik;
 
         private const float HurufMin = 9f;
         private const float HurufRujukan = 20f;
 
+        private enum JenisPenanda { Bidik, Bahaya, Markas, Titik }
+
+        private struct Penanda
+        {
+            public string Kunci;
+            public JenisPenanda Jenis;
+            public Vector2 Pos;   // dari kiri atas ruang peta
+            public float Ukuran;
+        }
+
         private readonly Dictionary<string, Text> _nama = new Dictionary<string, Text>();
         private readonly Dictionary<string, Text> _sub = new Dictionary<string, Text>();
         private readonly Dictionary<string, Rect> _rectLabel = new Dictionary<string, Rect>();
         private readonly Dictionary<string, float> _lebarRujukan = new Dictionary<string, float>();
+        private readonly List<Penanda> _penanda = new List<Penanda>();
+        private string _sorot = "";
+        private Vector2 _posTetikusTerakhir = new Vector2(float.NaN, float.NaN);
 
         protected override void Awake()
         {
@@ -46,6 +70,25 @@ namespace AsSiyadah.Kampanye
             if (GetComponent<CanvasRenderer>() == null) gameObject.AddComponent<CanvasRenderer>();
             base.Awake();
             raycastTarget = true;
+        }
+
+        private void Update()
+        {
+            var tetikus = Mouse.current;
+            if (tetikus == null) return;
+            var pos = tetikus.position.ReadValue();
+            if (pos == _posTetikusTerakhir) return;   // hanya saat mouse bergerak (nilai yang diatur kode tidak ditimpa)
+            _posTetikusTerakhir = pos;
+            var kanvas = GetComponentInParent<Canvas>();
+            Camera kamera = kanvas != null && kanvas.renderMode != RenderMode.ScreenSpaceOverlay ? kanvas.worldCamera : null;
+            string baru = "";
+            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(rectTransform, pos, kamera, out var lokal))
+            {
+                var ukuran = rectTransform.rect.size;
+                if (lokal.x >= 0f && lokal.y >= 0f && lokal.x <= ukuran.x && lokal.y <= ukuran.y)
+                    baru = GeometriPeta.DaerahDi(new Vector2(lokal.x, ukuran.y - lokal.y), ukuran);
+            }
+            DaerahSorot = baru;
         }
 
         // ------------------------------------------------------------------ status dan nama
@@ -72,12 +115,16 @@ namespace AsSiyadah.Kampanye
             return n;
         }
 
-        private static Color WarnaIsian(string kunci, bool terpilih)
+        private static Color Isian(int status) => status == 0 ? WarnaKuasa : status == 1 ? WarnaSerang : WarnaTerkunci;
+        private static Color Tepi(int status) => status == 0 ? TepiKuasa : status == 1 ? TepiSerang : TepiTerkunci;
+
+        private static Color WarnaIsian(string kunci, bool terpilih, bool sorot)
         {
             int status = Status(kunci);
-            Color dasar = status == 0 ? WarnaKuasa : status == 1 ? WarnaSerang : WarnaTerkunci;
-            if (Data.Daerah.CobaAmbil(kunci, out var d)) dasar = Color.Lerp(dasar, d.Warna, status == 2 ? 0.06f : 0.1f);
-            if (terpilih) dasar = Color.Lerp(dasar, Color.white, 0.28f);
+            var dasar = Isian(status);
+            dasar.a = status == 2 ? 0.92f : 0.82f;
+            if (terpilih) dasar = Color.Lerp(dasar, Tepi(status), 0.34f);
+            else if (sorot) dasar = Color.Lerp(dasar, Tepi(status), 0.18f);
             return dasar;
         }
 
@@ -90,21 +137,24 @@ namespace AsSiyadah.Kampanye
         {
             foreach (var k in GeometriPeta.Kunci)
             {
-                _nama[k] = BuatTeks("Nama_" + k, NamaLabel(k));
-                _sub[k] = BuatTeks("Keadaan_" + k, "");
+                _nama[k] = BuatTeks("Nama_" + k, NamaLabel(k).ToUpperInvariant(), true);
+                _sub[k] = BuatTeks("Keadaan_" + k, "", false);
             }
             Segarkan();
         }
 
-        private Text BuatTeks(string nama, string isi)
+        private Text BuatTeks(string nama, string isi, bool tebal)
         {
             var t = UiBantu.Label(rectTransform, nama, 18);
             t.text = isi;
             t.alignment = TextAnchor.MiddleCenter;
+            if (tebal) t.fontStyle = FontStyle.Bold;
             t.rectTransform.anchorMin = Vector2.zero;
             t.rectTransform.anchorMax = Vector2.zero;
             t.rectTransform.pivot = new Vector2(0.5f, 0.5f);
             t.rectTransform.sizeDelta = new Vector2(100, 24);
+            var garis = t.GetComponent<Outline>();
+            if (garis != null) garis.effectColor = new Color(0.02f, 0.04f, 0.09f, 0.9f);
             t.enabled = false;
             return t;
         }
@@ -112,13 +162,20 @@ namespace AsSiyadah.Kampanye
         /// <summary>Rect label yang tampil sekarang (koordinat lokal ruang peta dari kiri atas, y ke bawah); false bila label itu disembunyikan.</summary>
         public bool CobaRectLabel(string kunci, out Rect rect) => _rectLabel.TryGetValue(kunci, out rect);
 
+        /// <summary>Jenis penanda yang tampil di sebuah daerah ("" bila tak ada): "bidik", "bahaya", "markas", "titik". Untuk uji.</summary>
+        public string JenisPenandaDi(string kunci)
+        {
+            foreach (var p in _penanda) if (p.Kunci == kunci) return p.Jenis.ToString().ToLowerInvariant();
+            return "";
+        }
+
         private float LebarRujukan(Text t)
         {
             if (!_lebarRujukan.TryGetValue(t.text, out float w))
             {
                 t.fontSize = (int)HurufRujukan;
                 w = t.preferredWidth;
-                if (w <= 1f) w = 0.55f * HurufRujukan * t.text.Length;
+                if (w <= 1f) w = 0.6f * HurufRujukan * t.text.Length;
                 _lebarRujukan[t.text] = w;
             }
             return w;
@@ -146,9 +203,11 @@ namespace AsSiyadah.Kampanye
             if (_nama.Count == 0 || ukuran.x <= 0f || ukuran.y <= 0f) return;
             GeometriPeta.Transformasi(ukuran, out float skala, out Vector2 geser);
             _rectLabel.Clear();
+            _penanda.Clear();
             var terpakai = new List<Rect>();
-            float hurufMaks = Mathf.Clamp(skala * 38f, 11f, 30f);
-            float hurufKota = Mathf.Clamp(skala * 22f, HurufMin, 13f);
+            float hurufMaks = Mathf.Clamp(skala * 36f, 11f, 28f);
+            float hurufKota = Mathf.Clamp(skala * 21f, HurufMin, 13f);
+            float ukuranTanda = Mathf.Clamp(skala * 30f, 12f, 24f);
 
             var urut = new List<string>(GeometriPeta.Kunci);
             urut.Sort((a, b) =>
@@ -163,9 +222,11 @@ namespace AsSiyadah.Kampanye
             {
                 var t = _nama[k];
                 var sub = _sub[k];
-                string teks = NamaLabel(k);
+                string teks = NamaLabel(k).ToUpperInvariant();
                 if (t.text != teks) t.text = teks;
                 bool terpilih = k == DaerahPilihan;
+                int status = Status(k);
+                t.color = status == 2 ? TeksTerkunci : Color.white;
                 sub.enabled = false;
                 t.enabled = false;
                 var pusat = KeLayar(GeometriPeta.Pusat(k), skala, geser);   // dari kiri atas
@@ -177,6 +238,7 @@ namespace AsSiyadah.Kampanye
                 float huruf = 0f;
                 Rect rect = default;
                 bool ada = false;
+                bool didalam = false;
                 if (!kecil)
                 {
                     // Di dalam daerah, di titik terdalam, bila muat.
@@ -185,7 +247,7 @@ namespace AsSiyadah.Kampanye
                     {
                         float w = rujukan * h / HurufRujukan + 4f;
                         var r = new Rect(pusat.x - w * 0.5f, pusat.y - h * 0.6f, w, h * 1.2f);
-                        if (DalamRuang(r, ukuran) && (terpilih || !Tabrak(terpakai, r))) { huruf = h; rect = r; ada = true; }
+                        if (DalamRuang(r, ukuran) && (terpilih || !Tabrak(terpakai, r))) { huruf = h; rect = r; ada = true; didalam = true; }
                     }
                 }
                 if (!ada)
@@ -205,19 +267,39 @@ namespace AsSiyadah.Kampanye
                         if (DalamRuang(r, ukuran) && !Tabrak(terpakai, r)) { huruf = h; rect = r; ada = true; break; }
                     if (!ada && terpilih) { huruf = h; rect = calon[0]; ada = true; }
                 }
+                // Penanda: di atas label bila label di dalam daerah dan ruangnya cukup; di pusat bila label di luar daerah.
+                if (!kecil)
+                {
+                    bool bos = Data.Daerah.CobaAmbil(k, out var dd) && dd.PunyaSyarat;
+                    JenisPenanda? jenis = terpilih ? JenisPenanda.Bidik
+                        : (status == 1 || (bos && status == 2)) ? JenisPenanda.Bahaya
+                        : (k == PenyambungDaerah.Awal && status == 0) ? JenisPenanda.Markas
+                        : (JenisPenanda?)null;
+                    if (jenis.HasValue)
+                    {
+                        float besar = ukuranTanda * (jenis == JenisPenanda.Bidik ? 1.05f : 0.9f);
+                        if (ada && didalam)
+                        {
+                            float butuh = huruf * 0.6f + besar * 1.45f;
+                            if (jariPx >= butuh) _penanda.Add(new Penanda { Kunci = k, Jenis = jenis.Value, Pos = new Vector2(pusat.x, rect.yMin - besar * 0.8f), Ukuran = besar });
+                        }
+                        else if (jariPx >= besar * 0.9f)
+                            _penanda.Add(new Penanda { Kunci = k, Jenis = jenis.Value, Pos = pusat, Ukuran = besar });
+                    }
+                }
                 if (!ada) continue;
 
                 terpakai.Add(rect);
                 _rectLabel[k] = rect;
                 t.enabled = true;
                 t.fontSize = Mathf.RoundToInt(huruf);
-                t.fontStyle = terpilih ? FontStyle.Bold : FontStyle.Normal;
                 t.rectTransform.sizeDelta = rect.size;
                 t.rectTransform.anchoredPosition = new Vector2(rect.center.x, ukuran.y - rect.center.y);
                 if (terpilih)
                 {
                     sub.enabled = true;
-                    sub.fontSize = Mathf.Max(9, Mathf.RoundToInt(huruf * 0.8f));
+                    sub.color = Tepi(status);
+                    sub.fontSize = Mathf.Max(9, Mathf.RoundToInt(huruf * 0.7f));
                     sub.rectTransform.sizeDelta = new Vector2(Mathf.Max(80f, rect.width), sub.fontSize * 1.3f);
                     sub.rectTransform.anchoredPosition = new Vector2(rect.center.x, ukuran.y - (rect.yMax + sub.fontSize * 0.7f));
                 }
@@ -243,76 +325,80 @@ namespace AsSiyadah.Kampanye
             vh.Clear();
             var ukuran = rectTransform.rect.size;
             if (ukuran.x <= 0f || ukuran.y <= 0f) return;
-            Kotak(vh, Vector2.zero, ukuran, WarnaLatar);
             GeometriPeta.Transformasi(ukuran, out float skala, out Vector2 geser);
 
-            foreach (var k in GeometriPeta.Kunci)
+            // Urutan gambar: terkunci, bisa diserang, milikmu (yang menyala di atas), lalu sorotan; yang terpilih paling akhir.
+            var urut = new List<string>(GeometriPeta.Kunci);
+            urut.Sort((a, b) =>
             {
-                var warna = WarnaIsian(k, k == DaerahPilihan);
+                int ra = a == DaerahPilihan ? 4 : a == _sorot ? 3 : 2 - Status(a);
+                int rb = b == DaerahPilihan ? 4 : b == _sorot ? 3 : 2 - Status(b);
+                // status: 2 (terkunci) lebih dulu = peringkat 0; 0 (milik) = peringkat 2
+                return ra.CompareTo(rb);
+            });
+
+            foreach (var k in urut)
+            {
+                var warna = WarnaIsian(k, k == DaerahPilihan, k == _sorot);
                 var titik = GeometriPeta.Titik[k];
                 int awal = vh.currentVertCount;
                 foreach (var p in titik) vh.AddVert(KeLokal(p, skala, geser, ukuran), warna, Vector2.zero);
                 var tri = GeometriPeta.Segitiga[k];
                 for (int i = 0; i + 2 < tri.Length; i += 3) vh.AddTriangle(awal + tri[i], awal + tri[i + 1], awal + tri[i + 2]);
             }
-            foreach (var r in GeometriPeta.Ruas)
-                Ruas(vh, KeLokal(r.A, skala, geser, ukuran), KeLokal(r.B, skala, geser, ukuran), r.Pantai ? WarnaPantai : WarnaBatas, r.Pantai ? 1.6f : 1.3f);
 
-            if (GeometriPeta.Cincin.TryGetValue(DaerahPilihan ?? "", out var sorot))
-                foreach (var cincin in sorot)
-                    for (int i = 0; i < cincin.Length; i++)
-                        Ruas(vh, KeLokal(cincin[i], skala, geser, ukuran), KeLokal(cincin[(i + 1) % cincin.Length], skala, geser, ukuran), Color.white, 3.4f);
+            var lokal = new List<Vector2>();
+            foreach (var k in urut)
+            {
+                int status = Status(k);
+                bool terpilih = k == DaerahPilihan, sorot = k == _sorot;
+                var tepi = Tepi(status);
+                float jariPx = GeometriPeta.Jari(k) * skala;
+                float pendar = Mathf.Clamp(jariPx * 0.8f, 4f, 12f);
+                foreach (var cincin in GeometriPeta.Cincin[k])
+                {
+                    lokal.Clear();
+                    foreach (var p in cincin) lokal.Add(KeLokal(p, skala, geser, ukuran));
+                    if (status < 2 || terpilih)
+                        PelukisUi.Pita(vh, lokal, true, pendar * (terpilih ? 1.5f : 1f), PelukisUi.Alfa(terpilih ? Color.Lerp(tepi, Color.white, 0.5f) : tepi, terpilih ? 0.55f : 0.32f), PelukisUi.Alfa(tepi, 0f));
+                    var inti = terpilih ? Color.white : sorot ? Color.Lerp(tepi, Color.white, 0.45f) : status == 2 ? PelukisUi.Alfa(tepi, 0.75f) : tepi;
+                    PelukisUi.Pita(vh, lokal, true, terpilih ? 3.4f : sorot ? 2.6f : status == 2 ? 1.4f : 2f, inti, inti);
+                }
+            }
 
-            // Penanda titik untuk kota kecil, supaya tetap kelihatan dan bisa dibidik.
+            // Kota kecil (enklaf): titik supaya tetap kelihatan dan bisa dibidik.
             foreach (var k in GeometriPeta.Kunci)
             {
                 if (!KotaKecil(k, skala)) continue;
+                int status = Status(k);
                 var c = KeLokal(GeometriPeta.Pusat(k), skala, geser, ukuran);
-                Lingkaran(vh, c, 5.6f, k == DaerahPilihan ? Color.white : WarnaBatas);
-                Lingkaran(vh, c, 3.8f, WarnaIsian(k, k == DaerahPilihan));
+                bool terpilih = k == DaerahPilihan;
+                PelukisUi.Lingkaran(vh, c, 6.2f, terpilih ? Color.white : new Color(0.03f, 0.05f, 0.1f, 1f));
+                PelukisUi.Lingkaran(vh, c, 4.3f, Color.Lerp(Isian(status), Tepi(status), 0.55f));
+                if (terpilih) PelukisUi.Cincin(vh, c, 10f, 1.6f, PelukisUi.Alfa(Color.white, 0.9f));
             }
-        }
 
-        private static void Kotak(VertexHelper vh, Vector2 min, Vector2 maks, Color warna)
-        {
-            int i = vh.currentVertCount;
-            vh.AddVert(new Vector2(min.x, min.y), warna, Vector2.zero);
-            vh.AddVert(new Vector2(min.x, maks.y), warna, Vector2.zero);
-            vh.AddVert(new Vector2(maks.x, maks.y), warna, Vector2.zero);
-            vh.AddVert(new Vector2(maks.x, min.y), warna, Vector2.zero);
-            vh.AddTriangle(i, i + 1, i + 2);
-            vh.AddTriangle(i, i + 2, i + 3);
-        }
-
-        /// <summary>Satu ruas garis tebal: persegi panjang yang diperpanjang separuh tebal di tiap ujung supaya sudut tertutup (warna buram, tidak menebal di sambungan).</summary>
-        private static void Ruas(VertexHelper vh, Vector2 a, Vector2 b, Color warna, float tebal)
-        {
-            var arah = b - a;
-            if (arah.sqrMagnitude < 1e-6f) return;
-            arah.Normalize();
-            float separuh = tebal * 0.5f;
-            var n = new Vector2(-arah.y, arah.x) * separuh;
-            var m = arah * separuh;
-            int k = vh.currentVertCount;
-            vh.AddVert(a - m + n, warna, Vector2.zero);
-            vh.AddVert(a - m - n, warna, Vector2.zero);
-            vh.AddVert(b + m - n, warna, Vector2.zero);
-            vh.AddVert(b + m + n, warna, Vector2.zero);
-            vh.AddTriangle(k, k + 1, k + 2);
-            vh.AddTriangle(k, k + 2, k + 3);
-        }
-
-        private static void Lingkaran(VertexHelper vh, Vector2 pusat, float jari, Color warna)
-        {
-            const int Sisi = 14;
-            int k = vh.currentVertCount;
-            vh.AddVert(pusat, warna, Vector2.zero);
-            for (int i = 0; i < Sisi; i++)
+            // Penanda: bidik, segitiga bahaya, pin markas.
+            foreach (var p in _penanda)
             {
-                float sudut = i * Mathf.PI * 2f / Sisi;
-                vh.AddVert(pusat + new Vector2(Mathf.Cos(sudut), Mathf.Sin(sudut)) * jari, warna, Vector2.zero);
+                var c = new Vector2(p.Pos.x, ukuran.y - p.Pos.y);
+                int status = Status(p.Kunci);
+                switch (p.Jenis)
+                {
+                    case JenisPenanda.Bidik:
+                        PelukisUi.Bidik(vh, c, p.Ukuran * 0.5f, 1.7f, status == 0 ? TepiKuasa : status == 1 ? new Color(1f, 0.82f, 0.4f) : Color.white);
+                        break;
+                    case JenisPenanda.Bahaya:
+                        bool bos = Data.Daerah.CobaAmbil(p.Kunci, out var d) && d.PunyaSyarat;
+                        var segi = bos ? WarnaBos : TepiSerang;
+                        PelukisUi.SegitigaBahaya(vh, c, p.Ukuran * 1.15f, PelukisUi.Alfa(segi, status == 2 ? 0.55f : 1f), new Color(0.06f, 0.05f, 0.04f, 1f));
+                        break;
+                    case JenisPenanda.Markas:
+                        PelukisUi.Cincin(vh, c, p.Ukuran * 0.42f, 1.8f, TepiKuasa);
+                        PelukisUi.Lingkaran(vh, c, p.Ukuran * 0.18f, TepiKuasa, 10);
+                        break;
+                }
             }
-            for (int i = 0; i < Sisi; i++) vh.AddTriangle(k, k + 1 + i, k + 1 + (i + 1) % Sisi);
         }
 
         public void OnPointerClick(PointerEventData e)
