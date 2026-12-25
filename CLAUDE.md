@@ -48,8 +48,8 @@ Urutan gabung ke `main`: A -> C -> E -> B -> G -> F (P0 dan D sudah). Tiap gabun
 
 | Paket | Cabang | Keadaan |
 |---|---|---|
-| UI-1 fondasi `GayaFuturistik` (sprite bingkai kode, font, ikon potongan referensi) + HUD + menu jeda | `unity-ui-gaya` | fondasi sudah di-commit (`9285145`); HUD (`Hud.cs`, `PanelBangun.cs`, `MenuJeda.cs`, `Utama.cs`) hanya WIP dan **sempat galat kompilasi saat dihentikan**; BELUM digabung |
-| UI-2 peta kampanye + `DialogHasil`/`DialogKonfirmasi` | `unity-ui-layar` | satu commit + WIP, BELUM digabung; perlu `git merge origin/unity-ui-gaya` untuk memakai fondasi; tangkapan layar belum diperiksa |
+| UI-1 fondasi `GayaFuturistik` (sprite bingkai kode, font, ikon potongan referensi) + HUD + menu jeda | `unity-ui-gaya` | **di `main`** (gabung `65cae90`, bingkai minimap Jatim tersambung `4ac694e`); rincian `docs/status-unity/integrasi-ui.md` |
+| UI-2 peta kampanye + `DialogHasil`/`DialogKonfirmasi` | `unity-ui-layar` | **di `main`** (gabung `2bdbf33`); `DialogHasil` sudah dipasang ke `LayarAkhir` (`0da84bf`); rincian `docs/status-unity/integrasi-ui.md` |
 
 Sisa UI: pasang `DialogHasil` ke `Tempur/LayarAkhir.cs` (paket D; uji PlayMode mencari anak `LayarAkhir/MainLagi` dan teks "JAWA TIMUR DIKUASAI", "KALAH", "Waktu: ", "Unit hilang: ", "Daerah dikuasai: " -> ubah bersamaan), bingkai minimap bergaya (isi minimap = paket B), tangkapan layar 1600x900/2560x1080/1000x640 dan dibandingkan dengan referensi. Hindari bentrok: `Hud.cs`/`HudGrafik.cs` disentuh UI-1 dan B (B hanya berkas baru + `BuatMinimapJatim`).
 
