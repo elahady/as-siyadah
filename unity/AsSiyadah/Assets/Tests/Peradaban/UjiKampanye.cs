@@ -88,7 +88,8 @@ namespace AsSiyadah.Tests
             foreach (var kunci in Data.Daerah.Kunci)
                 foreach (var t in Data.Daerah[kunci].Tetangga)
                 {
-                    if ((kunci == "bangkalan" && t == "surabaya") || (kunci == "surabaya" && t == "bangkalan")) continue;   // Suramadu, bukan batas darat
+                    // Jembatan Suramadu: bertetangga lewat selat, tanpa garis batas darat.
+                    if ((kunci == "bangkalan" && t == "surabaya") || (kunci == "surabaya" && t == "bangkalan")) continue;
                     Assert.Greater(UjiPetaJatim.PanjangBatas(kunci, t), 4f, kunci + " dan " + t + " berbatasan di peta");
                 }
         }
@@ -264,7 +265,7 @@ namespace AsSiyadah.Tests
             StringAssert.Contains("Status: bisa diserang", rincian);
             Assert.IsTrue(peta.TombolSerang.interactable);
             Assert.AreEqual("tuban", peta.GambarDaerah.DaerahPilihan);
-            Assert.AreEqual(Data.Daerah.Jumlah * 2, peta.GambarDaerah.GetComponentsInChildren<Text>().Length, "nama dan keterangan tiap daerah");
+            Assert.AreEqual(2 * GeometriPeta.Kunci.Count, peta.GambarDaerah.GetComponentsInChildren<Text>().Length, "nama dan keterangan tiap daerah di peta");
             Assert.IsFalse(peta.Dialog.activeSelf);
             Assert.AreEqual("serang", peta.GambarDaerah.transform.Find("Keadaan_tuban").GetComponent<Text>().text);
             Assert.AreEqual("milikmu", peta.GambarDaerah.transform.Find("Keadaan_lamongan").GetComponent<Text>().text);

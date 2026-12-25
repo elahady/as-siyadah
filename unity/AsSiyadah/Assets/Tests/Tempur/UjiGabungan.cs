@@ -237,7 +237,8 @@ namespace AsSiyadah.Tests
         [UnityTest, Timeout(1800000)]
         public IEnumerator PertempuranUtuh_SemuaModul_PemainDiam_LawanMembangunMenyerangDanMenang()
         {
-            _h = HarnaPertempuran.Mulai(modeUji: false, "gresik");
+            // Tingkat 2 seperti Gresik sebelum peta 38 daerah (sekarang Gresik tingkat 1): pada tingkat 1 lawan penuh-modul belum menambah warga dalam 900 detik.
+            _h = HarnaPertempuran.Mulai(modeUji: false, DaerahUji.DenganTingkat(2));
             yield return null;
             _lawan = Dunia.AmbilModul("lawan") as LawanModul;
             Assert.IsNotNull(_lawan);
