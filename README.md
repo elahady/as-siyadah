@@ -19,7 +19,7 @@ Polanya terinspirasi dari Age of Empires IV. Nama, gambar, bangunan, peta, suara
 ### Pola permainan
 
 - Kumpulkan bahan, bangun markas, latih pasukan, serang musuh.
-- Naik zaman dengan membangun bangunan bersejarah (*landmark*).
+- Satu zaman saja (masa kini versi alternatif), tanpa naik level. *Landmark* adalah bangunan khas dengan bonus. Pedang tetap berguna karena gangguan elektronik. Lihat [docs/KEPUTUSAN-DESAIN.md](docs/KEPUTUSAN-DESAIN.md) (kode lama masih memakai empat zaman dan belum disesuaikan).
 - Pasukan bisa berdiri di atas tembok.
 - Tiap peradaban punya cara main yang berbeda.
 
@@ -93,5 +93,5 @@ Progres permainan (*save*) tersimpan di masing-masing komputer.
 ## Belum diputuskan
 
 - Daftar peradaban tiap daerah dan ciri khasnya.
-- Arti "zaman" dan *landmark* di latar modern.
+- Pedang sebagai pasukan inti atau pasukan khas daerah (arti "zaman" dan *landmark* sudah diputuskan, lihat docs/KEPUTUSAN-DESAIN.md).
 - Sumber model 3D.

@@ -2,6 +2,8 @@
 
 Baca [README.md](README.md) dulu: kesepakatan game dan tahapannya ada di sana.
 
+**Keputusan desain 25 Desember 2026 ada di [docs/KEPUTUSAN-DESAIN.md](docs/KEPUTUSAN-DESAIN.md)** (satu zaman saja tanpa naik level; pedang berguna karena gangguan elektronik; progres jangka panjang dari konten per daerah). Itu mengalahkan README dan kode lama bila bertentangan (kode masih memakai empat zaman).
+
 ## Cara kerja yang diminta pemilik
 
 - Balas dalam bahasa Indonesia.
