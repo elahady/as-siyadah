@@ -60,7 +60,7 @@ namespace AsSiyadah.Inti
         {
             _akarDarat = new GameObject("Darat").transform;
             _akarDarat.SetParent(_visual, false);
-            var bahan = PembangunTanah.Bahan;
+            var bahan = BahanMedan.Tanah;   // shader TanahJatim (paket G); cadangan: bahan model biasa
             foreach (var k in GeometriPeta.Kunci)
             {
                 var go = new GameObject("Darat_" + k);
@@ -71,8 +71,8 @@ namespace AsSiyadah.Inti
                 mr.shadowCastingMode = ShadowCastingMode.Off;
                 _renderDarat[k] = mr;
             }
-            Pasang("Laut", PembangunTanah.MeshLaut(), bahan);
-            _jembatanVisual = Pasang("Suramadu", PembangunTanah.MeshJembatan(), bahan);
+            Pasang("Laut", PembangunTanah.MeshLaut(), BahanMedan.Laut);
+            _jembatanVisual = Pasang("Suramadu", PembangunTanah.MeshJembatan(), PembangunTanah.Bahan);
             _jembatanVisual.SetActive(_jembatanTerbuka);
         }
 

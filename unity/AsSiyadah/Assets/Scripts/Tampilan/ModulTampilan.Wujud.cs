@@ -31,6 +31,8 @@ namespace AsSiyadah.Tampilan
             public bool Prefab;
             public Material[][] Asli;
             public bool Berlapis;
+            /// <summary>Tingkat rincian jauh (LOD, medan Jatim): renderer mati, animasi dilewati.</summary>
+            public bool Jauh;
         }
 
         /// <summary>Wujud (model terpasang) milik entitas, atau null; untuk uji.</summary>
@@ -47,6 +49,7 @@ namespace AsSiyadah.Tampilan
             if (e == null || _peta.ContainsKey(e.GetHashCode())) return;
             if (e is Unit u) HiasUnit(u);
             else if (e is Bangunan b) HiasBangunan(b);
+            AturRincianAwal(e);
         }
 
         private static void BuangBentukLama(Transform induk, params string[] kecuali)
