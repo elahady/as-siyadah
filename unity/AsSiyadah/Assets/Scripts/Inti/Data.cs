@@ -165,14 +165,13 @@ namespace AsSiyadah.Inti
 
         public const int PopMaks = 100;
 
-        /// <summary>Bonus = kunci pengubah di Tim (pengali); komoditas berlaku selama daerahnya dikuasai.</summary>
-        public static readonly Katalog<DataDaerah> Daerah = new Katalog<DataDaerah>()
-            .Tambah("lamongan", new DataDaerah { Kunci = "lamongan", Nama = "Lamongan", Komoditas = "Lele dan bandeng", Cerita = "Joko Tingkir", Bonus = F(("latih", 1.25f)), Warna = new Color(0.1f, 0.55f, 0.3f), Tetangga = new[] { "tuban", "gresik", "bojonegoro", "jombang", "mojokerto" }, Minyak = 0, Tingkat = 0, Bekal = B(), Khas = new DataKhas { Nama = "Tambak Lele", Info = "Tambak menghasilkan pangan terus-menerus." } })
-            .Tambah("tuban", new DataDaerah { Kunci = "tuban", Nama = "Tuban", Komoditas = "Siwalan", Cerita = "Ranggalawe", Bonus = F(("pulih", 2.0f)), Warna = new Color(0.15f, 0.35f, 0.75f), Tetangga = new[] { "lamongan", "bojonegoro" }, Minyak = 600, Tingkat = 1, Bekal = B(("pangan", 100), ("kayu", 50)), Khas = new DataKhas { Nama = "Amuk Ranggalawe", Info = "Begitu bangunannya rusak parah, serangan naik 30%." } })
-            .Tambah("gresik", new DataDaerah { Kunci = "gresik", Nama = "Gresik", Komoditas = "Semen", Cerita = "Nyai Ageng Pinatih", Bonus = F(("hp_bangunan", 1.3f)), Warna = new Color(0.75f, 0.65f, 0.15f), Tetangga = new[] { "lamongan", "mojokerto" }, Minyak = 600, Tingkat = 2, Bekal = B(("batu", 150), ("emas", 50)), Khas = new DataKhas { Nama = "Bandar Dagang", Info = "Pelabuhan dagang menghasilkan emas terus-menerus." } })
-            .Tambah("bojonegoro", new DataDaerah { Kunci = "bojonegoro", Nama = "Bojonegoro", Komoditas = "Jati", Cerita = "Angling Dharma", Bonus = F(("biaya_bangunan", 0.8f)), Warna = new Color(0.5f, 0.3f, 0.12f), Tetangga = new[] { "lamongan", "tuban", "jombang" }, Minyak = 2000, Tingkat = 3, Bekal = B(("kayu", 150), ("minyak", 100)), Khas = new DataKhas { Nama = "Aji Angling Dharma", Info = "Pasukan memulihkan diri perlahan." } })
-            .Tambah("jombang", new DataDaerah { Kunci = "jombang", Nama = "Jombang", Komoditas = "Tebu", Cerita = "Kebo Kicak", Bonus = F(("biaya_minyak", 0.75f)), Warna = new Color(0.35f, 0.65f, 0.2f), Tetangga = new[] { "lamongan", "bojonegoro", "mojokerto" }, Minyak = 800, Tingkat = 4, Bekal = B(("pangan", 200)), Khas = new DataKhas { Nama = "Seruduk Kebo Kicak", Info = "Pasukan lebih cepat dan lebih tahan." } })
-            .Tambah("mojokerto", new DataDaerah { Kunci = "mojokerto", Nama = "Mojokerto", Komoditas = "Cor kuningan", Cerita = "Majapahit dan Gajah Mada", Bonus = F(("serang", 1.2f)), Warna = new Color(0.7f, 0.15f, 0.1f), Tetangga = new[] { "lamongan", "gresik", "jombang" }, Minyak = 1000, Tingkat = 5, Bekal = B(("emas", 200)), Khas = new DataKhas { Nama = "Sumpah Palapa", Info = "Pasukan Bhayangkara datang berkala." }, Syarat = new[] { "tuban", "gresik", "bojonegoro", "jombang" } });
+        /// <summary>
+        /// 38 kabupaten/kota Jawa Timur. Isi per daerah dari <see cref="IsiDaerahJatim"/>; Tetangga, Tingkat, dan Syarat dihitung
+        /// <see cref="PenyambungDaerah"/> dari graf <see cref="TetanggaJatim"/> (lihat dokumen itu untuk rumus dan urutan: "lamongan" pertama).
+        /// Bonus = kunci pengubah di Tim (pengali); komoditas berlaku selama daerahnya dikuasai.
+        /// Data salah (graf tak terhubung, kunci tak dikenal) melempar InvalidOperationException saat <c>Data</c> pertama dipakai.
+        /// </summary>
+        public static readonly Katalog<DataDaerah> Daerah = PenyambungDaerah.Sambung(IsiDaerahJatim.Buat(), TetanggaJatim.Daftar);
     }
 
     /// <summary>

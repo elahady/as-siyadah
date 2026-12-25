@@ -55,16 +55,21 @@ namespace AsSiyadah.Tests
             Assert.IsTrue(ProgresKampanye.BisaDiserang("gresik"));
             Assert.IsFalse(ProgresKampanye.BisaDiserang("lamongan"), "daerah sendiri tidak bisa diserang");
             Assert.IsFalse(ProgresKampanye.BisaDiserang("mojokerto"), "Mojokerto terkunci di awal");
+            Assert.IsFalse(ProgresKampanye.BisaDiserang("surabaya"), "belum berbatasan dengan wilayahmu");
             Sesi.Dikuasai = new List<string> { "lamongan", "tuban", "gresik", "bojonegoro" };
-            Assert.IsFalse(ProgresKampanye.BisaDiserang("mojokerto"), "tiga daerah belum cukup");
-            Sesi.Dikuasai = new List<string> { "lamongan", "tuban", "gresik", "bojonegoro", "jombang" };
-            Assert.IsTrue(ProgresKampanye.BisaDiserang("mojokerto"), "Mojokerto terbuka setelah empat daerah");
+            Assert.IsFalse(ProgresKampanye.BisaDiserang("mojokerto"), "empat daerah belum cukup");
+            // Semua daerah lain (syarat bos) dikuasai: bos terbuka.
+            var semua = new List<string>(Data.Daerah["mojokerto"].Syarat);
+            Sesi.Dikuasai = semua;
+            Assert.IsTrue(ProgresKampanye.BisaDiserang("mojokerto"), "Mojokerto terbuka setelah semua syarat dikuasai");
+            semua.Remove("tuban");
+            Assert.IsFalse(ProgresKampanye.BisaDiserang("mojokerto"), "kurang satu syarat: tetap terkunci");
         }
 
         [Test]
         public void HarusBerbatasanDenganWilayahYangDikuasai()
         {
-            // Lamongan berbatasan dengan semua daerah lain, jadi selama ia dikuasai yang bukan terkunci selalu bisa diserang.
+            // Tetangga langsung Lamongan selalu bisa diserang selama ia dikuasai (kecuali bos terkunci); daerah jauh hanya bila berbatasan.
             Sesi.Dikuasai = new List<string> { "lamongan", "tuban" };
             Assert.IsTrue(ProgresKampanye.BisaDiserang("bojonegoro"));
             foreach (var kunci in Data.Daerah.Kunci)
@@ -235,19 +240,28 @@ namespace AsSiyadah.Tests
             yield return null;
             Assert.IsNotNull(ui.Find("PetaDaerah"));
             Assert.IsNotNull(ui.Find("PanelDaerah"));
-            Assert.AreEqual("tuban", peta.DaerahPilihan, "daerah pertama yang bisa diserang");
-            Assert.AreEqual("Tuban", peta.TeksNama.text);
-            Assert.AreEqual("Jawa Timur: 1 dari 6 daerah", peta.TeksJudul.text);
+            string awal = ProgresKampanye.DaerahTerdekat();
+            Assert.AreEqual(awal, peta.DaerahPilihan, "daerah terdekat dari Lamongan yang bisa diserang");
+            Assert.AreEqual(1, Data.Daerah[awal].Tingkat);
+            Assert.IsTrue(ProgresKampanye.BisaDiserang(awal));
+            Assert.AreEqual(Data.Daerah[awal].Nama, peta.TeksNama.text);
+            Assert.AreEqual("Jawa Timur: 1 dari 38 daerah", peta.TeksJudul.text);
+            peta.Pilih("tuban");
+            var d = Data.Daerah["tuban"];
             var rincian = peta.TeksRincian.text;
-            StringAssert.Contains("Komoditas: Siwalan", rincian);
-            StringAssert.Contains("Bonus komoditas: laju pulih +100%", rincian);
-            StringAssert.Contains("Kisah: Ranggalawe", rincian);
-            StringAssert.Contains("Ciri khas: Amuk Ranggalawe. Begitu bangunannya rusak parah, serangan naik 30%.", rincian);
-            StringAssert.Contains("Bekal bila dikuasai: 100 pangan, 50 kayu", rincian);
-            StringAssert.Contains("Status: bisa diserang (tingkat 1)", rincian);
+            StringAssert.Contains("Komoditas: " + d.Komoditas, rincian);
+            StringAssert.Contains("Bonus komoditas: " + ProgresKampanye.TeksBonus(d.Bonus), rincian);
+            StringAssert.Contains("Kisah: " + d.Cerita, rincian);
+            StringAssert.Contains("Ciri khas: " + d.Khas.Nama + ". " + d.Khas.Info, rincian);
+            if (d.Bekal.Count > 0) StringAssert.Contains("Bekal bila dikuasai: ", rincian);
+            StringAssert.Contains("Tingkat lawan: 1 dari 7", rincian);
+            StringAssert.Contains("Bertetangga: ", rincian);
+            StringAssert.Contains("Lamongan (milikmu)", rincian);
+            StringAssert.Contains("Bojonegoro (serang)", rincian);
+            StringAssert.Contains("Status: bisa diserang", rincian);
             Assert.IsTrue(peta.TombolSerang.interactable);
             Assert.AreEqual("tuban", peta.GambarDaerah.DaerahPilihan);
-            Assert.AreEqual(2 * GeometriPeta.Kunci.Count, peta.GambarDaerah.GetComponentsInChildren<Text>().Length, "nama dan keterangan tiap daerah di peta");
+            Assert.AreEqual(Data.Daerah.Jumlah * 2, peta.GambarDaerah.GetComponentsInChildren<Text>().Length, "nama dan keterangan tiap daerah");
             Assert.IsFalse(peta.Dialog.activeSelf);
             Assert.AreEqual("serang", peta.GambarDaerah.transform.Find("Keadaan_tuban").GetComponent<Text>().text);
             Assert.AreEqual("milikmu", peta.GambarDaerah.transform.Find("Keadaan_lamongan").GetComponent<Text>().text);
@@ -263,7 +277,8 @@ namespace AsSiyadah.Tests
             StringAssert.Contains("Status: terkunci. Kuasai dulu semua daerah lain di Jawa Timur.", peta.TeksRincian.text);
             Assert.IsFalse(peta.TombolSerang.interactable);
             peta.Pilih("jombang");
-            StringAssert.Contains("Status: bisa diserang (tingkat 4)", peta.TeksRincian.text);
+            StringAssert.Contains("Status: bisa diserang", peta.TeksRincian.text);
+            StringAssert.Contains("Tingkat lawan: 1 dari 7", peta.TeksRincian.text);
             Assert.IsTrue(peta.TombolSerang.interactable, "Lamongan berbatasan dengan Jombang");
             peta.Pilih("lamongan");
             StringAssert.Contains("Status: sudah dikuasai", peta.TeksRincian.text);
@@ -271,6 +286,37 @@ namespace AsSiyadah.Tests
             StringAssert.DoesNotContain("Bekal", peta.TeksRincian.text, "Lamongan tanpa bekal");
             peta.Pilih("gresik");
             Assert.IsTrue(peta.TombolSerang.interactable);
+        }
+
+        [UnityTest]
+        public IEnumerator RincianPanjangDiareaGulirTerpotongDanTidakMenimpaTombol()
+        {
+            var peta = BangunPeta(out _);
+            yield return null;
+            Assert.IsNotNull(peta.GulirRincian, "rincian ada di area gulir");
+            Assert.AreSame(peta.TeksRincian.rectTransform, peta.GulirRincian.content);
+            Assert.IsNotNull(peta.GulirRincian.GetComponent<RectMask2D>(), "isi dipotong di area gulir, tidak menimpa tombol");
+            Assert.IsTrue(peta.GulirRincian.vertical && !peta.GulirRincian.horizontal);
+            Assert.IsNotNull(peta.TeksRincian.GetComponent<ContentSizeFitter>(), "tinggi teks mengikuti isi");
+            // Daerah dengan tetangga terbanyak: rincian paling panjang; harus tetap terbaca (bisa digulir ke bawah).
+            string terpadat = "lamongan";
+            foreach (var kv in Data.Daerah) if (kv.Value.Tetangga.Count > Data.Daerah[terpadat].Tetangga.Count) terpadat = kv.Key;
+            peta.Pilih(terpadat);
+            Canvas.ForceUpdateCanvases();
+            LayoutRebuilder.ForceRebuildLayoutImmediate(peta.TeksRincian.rectTransform);
+            float isi = peta.TeksRincian.rectTransform.rect.height;
+            float jendela = ((RectTransform)peta.GulirRincian.transform).rect.height;
+            Assert.Greater(isi, 0f);
+            Assert.Greater(jendela, 100f, "area gulir punya tinggi");
+            Assert.AreEqual(0f, peta.TeksRincian.rectTransform.anchoredPosition.y, 0.01f, "rincian baru mulai dari atas");
+            if (isi > jendela)
+            {
+                peta.GulirRincian.verticalNormalizedPosition = 0f;
+                Assert.Greater(peta.TeksRincian.rectTransform.anchoredPosition.y, 0f, "bisa digulir ke bawah");
+                peta.Pilih("lamongan");
+                Assert.AreEqual(0f, peta.TeksRincian.rectTransform.anchoredPosition.y, 0.01f, "pilih daerah lain: kembali ke atas");
+            }
+            Debug.Log("[UjiKampanye] rincian " + terpadat + ": tinggi isi " + isi + ", jendela " + jendela);
         }
 
         [UnityTest]
@@ -314,7 +360,7 @@ namespace AsSiyadah.Tests
             var peta = BangunPeta(out _);   // Bangun memuat progres
             yield return null;
             CollectionAssert.AreEqual(new[] { "lamongan", "tuban", "gresik" }, Sesi.Dikuasai, "progres dimuat saat layar dibuka");
-            Assert.AreEqual("Jawa Timur: 3 dari 6 daerah", peta.TeksJudul.text);
+            Assert.AreEqual("Jawa Timur: 3 dari 38 daerah", peta.TeksJudul.text);
             peta.TombolUlang.onClick.Invoke();
             Assert.IsTrue(peta.Dialog.activeSelf, "ada pertanyaan dulu");
             StringAssert.Contains("Hapus progres kampanye dan mulai dari Lamongan saja?", peta.Dialog.GetComponentInChildren<Text>().text);
@@ -328,8 +374,8 @@ namespace AsSiyadah.Tests
             peta.Dialog.transform.Find("Kotak/Ya").GetComponent<Button>().onClick.Invoke();
             Assert.IsFalse(peta.Dialog.activeSelf);
             CollectionAssert.AreEqual(new[] { "lamongan" }, Sesi.Dikuasai);
-            Assert.AreEqual("tuban", peta.DaerahPilihan);
-            Assert.AreEqual("Jawa Timur: 1 dari 6 daerah", peta.TeksJudul.text);
+            Assert.AreEqual(ProgresKampanye.DaerahTerdekat(), peta.DaerahPilihan, "daerah terdekat yang bisa diserang");
+            Assert.AreEqual("Jawa Timur: 1 dari 38 daerah", peta.TeksJudul.text);
             Sesi.Dikuasai = new List<string> { "lamongan", "gresik" };
             ProgresKampanye.Muat();
             CollectionAssert.AreEqual(new[] { "lamongan" }, Sesi.Dikuasai, "tersimpan ke berkas");
@@ -355,23 +401,24 @@ namespace AsSiyadah.Tests
             Time.captureFramerate = 60;
             yield return SceneManager.LoadSceneAsync(Sesi.AdeganKampanye);
             yield return PermainanUji.Bingkai(3);
+            string sasaran = ProgresKampanye.DaerahTerdekat();   // daerah terpilih awal
             var serang = GameObject.Find("TombolSerang");
             Assert.IsNotNull(serang, "layar kampanye dari adegan Kampanye.unity");
             Assert.IsTrue(serang.GetComponent<Button>().interactable);
-            serang.GetComponent<Button>().onClick.Invoke();   // Tuban (daerah pertama yang bisa diserang)
+            serang.GetComponent<Button>().onClick.Invoke();   // daerah terdekat yang bisa diserang
             yield return null;
             yield return PermainanUji.Bingkai(10);
             Assert.IsNotNull(Utama.Saat, "adegan pertempuran terbangun");
             var dunia = Utama.Saat.Dunia;
-            Assert.AreEqual("Tuban", dunia.Musuh.Nama);
+            Assert.AreEqual(Data.Daerah[sasaran].Nama, dunia.Musuh.Nama);
             var per = dunia.AmbilModul("peradaban");
             Assert.IsNotNull(per, "modul peradaban ikut terpasang otomatis");
             Assert.IsTrue(dunia.Pemain.Teknologi.Contains("khas_lamongan"));
-            Assert.IsTrue(dunia.Musuh.Teknologi.Contains("khas_tuban"));
+            Assert.IsTrue(dunia.Musuh.Teknologi.Contains("khas_" + sasaran));
             Assert.IsNotNull(PermainanPeradaban.CariAnak(Utama.Saat.UiAkar, "BarisZaman"));
 
             dunia.Akhiri(true);
-            Assert.Contains("tuban", Sesi.Dikuasai);
+            Assert.Contains(sasaran, Sesi.Dikuasai);
             var kembali = Utama.Saat.UiAkar.Find("TombolKembaliKePeta");
             Assert.IsNotNull(kembali);
             kembali.GetComponent<Button>().onClick.Invoke();
@@ -380,7 +427,7 @@ namespace AsSiyadah.Tests
             Assert.IsNull(Utama.Saat, "kembali ke adegan kampanye");
             var rincian = GameObject.Find("Rincian").GetComponent<Text>().text;
             Assert.IsNotNull(GameObject.Find("PetaDaerah"));
-            Assert.AreEqual("milikmu", GameObject.Find("Keadaan_tuban").GetComponent<Text>().text, "Tuban kini dikuasai di peta");
+            Assert.AreEqual("milikmu", GameObject.Find("Keadaan_" + sasaran).GetComponent<Text>().text, sasaran + " kini dikuasai di peta");
             StringAssert.Contains("Status: bisa diserang", rincian, "daerah terpilih berikutnya bisa diserang");
             Assert.IsTrue(File.Exists(_berkas), "progres tersimpan di berkas uji");
         }

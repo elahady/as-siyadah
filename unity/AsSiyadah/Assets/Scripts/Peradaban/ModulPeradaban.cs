@@ -18,7 +18,9 @@ namespace AsSiyadah.Peradaban
     public sealed partial class ModulPeradaban : Modul, IPeradaban
     {
         public const float BatasRusak = 0.5f;     // Amuk Ranggalawe: darah bangunan di bawah porsi ini
-        public const float JedaPalapa = 90f;
+        public const float JedaPalapa = 90f;      // ciri khas "pasukan": dua prajurit tangguh tiap selang ini
+        public const float BatasLajuKhas = 5f;    // laju satu bahan dari semua ciri khas bahan yang dijumlahkan (per detik)
+        public const float BatasPulihKhas = 4f;   // pulih unit dari semua ciri khas "pulih" yang dijumlahkan (hp per detik)
         public const float JedaPahlawan = 60f;    // Roziq kembali sesudah gugur
         public const float JarakAura = 8f;
         public const float AuraPulih = 2f;        // darah per detik di sekitar Roziq
@@ -180,17 +182,60 @@ namespace AsSiyadah.Peradaban
             }
         }
 
-        /// <summary>Termasuk ciri khas daerah ("khas_&lt;daerah&gt;").</summary>
+        /// <summary>
+        /// Termasuk ciri khas daerah ("khas_&lt;daerah&gt;"); perilakunya ditentukan <c>Data.Daerah[daerah].Khas.Jenis</c>, bukan nama daerah.
+        /// Aturan penumpukan (satu tim boleh punya banyak ciri khas): "pangan/emas/kayu/batu" dijumlahkan (batas <see cref="BatasLajuKhas"/> per bahan),
+        /// "pulih" dijumlahkan (batas <see cref="BatasPulihKhas"/>), "amuk", "pasukan", dan "perkuat" hanya berlaku sekali
+        /// berapa pun daerah yang memilikinya.
+        /// </summary>
         public void BeriTeknologi(Tim tim, string nama)
         {
             if (tim.Teknologi.Contains(nama)) return;
+            bool perkuatPertama = CobaKhas(nama, out var khas) && khas.Jenis == "perkuat" && !PunyaJenisKhas(tim, "perkuat");
             tim.Teknologi.Add(nama);
             if (Data.Riset.CobaAmbil(nama, out var r)) BeriBonus(tim, r.Bonus);
-            if (nama == "khas_jombang")
+            if (perkuatPertama)
                 foreach (var u in Dunia.DaftarUnit)
                     if (u.Tim == tim) Perkuat(u);
             tim.PancarkanBerubah();
         }
+
+        // ------------------------------------------------------------------ ciri khas daerah
+
+        private static Dictionary<string, DataKhas> _khasTeknologi;
+
+        /// <summary>"khas_&lt;daerah&gt;" -> ciri khas daerah itu. Isinya acuan (bukan salinan): jenis dan nilai dibaca tiap dipakai.</summary>
+        private static bool CobaKhas(string teknologi, out DataKhas khas)
+        {
+            khas = null;
+            if (!teknologi.StartsWith("khas_", StringComparison.Ordinal)) return false;
+            if (_khasTeknologi == null)
+            {
+                var peta = new Dictionary<string, DataKhas>();
+                foreach (var kv in Data.Daerah) peta["khas_" + kv.Key] = kv.Value.Khas;
+                _khasTeknologi = peta;
+            }
+            return _khasTeknologi.TryGetValue(teknologi, out khas);
+        }
+
+        /// <summary>Tim punya setidaknya satu ciri khas daerah dengan jenis itu.</summary>
+        public bool PunyaJenisKhas(Tim tim, string jenis)
+        {
+            foreach (var nama in tim.Teknologi)
+                if (CobaKhas(nama, out var k) && k.Jenis == jenis) return true;
+            return false;
+        }
+
+        /// <summary>Jumlah Nilai semua ciri khas dengan jenis itu (tanpa batas atas).</summary>
+        public float JumlahNilaiKhas(Tim tim, string jenis)
+        {
+            float jumlah = 0f;
+            foreach (var nama in tim.Teknologi)
+                if (CobaKhas(nama, out var k) && k.Jenis == jenis) jumlah += k.Nilai;
+            return jumlah;
+        }
+
+        private static bool JenisBahan(string jenis) => jenis == "pangan" || jenis == "emas" || jenis == "kayu" || jenis == "batu";
 
         /// <summary>Detik tersisa sebelum rudal berikutnya boleh diluncurkan.</summary>
         public float JedaNuklir(Tim tim) => _jedaNuklir.TryGetValue(tim.Id, out var j) ? j : 0f;
@@ -250,8 +295,12 @@ namespace AsSiyadah.Peradaban
         private void JalankanHasil(Tim t, float dt)
         {
             _laju.Clear();
-            if (t.Teknologi.Contains("khas_lamongan")) _laju["pangan"] = 0.5f;
-            if (t.Teknologi.Contains("khas_gresik")) _laju["emas"] = 1.0f;
+            foreach (var nama in t.Teknologi)
+            {
+                if (!CobaKhas(nama, out var khas) || !JenisBahan(khas.Jenis)) continue;
+                float lama = _laju.TryGetValue(khas.Jenis, out var l) ? l : 0f;
+                _laju[khas.Jenis] = Mathf.Min(BatasLajuKhas, lama + khas.Nilai);
+            }
             foreach (var nama in t.Teknologi)
                 if (Data.Riset.CobaAmbil(nama, out var r)) TambahLaju(_laju, r.Hasil);
             foreach (var b in Dunia.DaftarBangunan)
@@ -282,7 +331,19 @@ namespace AsSiyadah.Peradaban
 
         private void JalankanKhas(Tim t, float dt)
         {
-            if (t.Teknologi.Contains("khas_tuban") && !_sudahAmuk.Contains(t.Id))
+            bool amuk = false, pasukan = false;
+            float pulih = 0f;
+            foreach (var nama in t.Teknologi)
+            {
+                if (!CobaKhas(nama, out var khas)) continue;
+                switch (khas.Jenis)
+                {
+                    case "amuk": amuk = true; break;
+                    case "pasukan": pasukan = true; break;
+                    case "pulih": pulih += khas.Nilai; break;
+                }
+            }
+            if (amuk && !_sudahAmuk.Contains(t.Id))
             {
                 bool rusak = false;
                 foreach (var b in Dunia.DaftarBangunan)
@@ -294,10 +355,13 @@ namespace AsSiyadah.Peradaban
                     Dunia.KirimPesan("Amuk Ranggalawe! Serangan " + t.Nama + " menguat.");
                 }
             }
-            if (t.Teknologi.Contains("khas_bojonegoro"))
+            if (pulih > 0f)
+            {
+                float laju = Mathf.Min(BatasPulihKhas, pulih);
                 foreach (var u in Dunia.DaftarUnit)
-                    if (u.Tim == t) u.Pulihkan(1.5f * dt);
-            if (t.Teknologi.Contains("khas_mojokerto"))
+                    if (u.Tim == t) u.Pulihkan(laju * dt);
+            }
+            if (pasukan)
             {
                 float waktu = (_waktuPalapa.TryGetValue(t.Id, out var w) ? w : JedaPalapa) - dt;
                 if (waktu <= 0f)
@@ -377,7 +441,7 @@ namespace AsSiyadah.Peradaban
         {
             if (e is Unit unit)
             {
-                if (unit.Tim.Teknologi.Contains("khas_jombang")) Perkuat(unit);
+                if (PunyaJenisKhas(unit.Tim, "perkuat")) Perkuat(unit);
                 return;
             }
             var b = (Bangunan)e;

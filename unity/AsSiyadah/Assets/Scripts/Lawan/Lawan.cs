@@ -21,6 +21,10 @@ namespace AsSiyadah.Lawan
         public const double SeranganMin = 180.0;        // serangan pertama tidak pernah lebih cepat dari ini
         public const float JarakBahaya = 20f;           // unit pemain sedekat ini ke bangunan lawan: dihadang
         public const int BatasGelombang = 25;
+        public const int BatasKoalisi = 6;              // sekutu paling banyak (38 daerah: tanpa batas jadi tidak seimbang)
+        public const int DaerahPerSekutu = 4;           // tiap 4 daerah dikuasai selain Lamongan menambah satu sekutu
+        public const double SelangGelombangMin = 40.0;  // jeda antar gelombang tidak pernah lebih pendek dari ini
+        public const double BatasBonusPasokan = 3.5;    // kelonggaran bahan per detik per jenis (pangan, kayu, emas)
         public const double PasokanCadangan = 0.8;      // bahan per detik per warga bila tidak ada modul ekonomi
 
         /// <summary>Bobot memilih bahan (urutan penting untuk seri: pangan, kayu, emas, batu).</summary>
@@ -28,6 +32,21 @@ namespace AsSiyadah.Lawan
         {
             ("pangan", 4.0), ("kayu", 3.0), ("emas", 2.5), ("batu", 1.0),
         };
+
+        /// <summary>
+        /// Detik permainan sebelum lawan boleh naik ke zaman <paramref name="tujuan"/>: 240 - 15 T, 600 - 40 T, 960 - 60 T.
+        /// Tetap positif sampai tingkat 7 (135, 320, 540 detik). Zaman lain: tak terhingga.
+        /// </summary>
+        public static double AmbangZaman(int tujuan, int tingkat)
+        {
+            switch (tujuan)
+            {
+                case 2: return 240.0 - 15.0 * tingkat;
+                case 3: return 600.0 - 40.0 * tingkat;
+                case 4: return 960.0 - 60.0 * tingkat;
+                default: return double.PositiveInfinity;
+            }
+        }
 
         /// <summary>Naik zaman bila tidak ada modul peradaban: zaman tujuan -> biaya.</summary>
         private static readonly Dictionary<int, Dictionary<string, int>> BiayaZaman = new Dictionary<int, Dictionary<string, int>>
@@ -64,13 +83,48 @@ namespace AsSiyadah.Lawan
         public override void Pasang()
         {
             Tingkat = Data.Daerah[Sesi.DaerahLawan].Tingkat;
-            Koalisi = Math.Max(0, Sesi.Dikuasai.Count - 2);
-            SeranganBerikut = Math.Max(SeranganMin, (330.0 - 25.0 * Tingkat) * Math.Pow(0.95, Koalisi));
+            Koalisi = HitungKoalisi(Sesi.Dikuasai.Count);
+            SeranganBerikut = SeranganPertama(Tingkat, Koalisi);
         }
 
-        public int UkuranGelombang() => Math.Min(BatasGelombang, 3 + Tingkat / 2 + Gelombang * 2 + Koalisi);
+        /// <summary>Detik sampai serangan pertama: (330 - 25 T) * 0,95^K, tidak pernah kurang dari <see cref="SeranganMin"/> (positif untuk semua T sampai 7).</summary>
+        public static double SeranganPertama(int tingkat, int koalisi) => Math.Max(SeranganMin, (330.0 - 25.0 * tingkat) * Math.Pow(0.95, koalisi));
 
-        public double SelangGelombang() => Math.Max(60.0, 130.0 - 10.0 * Tingkat) / (1.0 + 0.15 * Koalisi);
+        /// <summary>
+        /// Sekutu lawan menurut jumlah daerah dikuasai pemain: (n - 1) / 4, paling banyak <see cref="BatasKoalisi"/>.
+        /// 1-4 daerah: 0; 5-8: 1; ... 25 atau lebih: 6. Naik satu per empat daerah, jadi kurvanya halus sampai 38 daerah.
+        /// </summary>
+        public static int HitungKoalisi(int dikuasai) => Math.Min(BatasKoalisi, Math.Max(0, (dikuasai - 1) / DaerahPerSekutu));
+
+        public int UkuranGelombang() => UkuranGelombangUntuk(Tingkat, Gelombang, Koalisi);
+
+        public static int UkuranGelombangUntuk(int tingkat, int gelombang, int koalisi) => Math.Min(BatasGelombang, 3 + tingkat / 2 + gelombang * 2 + koalisi);
+
+        public double SelangGelombang() => SelangGelombangUntuk(Tingkat, Koalisi);
+
+        /// <summary>max(40, max(60, 130 - 10 T) / (1 + 0,15 K)): lantai 60 untuk T >= 7, lantai akhir 40 supaya koalisi besar tak memadatkan gelombang.</summary>
+        public static double SelangGelombangUntuk(int tingkat, int koalisi) => Math.Max(SelangGelombangMin, Math.Max(60.0, 130.0 - 10.0 * tingkat) / (1.0 + 0.15 * koalisi));
+
+        /// <summary>
+        /// Daerah yang bersekutu dengan lawan: belum dikuasai pemain dan bukan sasaran; yang bertetangga dengan sasaran didahulukan,
+        /// lalu yang bertetangga dengan wilayah pemain (urutan tetangga). Daftar baru.
+        /// </summary>
+        public static List<string> DaftarSekutu(string sasaran, IEnumerable<string> dikuasai)
+        {
+            var urut = new List<string>(dikuasai);
+            var milik = new HashSet<string>(urut);
+            var hasil = new List<string>();
+            void Tambah(IEnumerable<string> calon)
+            {
+                foreach (var k in calon)
+                    if (k != sasaran && !milik.Contains(k) && !hasil.Contains(k)) hasil.Add(k);
+            }
+            Tambah(Data.Daerah[sasaran].Tetangga);
+            foreach (var k in urut)
+                if (Data.Daerah.Ada(k)) Tambah(Data.Daerah[k].Tetangga);
+            if (hasil.Count == 0) Tambah(Data.Daerah.Kunci);   // cadangan: wilayah pemain mengepung sasaran, ambil daerah mana pun yang bebas
+            return hasil;
+        }
 
         private void FixedUpdate()
         {
@@ -167,7 +221,7 @@ namespace AsSiyadah.Lawan
         private void Pasokan()
         {
             // Kelonggaran sesuai tingkat kesulitan dan besarnya koalisi.
-            double bonus = (0.3 * Tingkat + 0.4 * Koalisi) * Selang;
+            double bonus = Math.Min(BatasBonusPasokan, 0.3 * Tingkat + 0.4 * Koalisi) * Selang;
             TambahPecahan("pangan", bonus);
             TambahPecahan("kayu", bonus);
             TambahPecahan("emas", bonus);
@@ -380,14 +434,7 @@ namespace AsSiyadah.Lawan
             var t = Pihak;
             _menabung = false;
             int tujuan = t.Zaman + 1;
-            double ambang;
-            switch (tujuan)
-            {
-                case 2: ambang = 240.0 - 15.0 * Tingkat; break;
-                case 3: ambang = 600.0 - 40.0 * Tingkat; break;
-                case 4: ambang = 960.0 - 60.0 * Tingkat; break;
-                default: ambang = double.PositiveInfinity; break;
-            }
+            double ambang = AmbangZaman(tujuan, Tingkat);
             if (Waktu < ambang) return;
             var peradaban = ModulPeradaban;
             if (peradaban != null)
@@ -577,9 +624,7 @@ namespace AsSiyadah.Lawan
                 hasil.Add(Dunia.BuatUnit(jenis, Pihak, new Vector3((i % 6) * 2f - 5f, 0f, -46f + Mathf.Floor(i / 6f) * 2f)));
             }
             var sekutu = new List<string>();
-            foreach (var kv in Data.Daerah)
-                if (kv.Key != Sesi.DaerahLawan && !Sesi.Dikuasai.Contains(kv.Key))
-                    sekutu.Add(kv.Value.Nama);
+            foreach (var k in DaftarSekutu(Sesi.DaerahLawan, Sesi.Dikuasai)) sekutu.Add(Data.Daerah[k].Nama);
             string siapa = sekutu.Count > 0 ? string.Join(" dan ", sekutu.GetRange(0, Math.Min(2, sekutu.Count))) : "Koalisi";
             Dunia.KirimPesan($"{siapa} bersekutu dengan {Pihak.Nama} melawanmu!");
             return hasil;
