@@ -22,6 +22,7 @@ namespace AsSiyadah.Inti
             var go = new GameObject("Layar");
             DontDestroyOnLoad(go);
             _instans = go.AddComponent<Layar>();
+            if (!Application.isBatchMode) MenuJeda.Buat();   // tombol Menu, Esc/F10: Lanjut, Layar penuh, Keluar
 #if !UNITY_EDITOR
             if (!Application.isBatchMode)
             {
