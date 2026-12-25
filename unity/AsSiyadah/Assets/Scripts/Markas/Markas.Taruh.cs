@@ -120,7 +120,17 @@ namespace AsSiyadah.Markas
         {
             string aturan = AturanBangun.Alasan(Dunia, pemilik, jenis);
             if (aturan != "") return aturan;
-            return TempatBoleh(pemilik, jenis, titik) ? "Bahan tidak cukup" : "Tempat terhalang";
+            if (TempatBoleh(pemilik, jenis, titik)) return "Bahan tidak cukup";
+            return DiLuarDaerahMilik(pemilik, jenis, titik) ? "Hanya boleh membangun di daerah milikmu" : "Tempat terhalang";
+        }
+
+        /// <summary>Medan Jatim: alas bangunan jatuh di luar daerah milik tim (untuk pesan gagal taruh).</summary>
+        private bool DiLuarDaerahMilik(Tim pemilik, string jenis, Vector3 titik)
+        {
+            if (!Dunia.Medan || Dunia.Wilayah == null) return false;
+            float ukuran = Data.Bangunan[jenis].Ukuran;
+            var p = Tempel(jenis, titik);
+            return !Dunia.Wilayah.BolehBangunAlas(pemilik, new Rect(p.x - ukuran * 0.5f, p.z - ukuran * 0.5f, ukuran, ukuran));
         }
 
         private Vector3? TitikTanahDari(Vector2 layar)

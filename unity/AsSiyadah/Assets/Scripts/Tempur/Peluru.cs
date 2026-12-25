@@ -46,7 +46,7 @@ namespace AsSiyadah.Tempur
                 transform.position = Vector3.MoveTowards(pos, _tuju, langkah);
                 return;
             }
-            if (masih)
+            if (masih && (_penyerang == null || _penyerang.Tim != _target.Tim))   // sasaran sudah berpindah ke tim penembak (bangunan direbut): batal
             {
                 Entitas asal = _penyerang != null ? _penyerang : null;
                 _tempur.BeriLuka(_target, _luka, asal);

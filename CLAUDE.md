@@ -27,6 +27,34 @@ Tahap 0 sampai 10 (bagian pertama kampanye) sudah di `main` dan lulus semua uji,
 
 **Menu jeda (25 Desember 2026):** `Scripts/Inti/MenuJeda.cs`, dipasang `Layar.Pasang()` (tidak di mode batch): tombol "Menu" kanan atas, Esc atau F10 membuka; isi Lanjut, Ganti layar penuh/jendela, Keluar dari game (`Application.Quit`, di Editor menghentikan Play). Waktu dijeda selama terbuka. Esc yang masih punya pilihan unit/bangunan dipakai membatalkan pilihan dulu, baru Esc berikutnya membuka menu. Build skrip-saja tidak menulis ulang `AsSiyadah.exe` (stub), cek `AsSiyadah_Data/Managed/AsSiyadah.dll`. Uji `UjiMenuJeda` 3/3.
 
+**STATUS 25 DESEMBER 2026 SIANG (lanjutkan dari sini; semua agen dihentikan pemilik, pekerjaan tersimpan di cabang):** dua pekerjaan besar sedang jalan, keduanya BELUM selesai.
+
+*1. Medan Jawa Timur sebagai area main (Tahap 1).* Rencana lengkap: `docs/RENCANA-MEDAN-JATIM.md` (keputusan pemilik di bagian 0); kontrak: `docs/status-unity/medan-kontrak.md`; aturan agen: `docs/ATURAN-KERJA-AGEN.md`. Keputusan pemilik: medan = peta Jatim itu sendiri (38 daerah, bentuk daratan asli, kira-kira 2000x1100 m), awal main satu balai kota + 5 warga + bahan awal di Lamongan, semua 37 markas lawan sudah solid menurut tingkat, daerah lawan TIDAK saling serang (hanya pemain), AI hanya bertahan, balai kota lawan runtuh = daerah direbut (bangunan jadi milik pemain), segel bos (balai Kab. Mojokerto kebal sampai 36 daerah termasuk Lamongan). Arena lama tetap sebagai mode (`Sesi.Mode`).
+
+| Paket | Cabang | Keadaan |
+|---|---|---|
+| P0 kontrak | di `main` | selesai, digabung (EditMode 73/73, PlayMode 281 lulus, 2 dilewati) |
+| D kepemilikan, segel bos, menang/kalah | di `main` | selesai, digabung `41066c1` (cabangnya: EditMode 79, PlayMode 297 lulus) |
+| A medan, NavMesh, adegan `Jatim.unity` | `unity-medan-peta` | satu commit besar (tanah 38 daerah, laut, Suramadu, NavMesh bertahap), uji belum dilaporkan, BELUM digabung |
+| B kamera, minimap Jatim, info daerah | `unity-medan-kamera` | satu commit, uji EditMode logika murni, BELUM digabung |
+| C penghuni AI 37 daerah | `unity-medan-penghuni` | WIP (TataLetak, ResepTingkat, RekamDaerah, PenjagaDaerah, TugasPulang; uji belum dijalankan penuh), BELUM digabung |
+| E sumber daya | `unity-medan-sumber` | satu commit + catatan "hasil uji penuh" di `docs/status-unity/medan-sumber.md`, BELUM digabung |
+| G tampilan medan (selimut daerah, LOD, shader) | belum dimulai | menunggu A |
+| F uji, integrasi, pensiun layar kampanye, tangkapan layar, benchmark | belum dimulai | terakhir |
+
+Urutan gabung ke `main`: A -> C -> E -> B -> G -> F (P0 dan D sudah). Tiap gabung jalankan uji penuh. Risiko yang diketahui: lama perjalanan lintas peta (>5 menit pada 6 m/s), kinerja ±1.270 entitas AI belum terukur (tidur-bangun maks 4 daerah), bake NavMesh besar, keseimbangan jeda menyerah 5 detik dan jarak peringatan segel 30 m belum dimainkan. Pasukan lawan di daerah yang direbut DIBUBARKAN (bukan menjadi milik pemain): menyimpang dari ucapan pemilik "menyerah", tanyakan bila ingin berubah. Layar peta kampanye lama masih dipakai sampai paket F.
+
+*2. UI futuristik seluruh game.* Referensi dari pemilik (dibuat di Gemini) di `docs/referensi-ui/` (+ `CATATAN.md`; ikon bahan PNG belum layak pakai), prompt asal di `docs/PROMPT-UI-FUTURISTIK.md`. Teks UI tetap Indonesia; fitur yang ada di gambar tapi belum ada di game (tab Intelijen/Logistik/Pohon Teknologi, "Combat Requisition") TIDAK dibuat. Font Rajdhani (OFL).
+
+| Paket | Cabang | Keadaan |
+|---|---|---|
+| UI-1 fondasi `GayaFuturistik` (sprite bingkai kode, font, ikon potongan referensi) + HUD + menu jeda | `unity-ui-gaya` | fondasi sudah di-commit (`9285145`); HUD (`Hud.cs`, `PanelBangun.cs`, `MenuJeda.cs`, `Utama.cs`) hanya WIP dan **sempat galat kompilasi saat dihentikan**; BELUM digabung |
+| UI-2 peta kampanye + `DialogHasil`/`DialogKonfirmasi` | `unity-ui-layar` | satu commit + WIP, BELUM digabung; perlu `git merge origin/unity-ui-gaya` untuk memakai fondasi; tangkapan layar belum diperiksa |
+
+Sisa UI: pasang `DialogHasil` ke `Tempur/LayarAkhir.cs` (paket D; uji PlayMode mencari anak `LayarAkhir/MainLagi` dan teks "JAWA TIMUR DIKUASAI", "KALAH", "Waktu: ", "Unit hilang: ", "Daerah dikuasai: " -> ubah bersamaan), bingkai minimap bergaya (isi minimap = paket B), tangkapan layar 1600x900/2560x1080/1000x640 dan dibandingkan dengan referensi. Hindari bentrok: `Hud.cs`/`HudGrafik.cs` disentuh UI-1 dan B (B hanya berkas baru + `BuatMinimapJatim`).
+
+*Lain-lain:* menu jeda (Menu, Esc, F10: Lanjut, Layar penuh, Keluar) sudah di `main` (`Inti/MenuJeda.cs`). `.exe` terakhir dibangun sebelum medan/UI baru (build skrip-saja tidak menulis ulang stub `AsSiyadah.exe`; cek `AsSiyadah_Data/Managed/AsSiyadah.dll`). Belum disetujui pemilik: MSAA 4x + SMAA. Konfirmasi layar penuh `.exe` di monitor 2560x1080 sudah tampak benar di tangkapan layar pemilik. Worktree agen ada di `C:\w\*` hanya di PC ini (akun/PC lain: `git fetch` lalu `git worktree add C:/w/<nama> <cabang>`); `C:\w` boleh dihapus pemilik dengan `git worktree remove`. `.meta` liar `Assets/Models/*` dan `Assets/Settings/UniversalRenderPipelineGlobalSettings.asset` yang berubah sendiri jangan di-commit.
+
 PC kantor: RTX 3050, i5-12400F, RAM 48 GB, Windows 10 64-bit, Godot 4.8 (winget). Di rumah RTX 3060.
 
 ## Arah cerita
