@@ -86,10 +86,13 @@ namespace AsSiyadah
             Kamera.BatasGeser = Peta.BatasKamera;
             if (jatim)
             {
-                // Awal di balai kota Lamongan, layar-atas = utara.
-                Kamera.transform.position = Medan.Pusat(PenyambungDaerah.Awal);
+                // Awal di balai kota Lamongan (atau daerah yang dipilih di peta kampanye), layar-atas = utara.
+                string fokus = Sesi.FokusJatim;
+                Sesi.FokusJatim = "";
+                bool sorot = !string.IsNullOrEmpty(fokus) && Data.Daerah.Ada(fokus);
+                Kamera.transform.position = Medan.Pusat(sorot ? fokus : PenyambungDaerah.Awal);
                 Kamera.Yaw = 180f;
-                Kamera.Jarak = 40f;
+                Kamera.Jarak = sorot ? 120f : 40f;
             }
             else Kamera.transform.position = new Vector3(0f, 0f, Sesi.ModeUji ? 14f : 30f);
 

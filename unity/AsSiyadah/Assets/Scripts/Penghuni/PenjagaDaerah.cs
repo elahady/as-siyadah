@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using AsSiyadah.Inti;
 using UnityEngine;
@@ -27,8 +27,8 @@ namespace AsSiyadah.Penghuni
     [UrutanModul(42, Nama = "penjaga")]
     public sealed class PenjagaDaerah : Modul
     {
-        /// <summary>Daerah aktif (membangun atau bangun) paling banyak sekian bersamaan.</summary>
-        public const int BatasAktif = 4;
+        /// <summary>Daerah aktif (membangun atau bangun) paling banyak sekian bersamaan. Bawaan 4; hanya uji beban yang menaikkannya (kembalikan ke 4 sesudahnya: domain reload mati).</summary>
+        public static int BatasAktif = 4;
         public const int KuotaBuat = 8;
         public const float SelangPemicu = 0.5f;
         public const float SelangJaga = 1f;

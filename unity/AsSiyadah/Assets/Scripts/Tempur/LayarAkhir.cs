@@ -36,7 +36,7 @@ namespace AsSiyadah.Tempur
 
         /// <summary>
         /// Layar akhir medan Jatim: judul, statistik (<see cref="HasilAkhir.Baris"/>), tombol "Main lagi" (<paramref name="ulangi"/>) dan,
-        /// bila <paramref name="kembali"/> tidak null, tombol "Kembali" (Jatim memberi null: tidak ada peta kampanye).
+        /// bila <paramref name="kembali"/> tidak null, tombol "Kembali ke peta" (Jatim memberi <c>Sesi.KeKampanye</c>: peta kampanye = pintasan ke medan Jatim).
         /// </summary>
         public static RectTransform Tampilkan(RectTransform ui, HasilAkhir hasil, Action kembali, Action ulangi)
         {
@@ -45,7 +45,7 @@ namespace AsSiyadah.Tempur
             var baris = new (string Label, string Nilai)[data.Length];
             for (int i = 0; i < data.Length; i++) baris[i] = Huruf(data[i]);
             var tombol = new System.Collections.Generic.List<TombolDialog> { new TombolDialog(NamaMainLagi, "Main lagi", ulangi, true) };
-            if (kembali != null) tombol.Add(new TombolDialog(NamaKembali, "Kembali", kembali));
+            if (kembali != null) tombol.Add(new TombolDialog(NamaKembali, "Kembali ke peta", kembali));
             DialogHasil.Tampilkan(layar, hasil.Menang ? DialogHasil.Tema.Menang : DialogHasil.Tema.Kalah, hasil.Judul,
                 Subjudul(hasil.Menang, hasil), baris, tombol, false);
             return layar;

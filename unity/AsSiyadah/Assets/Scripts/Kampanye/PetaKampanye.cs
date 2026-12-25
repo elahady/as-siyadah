@@ -42,6 +42,8 @@ namespace AsSiyadah.Kampanye
         /// <summary>Area gulir yang membungkus status, tetangga, dan <see cref="TeksRincian"/>.</summary>
         public ScrollRect GulirRincian { get; private set; }
         public Button TombolSerang { get; private set; }
+        /// <summary>Pintasan ke peta permainan Jatim (selalu aktif).</summary>
+        public Button TombolJatim { get; private set; }
         public Button TombolUlang { get; private set; }
         /// <summary>Kotak tanya "Mulai dari awal" (aktif hanya saat ditanyakan).</summary>
         public GameObject Dialog { get; private set; }
@@ -51,6 +53,8 @@ namespace AsSiyadah.Kampanye
 
         /// <summary>Pindah ke pertempuran; uji menggantinya supaya tidak memuat adegan.</summary>
         public Action KePertempuran = Sesi.KePertempuran;
+        /// <summary>Pintasan ke peta permainan Jatim (argumen = daerah terpilih, disorot kamera). Diganti oleh uji.</summary>
+        public Action<string> KeJatim = Sesi.KeJatim;
 
         public void Bangun(Transform akar, RectTransform ui)
         {
@@ -149,6 +153,9 @@ namespace AsSiyadah.Kampanye
             Sesi.DaerahLawan = DaerahPilihan;
             KePertempuran();
         }
+
+        /// <summary>Pintasan: buka peta permainan Jatim (Jatim.unity) dengan kamera di daerah terpilih. Tidak mengubah progres kampanye.</summary>
+        public void BukaPetaJatim() => KeJatim(DaerahPilihan);
 
         /// <summary>Hapus progres lalu pilih daerah terdekat dari Lamongan yang bisa diserang (padanan ConfirmationDialog diterima).</summary>
         public void MulaiUlang()
@@ -331,6 +338,12 @@ namespace AsSiyadah.Kampanye
             rs.offsetMin = new Vector2(22f, 74f); rs.offsetMax = new Vector2(-22f, 142f);
             _teksTombolSerang = TombolSerang.GetComponentInChildren<Text>();
             TombolSerang.onClick.AddListener(Serang);
+
+            TombolJatim = GayaLayar.Tombol(kartu, "TombolJatim", "BUKA DI PETA JATIM", 17, GayaLayar.Ragam.Netral);
+            var rj = (RectTransform)TombolJatim.transform;
+            rj.anchorMin = new Vector2(0, 0); rj.anchorMax = new Vector2(1, 0); rj.pivot = new Vector2(0.5f, 0);
+            rj.offsetMin = new Vector2(22f, 152f); rj.offsetMax = new Vector2(-22f, 204f);
+            TombolJatim.onClick.AddListener(BukaPetaJatim);
 
             TombolUlang = GayaLayar.Tombol(kartu, "TombolUlang", "MULAI DARI AWAL", 16, GayaLayar.Ragam.Netral);
             var ru = (RectTransform)TombolUlang.transform;

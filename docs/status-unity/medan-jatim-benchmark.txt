@@ -1,0 +1,22 @@
+Benchmark S2 medan Jatim (paket F), Editor batch, GPU: NVIDIA GeForce RTX 3060, API: Direct3D12
+Sampel 60 bingkai per skenario setelah pemanasan 20. ms = rata-rata (p95). Tiap sampel = satu bingkai permainan + satu render kamera ke RenderTexture 1600x900 dengan sinkronisasi GPU.
+
+== BatasAktif = 4: 4 daerah terbangun, 138 unit + 135 bangunan = 273 entitas ==
+Fase bangun: 35 bingkai, 88 ms nyata total; bingkai rata-rata 2.50 (4.71), terburuk 6.1 ms
+Memori Unity 491 -> 500 MB (+9); heap terkelola 34 -> 37 MB
+dekat 60 m    | LOD mati  | bingkai 3.43 (6.48) | render+GPU 4.01 (4.43) | total 7.44 ms (~134 FPS) | renderer aktif 570 | unit jauh 0, bangunan jauh 0 | daerah aktif 4
+dekat 60 m    | LOD nyala | bingkai 2.69 (3.27) | render+GPU 3.93 (4.63) | total 6.62 ms (~151 FPS) | renderer aktif 570 | unit jauh 0, bangunan jauh 0 | daerah aktif 4
+sedang 260 m  | LOD mati  | bingkai 3.19 (3.78) | render+GPU 4.53 (5.21) | total 7.72 ms (~130 FPS) | renderer aktif 579 | unit jauh 0, bangunan jauh 0 | daerah aktif 4
+sedang 260 m  | LOD nyala | bingkai 1.61 (1.82) | render+GPU 3.04 (3.17) | total 4.65 ms (~215 FPS) | renderer aktif 285 | unit jauh 71, bangunan jauh 0 | daerah aktif 4
+peta penuh    | LOD mati  | bingkai 3.04 (3.36) | render+GPU 4.13 (4.39) | total 7.17 ms (~140 FPS) | renderer aktif 580 | unit jauh 0, bangunan jauh 0 | daerah aktif 4
+peta penuh    | LOD nyala | bingkai 1.88 (2.57) | render+GPU 3.19 (4.00) | total 5.07 ms (~197 FPS) | renderer aktif 285 | unit jauh 71, bangunan jauh 0 | daerah aktif 4
+
+== BatasAktif = 40: 37 daerah terbangun, 606 unit + 552 bangunan = 1158 entitas ==
+Fase bangun: 145 bingkai, 438 ms nyata total; bingkai rata-rata 3.01 (5.31), terburuk 6.7 ms
+Memori Unity 523 -> 574 MB (+51); heap terkelola 40 -> 45 MB
+dekat 60 m    | LOD mati  | bingkai 4.71 (5.96) | render+GPU 4.60 (5.21) | total 9.31 ms (~107 FPS) | renderer aktif 3326 | unit jauh 0, bangunan jauh 0 | daerah aktif 37
+dekat 60 m    | LOD nyala | bingkai 3.72 (4.12) | render+GPU 4.40 (4.68) | total 8.11 ms (~123 FPS) | renderer aktif 1164 | unit jauh 477, bangunan jauh 137 | daerah aktif 37
+sedang 260 m  | LOD mati  | bingkai 5.84 (6.68) | render+GPU 6.07 (6.56) | total 11.92 ms (~84 FPS) | renderer aktif 3335 | unit jauh 0, bangunan jauh 0 | daerah aktif 37
+sedang 260 m  | LOD nyala | bingkai 3.35 (4.67) | render+GPU 4.17 (4.51) | total 7.53 ms (~133 FPS) | renderer aktif 638 | unit jauh 598, bangunan jauh 168 | daerah aktif 37
+peta penuh    | LOD mati  | bingkai 16.31 (17.41) | render+GPU 19.58 (22.10) | total 35.89 ms (~28 FPS) | renderer aktif 3357 | unit jauh 0, bangunan jauh 0 | daerah aktif 37
+peta penuh    | LOD nyala | bingkai 3.45 (4.68) | render+GPU 4.29 (4.96) | total 7.74 ms (~129 FPS) | renderer aktif 659 | unit jauh 598, bangunan jauh 168 | daerah aktif 37

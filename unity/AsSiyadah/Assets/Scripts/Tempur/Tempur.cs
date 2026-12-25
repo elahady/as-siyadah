@@ -375,7 +375,7 @@ namespace AsSiyadah.Tempur
 
         private void TampilkanAkhir(bool menang)
         {
-            // Medan Jatim: layar akhir dengan statistik; tak ada tombol "Kembali ke peta" (layar kampanye dipensiunkan), hanya "Main lagi".
+            // Medan Jatim: layar akhir dengan statistik; "Main lagi" memuat ulang Jatim, "Kembali ke peta" pulang ke peta kampanye (pintasan dua arah).
             if (Dunia.Medan)
             {
                 var hasil = new HasilAkhir
@@ -386,7 +386,7 @@ namespace AsSiyadah.Tempur
                     DaerahDikuasai = Dunia.Wilayah != null ? Dunia.Wilayah.Jumlah : Sesi.Dikuasai.Count,
                     DaerahTotal = Wilayah.Total,
                 };
-                LayarAkhir.Tampilkan(Ui, hasil, null, UlangiJatim);
+                LayarAkhir.Tampilkan(Ui, hasil, Sesi.KeKampanye, UlangiJatim);
                 return;
             }
             // Ada peta kampanye: modul peradaban yang mengurus tengah layar.

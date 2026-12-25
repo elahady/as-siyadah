@@ -369,7 +369,7 @@ namespace AsSiyadah.Tests
             Assert.IsNotNull(NilaiBaris("WAKTU"), "baris waktu");
             var layar = _p.Utama.UiAkar.Find("LayarAkhir");
             Assert.IsNotNull(layar.Find(LayarAkhir.JalurKotak + "/MainLagi"), "tombol Main lagi");
-            Assert.IsNull(layar.Find(LayarAkhir.JalurKotak + "/Kembali"), "tak ada tombol kembali ke peta di Jatim");
+            Assert.IsNotNull(layar.Find(LayarAkhir.JalurKotak + "/Kembali"), "tombol Kembali ke peta (pintasan peta kampanye)");
             Assert.IsNull(layar.Find("MainLagi"), "tombol lama (tanpa dialog) sudah tak ada");
             Assert.IsNull(_p.Utama.UiAkar.Find("TombolKembaliKePeta"));
         }
