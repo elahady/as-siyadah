@@ -87,7 +87,11 @@ namespace AsSiyadah.Tests
         {
             foreach (var kunci in Data.Daerah.Kunci)
                 foreach (var t in Data.Daerah[kunci].Tetangga)
+                {
+                    // Jembatan Suramadu: bertetangga lewat selat, tanpa garis batas darat.
+                    if ((kunci == "bangkalan" && t == "surabaya") || (kunci == "surabaya" && t == "bangkalan")) continue;
                     Assert.Greater(UjiPetaJatim.PanjangBatas(kunci, t), 4f, kunci + " dan " + t + " berbatasan di peta");
+                }
         }
 
         [Test]
