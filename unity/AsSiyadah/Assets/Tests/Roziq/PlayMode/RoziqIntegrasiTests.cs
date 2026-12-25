@@ -141,7 +141,7 @@ namespace AsSiyadah.Tests.Roziq.PlayMode
 
             h.PerintahJalan(TitikAman(h.transform.position.x + 6f, h.transform.position.z));
             yield return PermainanUji.Bingkai(45);
-            Assert.AreEqual(h.transform.position.x, papan.transform.position.x, 0.05f, "papan mengikuti Roziq");
+            Assert.AreEqual(h.transform.position.x, papan.transform.position.x, 0.2f, "papan mengikuti Roziq (tertinggal paling banyak satu bingkai: 6,5 m/s = 0,11 m)");
             Assert.AreEqual(h.transform.position.y + ModelPrefab.TinggiPapanNama("roziq"), papan.transform.position.y, 0.05f);
         }
 
