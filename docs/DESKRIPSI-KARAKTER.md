@@ -73,7 +73,9 @@ Meriam artileri berlaras panjang pada **kereta beroda dua** dengan **kaki penopa
 Semua digambar tanpa senjata di tangan, tinggi digambar ±1,8 m, pose A. Pahlawan dibedakan lewat pakaian, bukan lewat ukuran.
 
 ### 12. Roziq (tokoh sentral)
-**Perlu masukan pemilik.** Dasar usulan: pria dewasa, **jaket lapangan panjang** berkesan pemimpin di atas rompi pelindung tipis, celana taktis, sepatu bot, **peci hitam atau ikat kepala** (pemilik yang menentukan), sarung tangan kulit. Sebutkan ciri pemilik yang ingin dimunculkan (peci, kacamata, janggut, bentuk badan).
+**Sudah ada lembar acuan dari pemilik: [referensi-karakter/referensi-roziq.jpeg](referensi-karakter/referensi-roziq.jpeg)** (diterima 25 Desember 2026, judul lembar: *Field Leader & System Builder*). Lembar itu yang berlaku; bila uraian ini berbeda, ikuti gambar.
+
+Pria dewasa, **peci hitam berpita biru** (warna tim), **kacamata bulat berbingkai tipis**, kumis dan janggut tipis, badan sedang. **Jaket lapangan panjang selutut** warna zaitun dengan lengan digulung dan **motif tenun di tepi bawah**, di atas kemeja dan rompi pelindung tipis. Celana taktis gelap, sepatu bot cokelat bertali. **Tas selempang** khaki bertutup biru di pinggang kanan berisi gulungan gambar, tali selempang dari bahu kiri. Sabuk dengan kunci pas, tang, dan kantong di kiri, sarung tangan kulit diselipkan di belakang kiri, **gelang manik kayu** di pergelangan kanan. Tanpa senjata. Kesan: pemimpin lapangan sekaligus pembangun sistem.
 
 ### 13. Gajah Mada (Mojokerto)
 Panglima besar. **Seragam komandan** gelap berwibawa, **bahu berpelindung lebar**, **jubah pendek** atau selempang kain tenun merah-putih sebagai aksen (kecil), ikat kepala, sabuk lebar. Postur tegap, dagu terangkat. **Sumpah Palapa** sebagai ciri: simbol kecil di dada.
@@ -101,7 +103,6 @@ Dibuat sendiri-sendiri dengan tampak samping dan atas bila perlu: **pedang** (La
 
 ## Yang perlu diputuskan pemilik
 
-- Ciri Roziq (bagian 12).
 - Pahlawan 13–18: nama dan cerita sudah ada di data, penampilan di atas usulan saya.
 - Pendekar per daerah: sekarang cukup satu lembar dasar.
 - Warga satu sosok saja, atau varian laki-laki dan perempuan.

@@ -142,6 +142,7 @@ Lalu **lihat di game sungguhan** (bukan hanya Blender): buat skrip SceneTree sem
 | Ranggalawe | `referensi-ranggalawe.jpeg` | `ranggalawe.py` | idem | [ranggalawe.md](status-unity/ranggalawe.md); rok baja menyatukan kaki, sirip sarung |
 | Nyai Ageng Pinatih | `referensi-nyai-ageng-pinatih.jpeg` | `nyai_ageng_pinatih.py` | idem | [nyai-ageng-pinatih.md](status-unity/nyai-ageng-pinatih.md); kain panjang, ayunan paha 24 derajat |
 | Angling Dharma | `referensi-angling-dharma.jpeg` | `angling_dharma.py` | idem | [angling-dharma.md](status-unity/angling-dharma.md); jubah menyatu dengan badan |
+| Roziq | `referensi-roziq.jpeg` | `roziq.py` | FBX penuh dan ringan | [roziq.md](status-unity/roziq.md); perbaikan campuran tekstur (EPS), tas ikut Panggul |
 | Kebo Kicak | `referensi-kebo-kicak.jpeg` | `kebo_kicak.py` | idem | [kebo-kicak.md](status-unity/kebo-kicak.md); bahu dan tanduk dibatasi kedalamannya |
 
 Sebelas karakter terakhir dibuat 25 Desember 2026 oleh agen paralel (satu per karakter, berkas terpisah, tanpa git; induk yang meng-commit). Ada **banyak salinan skrip** (`<jenis>.py` dan `siapkan_acuan_<jenis>.py`); penyatuan ke satu skrip umum dengan berkas konfigurasi per karakter (bagian 8) makin mendesak. Kendaraan (Jip, Tank, Meriam) belum dikerjakan.
