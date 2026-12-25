@@ -22,6 +22,8 @@ namespace AsSiyadah.Tampilan
         {
             public string Fbx, FolderTekstur, FolderMaterial, PathController, PathPrefab;
             public string NamaSeragam, NamaPrefab, NamaAtlas;
+            /// <summary>Skala akar prefab (0 = 1). Pahlawan: sama dengan <see cref="Model.ModelUnit.SkalaJenis"/> supaya ukurannya tidak berubah dari model prosedural.</summary>
+            public float Skala;
         }
 
         public const string Fbx = "Assets/Models/Prajurit/prajurit.fbx";
@@ -36,6 +38,13 @@ namespace AsSiyadah.Tampilan
         public const string PathControllerWargaRingan = "Assets/Animation/WargaRinganAnim.controller";
         public const string PathPrefabWarga = "Assets/Resources/Unit/Warga.prefab";
         public const string PathPrefabWargaRingan = "Assets/Prefabs/Warga/WargaRingan.prefab";
+
+        public const string FbxRoziq = "Assets/Models/Roziq/roziq.fbx";
+        public const string FbxRoziqRingan = "Assets/Models/Roziq/roziq-ringan.fbx";
+        public const string PathControllerRoziq = "Assets/Animation/RoziqAnim.controller";
+        public const string PathControllerRoziqRingan = "Assets/Animation/RoziqRinganAnim.controller";
+        public const string PathPrefabRoziq = "Assets/Resources/Unit/Roziq.prefab";
+        public const string PathPrefabRoziqRingan = "Assets/Prefabs/Roziq/RoziqRingan.prefab";
 
         static readonly Jalur JalurPrajurit = new Jalur
         {
@@ -65,6 +74,22 @@ namespace AsSiyadah.Tampilan
             NamaSeragam = "Seragam_Ringan", NamaPrefab = "WargaRingan", NamaAtlas = "WargaRinganAtlas",
         };
 
+        static readonly Jalur JalurRoziq = new Jalur
+        {
+            Fbx = FbxRoziq, FolderTekstur = "Assets/Models/Roziq/Tekstur", FolderMaterial = "Assets/Materials/Roziq",
+            PathController = PathControllerRoziq, PathPrefab = PathPrefabRoziq,
+            NamaSeragam = "Seragam", NamaPrefab = "Roziq", NamaAtlas = "RoziqAtlas",
+            Skala = Model.ModelUnit.SkalaJenis("roziq"),
+        };
+
+        static readonly Jalur JalurRoziqRingan = new Jalur
+        {
+            Fbx = FbxRoziqRingan, FolderTekstur = "Assets/Models/Roziq/TeksturRingan", FolderMaterial = "Assets/Materials/Roziq",
+            PathController = PathControllerRoziqRingan, PathPrefab = PathPrefabRoziqRingan,
+            NamaSeragam = "Seragam_Ringan", NamaPrefab = "RoziqRingan", NamaAtlas = "RoziqRinganAtlas",
+            Skala = Model.ModelUnit.SkalaJenis("roziq"),
+        };
+
         // jalur yang sedang dibangun (diatur oleh Jalankan)
         static Jalur j = JalurPrajurit;
 
@@ -87,6 +112,19 @@ namespace AsSiyadah.Tampilan
 
         /// <summary>Warga model ringan (satu renderer, ±4,8 ribu segitiga): Prefabs/Warga/WargaRingan.prefab.</summary>
         public static string BangunWargaRingan() { return Jalankan(JalurWargaRingan); }
+
+        /// <summary>Roziq (pahlawan pemain) model penuh: Resources/Unit/Roziq.prefab, skala akar sama dengan data ModelUnit.</summary>
+        public static string BangunRoziq() { return Jalankan(JalurRoziq); }
+
+        /// <summary>Roziq model ringan: Prefabs/Roziq/RoziqRingan.prefab.</summary>
+        public static string BangunRoziqRingan() { return Jalankan(JalurRoziqRingan); }
+
+        /// <summary>Titik masuk mode batch untuk Roziq (penuh dan ringan).</summary>
+        public static void BangunRoziqBatch()
+        {
+            Debug.Log("[PembangunAset] Roziq penuh:\n" + BangunRoziq());
+            Debug.Log("[PembangunAset] Roziq ringan:\n" + BangunRoziqRingan());
+        }
 
         /// <summary>Titik masuk mode batch untuk prajurit (penuh dan ringan); hasilnya harus identik dengan aset yang sudah ada.</summary>
         public static void BangunPrajuritBatch()
@@ -319,6 +357,7 @@ namespace AsSiyadah.Tampilan
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(j.Fbx);
             var go = (GameObject)PrefabUtility.InstantiatePrefab(model);
             go.name = j.NamaPrefab;
+            if (j.Skala > 0f) go.transform.localScale = Vector3.one * j.Skala;
             var an = go.GetComponent<Animator>();
             if (an == null) an = go.AddComponent<Animator>();
             an.runtimeAnimatorController = kontrol;
