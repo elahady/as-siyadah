@@ -175,16 +175,19 @@ namespace AsSiyadah.Tests
             CollectionAssert.AreEqual(new[] { true }, hasil, "menang bila unit dan bangunan musuh habis");
             var layar = H.Utama.UiAkar.Find(LayarAkhir.Nama);
             Assert.IsNotNull(layar, "layar akhir tampil");
-            Assert.AreEqual("MENANG", layar.Find("Judul").GetComponent<UnityEngine.UI.Text>().text);
-            Assert.AreEqual("Main lagi", layar.Find("MainLagi").GetComponentInChildren<UnityEngine.UI.Text>().text);
-            Assert.IsNotNull(layar.Find("MainLagi").GetComponent<UnityEngine.UI.Button>());
+            Assert.IsNotNull(layar.Find(LayarAkhir.JalurKotak), "layar akhir memakai DialogHasil");
+            Assert.AreEqual("MENANG", layar.Find(LayarAkhir.JalurKotak + "/Judul").GetComponent<UnityEngine.UI.Text>().text);
+            Assert.AreEqual("[ MAIN LAGI ]", layar.Find(LayarAkhir.JalurKotak + "/MainLagi").GetComponentInChildren<UnityEngine.UI.Text>().text);
+            Assert.IsNotNull(layar.Find(LayarAkhir.JalurKotak + "/MainLagi").GetComponent<UnityEngine.UI.Button>());
+            Assert.AreEqual("WAKTU", layar.Find(LayarAkhir.JalurKotak + "/Tabel/Baris_0/Label").GetComponent<UnityEngine.UI.Text>().text);
+            Assert.AreEqual("UNIT HILANG", layar.Find(LayarAkhir.JalurKotak + "/Tabel/Baris_1/Label").GetComponent<UnityEngine.UI.Text>().text);
 
             Dunia.Berakhir = false;
             Object.DestroyImmediate(layar.gameObject);
             Dunia.BuatUnit("warga", Dunia.Musuh, new Vector3(0, 0, -20));
             BalaiPemain.Kena(99999f);
             CollectionAssert.AreEqual(new[] { true, false }, hasil, "kalah bila unit dan bangunan pemain habis");
-            Assert.AreEqual("KALAH", H.Utama.UiAkar.Find(LayarAkhir.Nama).Find("Judul").GetComponent<UnityEngine.UI.Text>().text);
+            Assert.AreEqual("KALAH", H.Utama.UiAkar.Find(LayarAkhir.Nama).Find(LayarAkhir.JalurKotak + "/Judul").GetComponent<UnityEngine.UI.Text>().text);
         }
 
         // ------------------------------------------------------------ meta untuk modul tampilan

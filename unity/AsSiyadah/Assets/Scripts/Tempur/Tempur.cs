@@ -391,7 +391,7 @@ namespace AsSiyadah.Tempur
             }
             // Ada peta kampanye: modul peradaban yang mengurus tengah layar.
             bool kampanye = !Dunia.Medan && SceneUtility.GetBuildIndexByScenePath("Assets/Scenes/Kampanye.unity") >= 0;
-            LayarAkhir.Buat(Ui, menang, kampanye);
+            LayarAkhir.Buat(Ui, menang, kampanye, new HasilAkhir { Menang = menang, Waktu = Dunia.Waktu, UnitHilang = UnitPemainGugur });
         }
 
         /// <summary>"Main lagi" di Jatim: muat ulang adegan yang sedang berjalan sebagai medan Jatim (<c>Utama</c> membangun dunia baru).</summary>

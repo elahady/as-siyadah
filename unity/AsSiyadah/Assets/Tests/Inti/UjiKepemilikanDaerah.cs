@@ -4,6 +4,7 @@ using AsSiyadah.Inti;
 using AsSiyadah.Kampanye;
 using AsSiyadah.Kontrak;
 using AsSiyadah.Peradaban;
+using AsSiyadah.Tempur;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -72,6 +73,19 @@ namespace AsSiyadah.Tests
             Assert.IsNotNull(layar, "layar akhir tampil");
             foreach (var t in layar.GetComponentsInChildren<Text>())
                 if (t.text.StartsWith(awalan)) return t;
+            return null;
+        }
+
+        /// <summary>Nilai baris statistik pada tabel DialogHasil di layar akhir (label huruf besar), atau null bila barisnya tak ada.</summary>
+        private string NilaiBaris(string label)
+        {
+            var tabel = _p.Utama.UiAkar.Find("LayarAkhir/" + LayarAkhir.JalurKotak + "/Tabel");
+            Assert.IsNotNull(tabel, "tabel statistik di layar akhir");
+            for (int i = 0; i < tabel.childCount; i++)
+            {
+                var baris = tabel.GetChild(i);
+                if (baris.Find("Label").GetComponent<Text>().text == label) return baris.Find("Nilai").GetComponent<Text>().text;
+            }
             return null;
         }
 
@@ -350,13 +364,28 @@ namespace AsSiyadah.Tests
             Assert.IsTrue(AdaPesan("Seluruh Jawa Timur kini milikmu"));
             yield return PermainanUji.Bingkai(2);
             Assert.IsNotNull(CariTeks("JAWA TIMUR DIKUASAI"));
-            Assert.IsNotNull(CariTeks("Daerah dikuasai: 38/38"));
-            Assert.IsNotNull(CariTeks("Unit hilang: 0"));
-            Assert.IsNotNull(CariTeks("Waktu: "));
+            Assert.AreEqual("38/38", NilaiBaris("DAERAH DIKUASAI"));
+            Assert.AreEqual("0", NilaiBaris("UNIT HILANG"));
+            Assert.IsNotNull(NilaiBaris("WAKTU"), "baris waktu");
             var layar = _p.Utama.UiAkar.Find("LayarAkhir");
-            Assert.IsNotNull(layar.Find("MainLagi"), "tombol Main lagi");
-            Assert.IsNull(layar.Find("Kembali"), "tak ada tombol kembali ke peta di Jatim");
+            Assert.IsNotNull(layar.Find(LayarAkhir.JalurKotak + "/MainLagi"), "tombol Main lagi");
+            Assert.IsNull(layar.Find(LayarAkhir.JalurKotak + "/Kembali"), "tak ada tombol kembali ke peta di Jatim");
+            Assert.IsNull(layar.Find("MainLagi"), "tombol lama (tanpa dialog) sudah tak ada");
             Assert.IsNull(_p.Utama.UiAkar.Find("TombolKembaliKePeta"));
+        }
+
+        [UnityTest, Timeout(300000)]
+        public IEnumerator TemaTombolHudTidakMerusakTombolLayarAkhirBergayaSendiri()
+        {
+            // Hud menema semua Button di bawah akar UI; tombol DialogHasil memakai BingkaiSudut (bukan Image) dan harus dibiarkan.
+            yield return Mulai();
+            _d.Akhiri(true);
+            yield return PermainanUji.Bingkai(120);   // beberapa putaran Hud.Tik (galat NRE di sini akan menggagalkan uji)
+            var tombol = _p.Utama.UiAkar.Find("LayarAkhir/" + LayarAkhir.JalurKotak + "/MainLagi");
+            Assert.IsNotNull(tombol);
+            Assert.IsNotNull(tombol.GetComponent<AsSiyadah.Dialog.BingkaiSudut>(), "grafik tombol tetap bingkai bersudut");
+            Assert.IsNull(tombol.GetComponent<Image>(), "tombol tidak diberi Image oleh tema HUD");
+            Assert.IsTrue(tombol.GetComponent<Button>().interactable);
         }
 
         [UnityTest, Timeout(300000)]
@@ -381,8 +410,8 @@ namespace AsSiyadah.Tests
             Assert.AreEqual(false, hasil);
             yield return PermainanUji.Bingkai(2);
             Assert.IsNotNull(CariTeks("KALAH"));
-            Assert.IsNotNull(CariTeks("Unit hilang: " + unitAwal), "semua unit awal pemain gugur");
-            Assert.IsNotNull(CariTeks("Daerah dikuasai: 2/38"));
+            Assert.AreEqual(unitAwal.ToString(), NilaiBaris("UNIT HILANG"), "semua unit awal pemain gugur");
+            Assert.AreEqual("2/38", NilaiBaris("DAERAH DIKUASAI"));
         }
 
         [UnityTest, Timeout(300000)]

@@ -591,15 +591,18 @@ namespace AsSiyadah.Tampilan
 
         /// <summary>
         /// Terapkan gaya tombol ke Button yang sudah ada (Image sebagai targetGraphic; teks anak dipakai untuk warna keadaan).
-        /// Aman dipanggil berulang. Mengembalikan komponen keadaan.
+        /// Aman dipanggil berulang. Mengembalikan komponen keadaan (null bila tombol bergaya sendiri dengan grafik bukan Image).
         /// </summary>
         public static TombolFuturistik TerapkanTombol(Button b, JenisTombol jenis = JenisTombol.Grafit)
         {
             if (b == null) return null;
             var ada = b.GetComponent<TombolFuturistik>();
             if (ada != null) return ada;
-            var gambar = b.targetGraphic as Image;
-            if (gambar == null) gambar = b.GetComponent<Image>();
+            // Tombol bergaya sendiri (grafik bukan Image, mis. BingkaiSudut milik DialogHasil/DialogKonfirmasi): jangan ditimpa
+            // (Graphic kedua tak bisa dipasang di GameObject yang sama).
+            var graf = b.targetGraphic != null ? b.targetGraphic : b.GetComponent<Graphic>();
+            if (graf != null && !(graf is Image)) return null;
+            var gambar = graf as Image;
             if (gambar == null) gambar = b.gameObject.AddComponent<Image>();
             gambar.sprite = SpriteTombol(jenis, Keadaan.Normal);
             gambar.type = Image.Type.Sliced;

@@ -82,6 +82,8 @@ namespace AsSiyadah.Dialog
             float y = 40f;
             var tJudul = GayaLayar.Teks(kotak, "Judul", 68, warna, TextAnchor.MiddleCenter, true);
             tJudul.text = judul;
+            // Judul panjang ("JAWA TIMUR DIKUASAI") mengecil supaya muat satu baris di lebar kotak (perkiraan 0,6 em per huruf kapital).
+            tJudul.fontSize = Mathf.Clamp(Mathf.FloorToInt((Lebar - 60f) / (Mathf.Max(1, judul.Length) * 0.6f)), 28, 68);
             Letak(tJudul.rectTransform, 30f, y, 30f, 86f);
             var garis = tJudul.gameObject.AddComponent<Shadow>();
             garis.effectColor = PelukisUi.Alfa(warna, 0.35f);
@@ -95,19 +97,22 @@ namespace AsSiyadah.Dialog
 
             var tabel = GayaLayar.Anak(kotak, "Tabel");
             Letak(tabel, 36f, y, 36f, Mathf.Max(1f, nBaris * TinggiBaris));
-            var rangka = tabel.gameObject.AddComponent<BingkaiSudut>();
-            rangka.Isi = PelukisUi.Alfa(Color.black, 0.28f);
-            rangka.IsiBawah = PelukisUi.Alfa(Color.black, 0.34f);
-            rangka.Tepi = PelukisUi.Alfa(warna, 0.5f);
-            rangka.TebalTepi = 1.5f;
-            rangka.Pendar = 0f;
-            rangka.Potong = 0f;
-            rangka.Braket = warna;
-            rangka.BraketPanjang = 12f;
-            rangka.BraketTebal = 2f;
-            rangka.BraketJarak = 0f;
-            rangka.AksenAtasLebar = 0f;
-            rangka.Segarkan();
+            if (nBaris > 0)   // tanpa baris statistik, tak ada bingkai tabel kosong
+            {
+                var rangka = tabel.gameObject.AddComponent<BingkaiSudut>();
+                rangka.Isi = PelukisUi.Alfa(Color.black, 0.28f);
+                rangka.IsiBawah = PelukisUi.Alfa(Color.black, 0.34f);
+                rangka.Tepi = PelukisUi.Alfa(warna, 0.5f);
+                rangka.TebalTepi = 1.5f;
+                rangka.Pendar = 0f;
+                rangka.Potong = 0f;
+                rangka.Braket = warna;
+                rangka.BraketPanjang = 12f;
+                rangka.BraketTebal = 2f;
+                rangka.BraketJarak = 0f;
+                rangka.AksenAtasLebar = 0f;
+                rangka.Segarkan();
+            }
             for (int i = 0; i < nBaris; i++)
             {
                 var rb = GayaLayar.Anak(tabel, "Baris_" + i);
