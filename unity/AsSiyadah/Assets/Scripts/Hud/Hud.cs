@@ -28,6 +28,8 @@ namespace AsSiyadah.Tampilan
     {
         /// <summary>Sisi minimap (satuan kanvas).</summary>
         public const float UkuranMinimap = 200f;
+        /// <summary>Lapik bingkai bergaya di sekeliling minimap (label <see cref="InfoDaerah"/> naik sebesar ini).</summary>
+        public const float LapikBingkaiMinimap = 10f;
         private const float JedaSegar = 0.12f;
         private const float JedaPetunjuk = 0.5f;
 
@@ -296,7 +298,7 @@ namespace AsSiyadah.Tampilan
         private void SelarasBingkaiMinimap()
         {
             if (Minimap == null) return;
-            const float lapik = 10f;
+            const float lapik = LapikBingkaiMinimap;
             if (_bingkaiMinimap == null)
             {
                 _bingkaiMinimap = Anak("BingkaiMinimap", Minimap.parent);

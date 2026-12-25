@@ -40,7 +40,7 @@ namespace AsSiyadah.Tampilan
             var rt = teks.rectTransform;
             rt.anchorMin = rt.anchorMax = new Vector2(1, 1);
             rt.pivot = new Vector2(1, 0);
-            rt.anchoredPosition = new Vector2(0, 4);
+            rt.anchoredPosition = new Vector2(0, 4 + Hud.LapikBingkaiMinimap);   // di atas bingkai bergaya
             rt.sizeDelta = new Vector2(360, 24);
             var info = teks.gameObject.AddComponent<InfoDaerah>();
             info.Dunia = dunia;

@@ -377,6 +377,45 @@ namespace AsSiyadah.Tests
             Assert.Less(lbl.yMax, bilah.yMin, "tidak bentrok dengan bilah atas");
         }
 
+        [UnityTest]
+        public IEnumerator BingkaiBergayaMengelilingiMinimapJatimDenganZoom()
+        {
+            // UI-1 (bingkai) + paket B (isi minimap): bingkai membungkus area minimap Jatim, tetap di layar, label daerah di atasnya.
+            yield return MulaiJatim();
+            yield return PermainanUji.Bingkai(3);
+            var hud = HudModul(_p);
+            var akar = (RectTransform)hud.transform;
+            var induk = hud.Minimap.parent;
+            var bingkai = (RectTransform)induk.Find("BingkaiMinimap");
+            var penanda = (RectTransform)induk.Find("PenandaMinimap");
+            Assert.IsNotNull(bingkai, "bingkai minimap");
+            Assert.IsNotNull(penanda, "penanda sudut + tombol zoom");
+            var mini = Tepi(akar, hud.Minimap);
+            var kotak = Tepi(akar, bingkai);
+            Assert.LessOrEqual(kotak.xMin, mini.xMin - Hud.LapikBingkaiMinimap + 0.5f);
+            Assert.GreaterOrEqual(kotak.xMax, mini.xMax + Hud.LapikBingkaiMinimap - 0.5f);
+            Assert.LessOrEqual(kotak.yMin, mini.yMin - Hud.LapikBingkaiMinimap + 0.5f);
+            Assert.GreaterOrEqual(kotak.yMax, mini.yMax + Hud.LapikBingkaiMinimap - 0.5f);
+            Assert.GreaterOrEqual(kotak.xMin, akar.rect.xMin, "bingkai di dalam layar (kiri)");
+            Assert.LessOrEqual(kotak.xMax, akar.rect.xMax, "bingkai di dalam layar (kanan)");
+            Assert.GreaterOrEqual(kotak.yMin, akar.rect.yMin, "bingkai di dalam layar (bawah)");
+            Assert.IsTrue(bingkai.GetComponent<Graphic>().raycastTarget, "bingkai menelan klik di pinggirannya");
+            Assert.Less(bingkai.GetSiblingIndex(), hud.Minimap.GetSiblingIndex(), "bingkai di bawah isi minimap");
+            Assert.Greater(penanda.GetSiblingIndex(), hud.Minimap.GetSiblingIndex(), "penanda dan tombol di atas isi minimap");
+            var info = _p.Utama.UiAkar.GetComponentInChildren<InfoDaerah>(true);
+            var lbl = Tepi(akar, info.Teks.rectTransform);
+            Assert.GreaterOrEqual(lbl.yMin, kotak.yMax - 0.5f, "label daerah di atas bingkai, tak menimpanya");
+            // Tombol zoom (+/-) bekerja pada kamera Jatim.
+            var plus = penanda.Find("ZoomMasuk").GetComponent<Button>();
+            var minus = penanda.Find("ZoomKeluar").GetComponent<Button>();
+            float j0 = _p.Kamera.Jarak;
+            minus.onClick.Invoke();
+            Assert.Greater(_p.Kamera.Jarak, j0, "tombol - menjauhkan kamera");
+            float j1 = _p.Kamera.Jarak;
+            plus.onClick.Invoke();
+            Assert.Less(_p.Kamera.Jarak, j1, "tombol + mendekatkan kamera");
+        }
+
         private static Rect Tepi(RectTransform akar, RectTransform r)
         {
             var sudut = new Vector3[4];
