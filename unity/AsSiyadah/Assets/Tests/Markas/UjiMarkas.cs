@@ -221,6 +221,16 @@ namespace AsSiyadah.Tests
             Assert.IsFalse(_markas.Latih(Cari("barak", tim), "tank"), "tank hanya dari bengkel");
         }
 
+        /// <summary>Petak kosong pertama (menurut markas) di separuh peta milik tim itu, mencari dari tengah ke tepi.</summary>
+        private Vector3? TempatKosong(Tim tim, string jenis)
+        {
+            float tanda = tim == Dunia.Pemain ? 1f : -1f;
+            for (float z = 14f; z <= 44f; z += 2f)
+                for (float x = -40f; x <= 40f; x += 2f)
+                    if (_markas.TempatBoleh(tim, jenis, new Vector3(x, 0f, tanda * z))) return new Vector3(x, 0f, tanda * z);
+            return null;
+        }
+
         [UnityTest]
         public IEnumerator BangunanKhasSatuPerTimLewatMarkasDanBayarSekali()
         {
@@ -229,21 +239,24 @@ namespace AsSiyadah.Tests
             var lawan = Dunia.Musuh;
             var warga = Warga(tim);
             foreach (var bahan in Data.Bahan) { tim.Stok[bahan] = 9000; lawan.Stok[bahan] = 9000; }
-            var titik = new[] { new Vector3(14, 0, 24), new Vector3(-16, 0, 24), new Vector3(30, 0, 30), new Vector3(-30, 0, 30), new Vector3(30, 0, 14), new Vector3(-30, 0, 14) };
             for (int i = 0; i < Data.DaftarLandmark.Count; i++)
             {
                 string jenis = Data.DaftarLandmark[i];
                 int pangan = tim.Stok["pangan"];
-                var b = _markas.Dirikan(tim, jenis, titik[i], warga);
+                var lokasi = TempatKosong(tim, jenis);
+                Assert.IsTrue(lokasi.HasValue, "ada tempat kosong untuk " + jenis);
+                var b = _markas.Dirikan(tim, jenis, lokasi.Value, warga);
                 Assert.IsNotNull(b, jenis + " dapat didirikan sejak awal");
                 Assert.AreEqual(Data.Bangunan[jenis].Biaya["pangan"], pangan - tim.Stok["pangan"], jenis + " dibayar sekali");
                 int sesudah = tim.Stok["pangan"];
-                Assert.IsNull(_markas.Dirikan(tim, jenis, titik[i] + new Vector3(0, 0, -12), warga), "satu " + jenis + " per tim (yang dibangun ikut dihitung)");
+                Assert.IsNull(_markas.Dirikan(tim, jenis, lokasi.Value + new Vector3(0, 0, -14), warga), "satu " + jenis + " per tim (yang dibangun ikut dihitung)");
                 Assert.AreEqual("Sudah dimiliki", AturanBangun.Alasan(Dunia, tim, jenis));
                 Assert.AreEqual(sesudah, tim.Stok["pangan"], "yang ditolak tidak memungut biaya");
             }
             // Tim lawan punya jatah sendiri.
-            Assert.IsNotNull(_markas.Dirikan(lawan, "alun_alun", new Vector3(14, 0, -30), Warga(lawan)), "tiap tim punya jatah satu per jenis");
+            var tempatLawan = TempatKosong(lawan, "alun_alun");
+            Assert.IsTrue(tempatLawan.HasValue);
+            Assert.IsNotNull(_markas.Dirikan(lawan, "alun_alun", tempatLawan.Value, Warga(lawan)), "tiap tim punya jatah satu per jenis");
             // Runtuh: boleh didirikan lagi.
             var alun = Cari("alun_alun", tim);
             alun.Kena(1e9f);
@@ -694,7 +707,7 @@ namespace AsSiyadah.Tests
             w.Terpilih = true;
             _p.Utama.SegarkanPanel();
             yield return null;
-            Assert.AreEqual(6, _p.Utama.PanelTombol.childCount, "enam tombol dirikan");
+            Assert.AreEqual(12, _p.Utama.PanelTombol.childCount, "dua belas tombol dirikan: enam biasa dan enam bangunan khas");
         }
 
         // ------------------------------------------------------------------ mode menaruh dan input
