@@ -7,27 +7,68 @@ using UnityEngine;
 namespace AsSiyadah.Tampilan
 {
     /// <summary>
-    /// Membangun ulang aset prajurit dari FBX hasil Blender secara berulang-ulang (idempoten):
-    /// setelan impor (klip, skala, rangka), material URP Lit (Seragam + WARNA_TIM), PrajuritAnim.controller,
-    /// dan Prajurit.prefab. Dipanggil dari terminal lewat `unity command script run` (lihat docs/status-unity/prajurit.md).
+    /// Membangun ulang aset karakter dari FBX hasil Blender secara berulang-ulang (idempoten):
+    /// setelan impor (klip, skala, rangka), material URP Lit (Seragam + WARNA_TIM), Controller Animator,
+    /// dan prefab. Dipakai prajurit (<see cref="Bangun"/>, <see cref="BangunRingan"/>) dan warga
+    /// (<see cref="BangunWarga"/>, <see cref="BangunWargaRingan"/>); kontrak klip sama (Diam, Jalan, Serang, Mati).
+    /// Dipanggil dari terminal lewat `unity command script run` atau mode batch (<see cref="BangunWargaBatch"/>);
+    /// lihat docs/status-unity/prajurit.md dan warga-unity.md.
     /// </summary>
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class PembangunAset
     {
+        /// <summary>Semua jalur berkas satu karakter (satu varian model: penuh atau ringan).</summary>
+        sealed class Jalur
+        {
+            public string Fbx, FolderTekstur, FolderMaterial, PathController, PathPrefab;
+            public string NamaSeragam, NamaPrefab, NamaAtlas;
+        }
+
         public const string Fbx = "Assets/Models/Prajurit/prajurit.fbx";
-        const string FolderTekstur = "Assets/Models/Prajurit/Tekstur";
-        const string FolderMaterial = "Assets/Materials/Prajurit";
         public const string PathController = "Assets/Animation/PrajuritAnim.controller";
         public const string PathPrefab = "Assets/Resources/Unit/Prajurit.prefab";
-
-        // nama take di FBX (nama aksi Blender, diawali nama rangka) -> nama klip di Unity, berulang?, jumlah bingkai yang dibuang di ujung
-        // jalur aktif (model penuh atau model ringan)
-        static string aFbx = Fbx, aFolderTekstur = FolderTekstur, aController = PathController, aPrefab = PathPrefab;
-        static string aSeragam = "Seragam", aNamaPrefab = "Prajurit", aAtlas = "PrajuritAtlas";
-
         public const string FbxRingan = "Assets/Models/Prajurit/prajurit-ringan.fbx";
         public const string PathPrefabRingan = "Assets/Prefabs/Prajurit/PrajuritRingan.prefab";
 
+        public const string FbxWarga = "Assets/Models/Warga/warga.fbx";
+        public const string FbxWargaRingan = "Assets/Models/Warga/warga-ringan.fbx";
+        public const string PathControllerWarga = "Assets/Animation/WargaAnim.controller";
+        public const string PathControllerWargaRingan = "Assets/Animation/WargaRinganAnim.controller";
+        public const string PathPrefabWarga = "Assets/Resources/Unit/Warga.prefab";
+        public const string PathPrefabWargaRingan = "Assets/Prefabs/Warga/WargaRingan.prefab";
+
+        static readonly Jalur JalurPrajurit = new Jalur
+        {
+            Fbx = Fbx, FolderTekstur = "Assets/Models/Prajurit/Tekstur", FolderMaterial = "Assets/Materials/Prajurit",
+            PathController = PathController, PathPrefab = PathPrefab,
+            NamaSeragam = "Seragam", NamaPrefab = "Prajurit", NamaAtlas = "PrajuritAtlas",
+        };
+
+        static readonly Jalur JalurPrajuritRingan = new Jalur
+        {
+            Fbx = FbxRingan, FolderTekstur = "Assets/Models/Prajurit/TeksturRingan", FolderMaterial = "Assets/Materials/Prajurit",
+            PathController = "Assets/Animation/PrajuritRinganAnim.controller", PathPrefab = PathPrefabRingan,
+            NamaSeragam = "Seragam_Ringan", NamaPrefab = "PrajuritRingan", NamaAtlas = "PrajuritRinganAtlas",
+        };
+
+        static readonly Jalur JalurWarga = new Jalur
+        {
+            Fbx = FbxWarga, FolderTekstur = "Assets/Models/Warga/Tekstur", FolderMaterial = "Assets/Materials/Warga",
+            PathController = PathControllerWarga, PathPrefab = PathPrefabWarga,
+            NamaSeragam = "Seragam", NamaPrefab = "Warga", NamaAtlas = "WargaAtlas",
+        };
+
+        static readonly Jalur JalurWargaRingan = new Jalur
+        {
+            Fbx = FbxWargaRingan, FolderTekstur = "Assets/Models/Warga/TeksturRingan", FolderMaterial = "Assets/Materials/Warga",
+            PathController = PathControllerWargaRingan, PathPrefab = PathPrefabWargaRingan,
+            NamaSeragam = "Seragam_Ringan", NamaPrefab = "WargaRingan", NamaAtlas = "WargaRinganAtlas",
+        };
+
+        // jalur yang sedang dibangun (diatur oleh Jalankan)
+        static Jalur j = JalurPrajurit;
+
+        // nama take di FBX (nama aksi Blender, diawali nama rangka) -> nama klip di Unity, berulang?, jumlah bingkai yang dibuang di ujung
         static readonly (string take, string nama, bool ulang, int buangAkhir)[] Klip =
         {
             ("Rangka|Diam-loop", "Diam", true, 1),    // bingkai terakhir = bingkai pertama (siklus penuh), dibuang agar tidak tersendat
@@ -36,56 +77,63 @@ namespace AsSiyadah.Tampilan
             ("Rangka|Mati", "Mati", false, 0),
         };
 
-        /// <summary>Model ringan (hasil Blender --segiempat 2400 --gabung): satu mesh, dua submesh, ±4,8 ribu segitiga.</summary>
-        public static string BangunRingan()
+        /// <summary>Model ringan prajurit (hasil Blender --segiempat 2400 --gabung): satu mesh, dua submesh, ±4,8 ribu segitiga.</summary>
+        public static string BangunRingan() { return Jalankan(JalurPrajuritRingan); }
+
+        public static string Bangun() { return Jalankan(JalurPrajurit); }
+
+        /// <summary>Warga model penuh: Resources/Unit/Warga.prefab (dimuat <see cref="ModelPrefab"/>).</summary>
+        public static string BangunWarga() { return Jalankan(JalurWarga); }
+
+        /// <summary>Warga model ringan (satu renderer, ±4,8 ribu segitiga): Prefabs/Warga/WargaRingan.prefab.</summary>
+        public static string BangunWargaRingan() { return Jalankan(JalurWargaRingan); }
+
+        /// <summary>Titik masuk mode batch: `Unity -batchmode -nographics -quit -executeMethod AsSiyadah.Tampilan.PembangunAset.BangunWargaBatch`.</summary>
+        public static void BangunWargaBatch()
         {
-            aFbx = FbxRingan; aFolderTekstur = "Assets/Models/Prajurit/TeksturRingan";
-            aController = "Assets/Animation/PrajuritRinganAnim.controller"; aPrefab = PathPrefabRingan;
-            aSeragam = "Seragam_Ringan"; aNamaPrefab = "PrajuritRingan"; aAtlas = "PrajuritRinganAtlas";
-            try { return Jalankan(); }
-            finally { aFbx = Fbx; aFolderTekstur = FolderTekstur; aController = PathController; aPrefab = PathPrefab; aSeragam = "Seragam"; aNamaPrefab = "Prajurit"; aAtlas = "PrajuritAtlas"; }
+            Debug.Log("[PembangunAset] Warga penuh:\n" + BangunWarga());
+            Debug.Log("[PembangunAset] Warga ringan:\n" + BangunWargaRingan());
         }
 
-        public static string Bangun() { return Jalankan(); }
-
-        static string Jalankan()
+        static string Jalankan(Jalur jalur)
         {
+            j = jalur;
             var log = new System.Text.StringBuilder();
-            Directory.CreateDirectory(aFolderTekstur);
-            Directory.CreateDirectory(FolderMaterial);
+            Directory.CreateDirectory(j.FolderTekstur);
+            Directory.CreateDirectory(j.FolderMaterial);
             Directory.CreateDirectory("Assets/Animation");
-            Directory.CreateDirectory("Assets/Prefabs/Prajurit");
+            Directory.CreateDirectory(Path.GetDirectoryName(j.PathPrefab));
             Directory.CreateDirectory("Assets/Resources/Unit");
 
-            AssetDatabase.ImportAsset(aFbx, ImportAssetOptions.ForceUpdate);
+            AssetDatabase.ImportAsset(j.Fbx, ImportAssetOptions.ForceUpdate);
             EkstrakTekstur(log);
-            var seragam = BuatMaterial(aSeragam, log);
+            var seragam = BuatMaterial(j.NamaSeragam, log);
             var tim = BuatMaterial("WARNA_TIM", log);
             AturImpor(seragam, tim, log);
             var kontrol = BuatController(log);
             BuatPrefab(kontrol, log);
             AssetDatabase.SaveAssets();
-            AssetDatabase.ImportAsset(aPrefab, ImportAssetOptions.ForceUpdate);
+            AssetDatabase.ImportAsset(j.PathPrefab, ImportAssetOptions.ForceUpdate);
             AssetDatabase.Refresh();
             return log.ToString();
         }
 
         static void EkstrakTekstur(System.Text.StringBuilder log)
         {
-            var tujuan = aFolderTekstur + "/" + aAtlas + ".png";
+            var tujuan = j.FolderTekstur + "/" + j.NamaAtlas + ".png";
             if (!File.Exists(tujuan))
             {
                 // Atlas tertanam di FBX. FBX dari Blender menamai berkasnya "prajurit.fbm" (tanpa ekstensi), jadi ekstrak ke
                 // folder sementara, salin byte-nya sebagai PNG biasa, lalu hapus hasil ekstraknya.
-                var sementara = "Assets/Models/Prajurit/_ekstrak";
+                var sementara = Path.GetDirectoryName(j.Fbx).Replace('\\', '/') + "/_ekstrak";
                 Directory.CreateDirectory(sementara);
-                var imp = (ModelImporter)AssetImporter.GetAtPath(aFbx);
+                var imp = (ModelImporter)AssetImporter.GetAtPath(j.Fbx);
                 bool ok = imp.ExtractTextures(sementara);
                 AssetDatabase.Refresh();
                 string sumber = null;
                 foreach (var f in Directory.GetFiles(sementara)) if (!f.EndsWith(".meta")) sumber = f;
                 log.AppendLine("ExtractTextures: " + ok + " -> " + sumber);
-                Directory.CreateDirectory(aFolderTekstur);
+                Directory.CreateDirectory(j.FolderTekstur);
                 if (sumber != null) File.Copy(sumber, tujuan, true);
                 AssetDatabase.DeleteAsset(sementara);
                 AssetDatabase.Refresh();
@@ -104,14 +152,14 @@ namespace AsSiyadah.Tampilan
 
         static Texture2D Atlas()
         {
-            foreach (var f in Directory.GetFiles(aFolderTekstur, "*.png"))
+            foreach (var f in Directory.GetFiles(j.FolderTekstur, "*.png"))
                 return AssetDatabase.LoadAssetAtPath<Texture2D>(f.Replace('\\', '/'));
             return null;
         }
 
         static Material BuatMaterial(string nama, System.Text.StringBuilder log)
         {
-            var path = FolderMaterial + "/" + nama + ".mat";
+            var path = j.FolderMaterial + "/" + nama + ".mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (m == null)
             {
@@ -139,7 +187,7 @@ namespace AsSiyadah.Tampilan
 
         static void AturImpor(Material seragam, Material tim, System.Text.StringBuilder log)
         {
-            var imp = (ModelImporter)AssetImporter.GetAtPath(aFbx);
+            var imp = (ModelImporter)AssetImporter.GetAtPath(j.Fbx);
             imp.globalScale = 1f;
             imp.useFileScale = true;
             imp.importBlendShapes = false;
@@ -192,8 +240,8 @@ namespace AsSiyadah.Tampilan
 
         static AnimatorController BuatController(System.Text.StringBuilder log)
         {
-            if (File.Exists(aController)) AssetDatabase.DeleteAsset(aController);
-            var c = AnimatorController.CreateAnimatorControllerAtPath(aController);
+            if (File.Exists(j.PathController)) AssetDatabase.DeleteAsset(j.PathController);
+            var c = AnimatorController.CreateAnimatorControllerAtPath(j.PathController);
             c.AddParameter("Laju", AnimatorControllerParameterType.Float);
             c.AddParameter("Serang", AnimatorControllerParameterType.Trigger);
             c.AddParameter("Mati", AnimatorControllerParameterType.Trigger);
@@ -201,7 +249,7 @@ namespace AsSiyadah.Tampilan
             c.AddParameter(new AnimatorControllerParameter { name = "KecepatanSerang", type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
 
             var klip = new Dictionary<string, AnimationClip>();
-            foreach (var o in AssetDatabase.LoadAllAssetsAtPath(aFbx))
+            foreach (var o in AssetDatabase.LoadAllAssetsAtPath(j.Fbx))
                 if (o is AnimationClip ac && !ac.name.StartsWith("__preview__")) klip[ac.name] = ac;
 
             var sm = c.layers[0].stateMachine;
@@ -255,15 +303,15 @@ namespace AsSiyadah.Tampilan
             tm.AddCondition(AnimatorConditionMode.If, 0, "Mati");
 
             EditorUtility.SetDirty(c);
-            log.AppendLine("Controller: " + aController + " klip: " + string.Join(",", klip.Keys));
+            log.AppendLine("Controller: " + j.PathController + " klip: " + string.Join(",", klip.Keys));
             return c;
         }
 
         static void BuatPrefab(AnimatorController kontrol, System.Text.StringBuilder log)
         {
-            var model = AssetDatabase.LoadAssetAtPath<GameObject>(aFbx);
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(j.Fbx);
             var go = (GameObject)PrefabUtility.InstantiatePrefab(model);
-            go.name = aNamaPrefab;
+            go.name = j.NamaPrefab;
             var an = go.GetComponent<Animator>();
             if (an == null) an = go.AddComponent<Animator>();
             an.runtimeAnimatorController = kontrol;
@@ -271,7 +319,7 @@ namespace AsSiyadah.Tampilan
             an.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             if (an.avatar == null)
             {
-                foreach (var o in AssetDatabase.LoadAllAssetsAtPath(aFbx))
+                foreach (var o in AssetDatabase.LoadAllAssetsAtPath(j.Fbx))
                     if (o is Avatar av) an.avatar = av;
             }
             if (go.GetComponent<PengendaliAnimasi>() == null) go.AddComponent<PengendaliAnimasi>();
@@ -285,9 +333,9 @@ namespace AsSiyadah.Tampilan
                 r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
                 r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
             }
-            PrefabUtility.SaveAsPrefabAsset(go, aPrefab);
+            PrefabUtility.SaveAsPrefabAsset(go, j.PathPrefab);
             Object.DestroyImmediate(go);
-            log.AppendLine("Prefab: " + aPrefab);
+            log.AppendLine("Prefab: " + j.PathPrefab);
         }
     }
 }

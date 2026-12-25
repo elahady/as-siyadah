@@ -44,7 +44,7 @@ namespace AsSiyadah.Tampilan
 
             var macam = TugasInfo.MacamTugas(u.Tugas);
             bool kerja = false;
-            if (w.Manusia && u.Jenis == "warga" && !jalan && !u.Berjalan && u.Tugas != null)
+            if ((w.Manusia || w.Prefab) && u.Jenis == "warga" && !jalan && !u.Berjalan && u.Tugas != null)
                 kerja = macam == TugasInfo.Macam.Kumpul || macam == TugasInfo.Macam.Bangun;
             if (w.Karung != null)
             {
@@ -53,7 +53,12 @@ namespace AsSiyadah.Tampilan
             }
 
             if (w.Anim != null) w.Anim.SetLaju(jalan ? laju : 0f);
-            if (w.Prefab) return;
+            if (w.Prefab)
+            {
+                // Model Blender belum punya klip bekerja (hanya Diam, Jalan, Serang, Mati): bunyi dan serpih tetap mengikuti irama ayunan.
+                if (kerja && w.Serang <= 0f) MajuKerja(w, u, delta);
+                return;
+            }
 
             if (w.Manusia)
             {
@@ -78,14 +83,8 @@ namespace AsSiyadah.Tampilan
                 }
                 else if (kerja)
                 {
-                    w.Kerja += delta * 4.6f;
+                    MajuKerja(w, u, delta);
                     k = 1.25f + Mathf.Cos(w.Kerja) * 1f;
-                    int cacah = (int)((w.Kerja + Mathf.PI) / (Mathf.PI * 2f));
-                    if (cacah != w.KerjaN)
-                    {
-                        w.KerjaN = cacah;
-                        BunyiKerja(u);
-                    }
                 }
                 if (w.LenganN != null) w.LenganN.localRotation = DataModelUnit.PutarX(n);
                 if (w.LenganK != null) w.LenganK.localRotation = DataModelUnit.PutarX(k);
@@ -120,6 +119,16 @@ namespace AsSiyadah.Tampilan
                     if (w.RodaN != null) w.RodaN.localRotation = q;
                 }
             }
+        }
+
+        /// <summary>Majukan fase kerja (kumpul/bangun) dan bunyikan tiap ayunan penuh.</summary>
+        private void MajuKerja(Wujud w, Unit u, float delta)
+        {
+            w.Kerja += delta * 4.6f;
+            int cacah = (int)((w.Kerja + Mathf.PI) / (Mathf.PI * 2f));
+            if (cacah == w.KerjaN) return;
+            w.KerjaN = cacah;
+            BunyiKerja(u);
         }
 
         private void BunyiKerja(Unit u)
