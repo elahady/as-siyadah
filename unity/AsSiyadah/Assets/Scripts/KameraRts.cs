@@ -20,6 +20,11 @@ namespace AsSiyadah
         public const float Tepi = 8f;           // piksel layar
 
         public bool GeserTepi = true;
+        /// <summary>
+        /// Batas posisi rig di bidang XZ (Rect.y = sumbu Z). Bawaan arena ±50 m persis lama; <see cref="Utama"/> mengisinya dari
+        /// <c>Peta.BatasKamera</c> (Jatim: batas peta + 60 m).
+        /// </summary>
+        public Rect BatasGeser = new Rect(-Peta.Setengah, -Peta.Setengah, Peta.Setengah * 2f, Peta.Setengah * 2f);
         /// <summary>Kamera Unity sungguhan (anak rig).</summary>
         public Camera Kamera;
         public float Jarak = 32f;
@@ -78,8 +83,8 @@ namespace AsSiyadah
                 // Sumbu kanan kamera = -X rig (kamera menghadap -Z), maju = -Z rig.
                 var gerak = transform.rotation * new Vector3(-arah.x, 0f, arah.y).normalized;
                 var p = transform.position + gerak * (Jarak * LajuGeser * delta);
-                p.x = Mathf.Clamp(p.x, -Peta.Setengah, Peta.Setengah);
-                p.z = Mathf.Clamp(p.z, -Peta.Setengah, Peta.Setengah);
+                p.x = Mathf.Clamp(p.x, BatasGeser.xMin, BatasGeser.xMax);
+                p.z = Mathf.Clamp(p.z, BatasGeser.yMin, BatasGeser.yMax);
                 p.y = 0f;
                 transform.position = p;
             }

@@ -39,6 +39,9 @@ namespace AsSiyadah.Tampilan
         /// <summary>Model yang terpasang pada entitas (simpul "Wujud" pada unit, "Model" pada bangunan), atau null; untuk uji.</summary>
         public GameObject ModelDari(Entitas e) => AmbilWujud(e)?.Akar;
 
+        /// <summary>true selama model dipasang ulang karena kepemilikan berpindah (tanpa bunyi "latih").</summary>
+        private bool _hiasUlang;
+
         private void Hias(Entitas e)
         {
             if (e == null || _peta.ContainsKey(e.GetHashCode())) return;
@@ -76,7 +79,7 @@ namespace AsSiyadah.Tampilan
         {
             BuangBentukLama(u.transform, "Cincin", "Wujud");
             var w = new Wujud { E = u };
-            var prefab = ModelPrefab.Buat(u.Jenis, u.Tim.Warna);
+            var prefab = ModelPrefab.Buat(u.Jenis, u.WarnaPakai);
             if (prefab != null)
             {
                 prefab.transform.SetParent(u.transform, false);
@@ -87,7 +90,7 @@ namespace AsSiyadah.Tampilan
             }
             else
             {
-                var akar = ModelUnit.Buat(u.Jenis, u.Tim.Warna);
+                var akar = ModelUnit.Buat(u.Jenis, u.WarnaPakai);
                 akar.transform.SetParent(u.transform, false);
                 w.Akar = akar;
                 var data = akar.GetComponent<DataModelUnit>();
@@ -110,7 +113,7 @@ namespace AsSiyadah.Tampilan
             KumpulMesh(w);
             w.Fase = UnityEngine.Random.value * Mathf.PI * 2f;
             Daftarkan(w);
-            if (u.Tim == Dunia.Pemain && Dunia.Waktu > 4f && !Dunia.Berakhir && u.Jenis != "roziq" && u.Jenis != "gajah_mada")
+            if (!_hiasUlang && u.Tim == Dunia.Pemain && Dunia.Waktu > 4f && !Dunia.Berakhir && u.Jenis != "roziq" && u.Jenis != "gajah_mada")
                 Pancar("latih", u.transform.position);
         }
 
@@ -120,7 +123,7 @@ namespace AsSiyadah.Tampilan
             if (badan != null) BuangBentukLama(badan);
             var induk = badan != null ? badan : b.transform;
             var w = new Wujud { E = b };
-            w.Akar = ModelBangunan.Buat(b.Jenis, b.Tim.Warna);
+            w.Akar = ModelBangunan.Buat(b.Jenis, b.WarnaPakai);
             w.Akar.transform.SetParent(induk, false);
             KumpulMesh(w);
             Daftarkan(w);

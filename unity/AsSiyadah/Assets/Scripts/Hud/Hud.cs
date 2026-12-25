@@ -246,8 +246,19 @@ namespace AsSiyadah.Tampilan
             return b;
         }
 
+        /// <summary>
+        /// Titik sambung medan Jatim (KOSONG di P0): paket kamera/minimap membuat minimap berbentuk Jatim di sini (isi <see cref="Minimap"/>).
+        /// Sampai itu ada, medan Jatim tanpa minimap (minimap arena 100 x 100 tidak berarti di sana).
+        /// </summary>
+        private void BuatMinimapJatim() { }
+
         private void BuatMinimap()
         {
+            if (Dunia.Medan)
+            {
+                BuatMinimapJatim();
+                return;
+            }
             Minimap = Anak("Minimap", _akar);
             // Pojok kanan-bawah (jarak 12 dari tepi). Pivot kiri-bawah: koordinat lokal = satuan dari pojok kiri-bawah minimap.
             Minimap.anchorMin = Minimap.anchorMax = new Vector2(1, 0);
@@ -416,6 +427,7 @@ namespace AsSiyadah.Tampilan
         private bool LokalMinimap(Vector2 layar, out Vector2 p)
         {
             p = default;
+            if (Minimap == null) return false;
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(Minimap, layar, null, out var lokal)) return false;
             p = new Vector2(lokal.x, UkuranMinimap - lokal.y);   // pivot kiri-bawah -> asal kiri-atas
             return true;

@@ -146,6 +146,11 @@ namespace AsSiyadah.Ekonomi
 
         private void LetakkanSumber()
         {
+            if (Dunia.Medan)
+            {
+                LetakkanSumberJatim();
+                return;
+            }
             foreach (var daftar in new[] { DekatMarkas, Tengah })
                 foreach (var k in daftar)
                     foreach (var p in k.Titik)
@@ -159,6 +164,12 @@ namespace AsSiyadah.Ekonomi
                 foreach (var p in SumurMinyak)
                     Dunia.BuatSumber("minyak", new Vector3(p.x, 0f, p.y), minyak / SumurMinyak.Length);
         }
+
+        /// <summary>
+        /// Titik sambung medan Jatim (KOSONG di P0): paket sumber daya menaruh gugus bahan awal di sekitar balai Lamongan dan
+        /// tiap daerah di sini (tidak memakai <c>Sesi.DaerahLawan</c> dan cermin Z arena).
+        /// </summary>
+        private void LetakkanSumberJatim() { }
 
         private void Segarkan()
         {

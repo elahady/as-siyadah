@@ -15,7 +15,16 @@ namespace AsSiyadah.Inti
     {
         // ------------------------------------------------------------ sinyal Godot -> event
         public event Action<Entitas> EntitasDitambah;
+        /// <summary>
+        /// Entitas keluar dari dunia: gugur (<c>Mati</c>) ATAU dilepas (<see cref="Lepas"/>, ditandai <see cref="Entitas.Dilepas"/>).
+        /// Pelanggan wajib memeriksa <c>e.Dilepas</c>: yang dilepas tidak memberi efek kematian dan bukan korban.
+        /// </summary>
         public event Action<Entitas> EntitasHilang;
+        /// <summary>
+        /// Tim sebuah entitas hidup berganti lewat <see cref="AlihkanKepemilikan"/>. Parameter: entitas (sudah ber-<c>Tim</c> baru)
+        /// dan tim lamanya. Dipakai Tampilan (warna) dan Markas (antrean latih) untuk menyesuaikan diri.
+        /// </summary>
+        public event Action<Entitas, Tim> KepemilikanBerubah;
         /// <summary>Pesan singkat ke pemain (padanan sinyal pesan). Pancarkan lewat <see cref="KirimPesan"/>.</summary>
         public event Action<string> Pesan;
         /// <summary>Pertempuran berakhir; parameter: pemain menang?</summary>
@@ -35,6 +44,11 @@ namespace AsSiyadah.Inti
         public readonly DaftarAman<Bangunan> DaftarBangunan = new DaftarAman<Bangunan>();
         public readonly DaftarAman<SumberDaya> DaftarSumber = new DaftarAman<SumberDaya>();
         public bool Berakhir;
+
+        /// <summary>Kepemilikan 38 daerah di medan Jatim. Null di arena (diisi <see cref="Utama"/> pada mode Jatim).</summary>
+        public Wilayah Wilayah;
+        /// <summary>true bila dunia ini medan Jatim (<c>Sesi.Mode == ModeMedan.Jatim</c> saat <see cref="Utama"/> membangun). Titik sambung Jatim bercabang dari sini.</summary>
+        public bool Medan;
 
         /// <summary>Waktu permainan (detik) = jumlah langkah fisika tetap. Berhenti saat Time.timeScale = 0.</summary>
         public float Waktu { get; private set; }
@@ -66,7 +80,9 @@ namespace AsSiyadah.Inti
         public IReadOnlyDictionary<string, Modul> SemuaModul => _modul;
 
         // ------------------------------------------------------------ pembuatan isi
-        public Unit BuatUnit(string jenis, Tim pemilik, Vector3 titik)
+        /// <param name="daerah">Kunci daerah asal penghuni AI (medan Jatim); "" = bukan penghuni (bawaan, perilaku lama).</param>
+        /// <param name="warna">Warna tampil menggantikan warna tim (<see cref="Entitas.WarnaTampil"/>); null = warna tim (bawaan).</param>
+        public Unit BuatUnit(string jenis, Tim pemilik, Vector3 titik, string daerah = "", Color? warna = null)
         {
             var go = new GameObject("Unit_" + jenis);
             go.transform.SetParent(transform, false);
@@ -74,7 +90,9 @@ namespace AsSiyadah.Inti
             pos.y = 0f;
             go.transform.position = pos;
             var u = go.AddComponent<Unit>();
-            u.Pasang(Peta, pemilik.Warna, jenis, pemilik);
+            u.Daerah = daerah ?? "";
+            u.WarnaTampil = warna;
+            u.Pasang(Peta, warna ?? pemilik.Warna, jenis, pemilik);
             DaftarUnit.Tambah(u);
             pemilik.Pop += Data.Unit[jenis].Pop;
             pemilik.PancarkanBerubah();
@@ -83,15 +101,18 @@ namespace AsSiyadah.Inti
             return u;
         }
 
-        public Bangunan BuatBangunan(string jenis, Tim pemilik, Vector3 titik, bool sudahJadi = true)
+        /// <param name="daerah">Kunci daerah asal penghuni AI (medan Jatim); "" = bukan penghuni (bawaan).</param>
+        /// <param name="rintanganSudahAda">true = alas bangunan sudah terdaftar di <c>Peta.Rintangan</c> (mis. dari bake awal): jangan ditambah lagi. Tetap dicabut saat bangunan hilang.</param>
+        public Bangunan BuatBangunan(string jenis, Tim pemilik, Vector3 titik, bool sudahJadi = true, string daerah = "", bool rintanganSudahAda = false)
         {
             var go = new GameObject("Bangunan_" + jenis);
             go.transform.SetParent(transform, false);
             go.transform.position = new Vector3(titik.x, 0f, titik.z);
             var b = go.AddComponent<Bangunan>();
+            b.Daerah = daerah ?? "";
             b.Pasang(jenis, pemilik, sudahJadi);
             DaftarBangunan.Tambah(b);
-            Peta.TambahRintangan(b.Alas());
+            if (!rintanganSudahAda) Peta.TambahRintangan(b.Alas());
             b.Mati += Hilang;
             if (sudahJadi) TambahBatas(b);
             else b.Rampung += TambahBatas;
@@ -163,6 +184,51 @@ namespace AsSiyadah.Inti
         {
             b.Tim.PopBatas = Mathf.Min(Data.PopMaks, b.Tim.PopBatas + Data.Bangunan[b.Jenis].Pop);
             b.Tim.PancarkanBerubah();
+        }
+
+        /// <summary>
+        /// Cabut entitas dari dunia TANPA mati: membersihkan semua daftar, penghitung penduduk, batas penduduk, dan rintangan persis
+        /// seperti <c>Hilang</c>, tetapi tidak memancarkan <c>Mati</c> dan tidak memberi efek kematian. <see cref="Entitas.Dilepas"/>
+        /// sudah true saat <see cref="EntitasHilang"/> dipancarkan. GameObject dihancurkan di akhir bingkai. Entitas yang sudah mati,
+        /// sudah dilepas, atau null diabaikan. Dipakai pasukan lawan yang menyerah (medan Jatim).
+        /// </summary>
+        public void Lepas(Entitas e)
+        {
+            if (e == null || !e.Hidup || e.Dilepas) return;
+            e.Mati -= Hilang;
+            e.Lepaskan();
+            Hilang(e);
+            UnityEngine.Object.Destroy(e.gameObject);
+        }
+
+        /// <summary>
+        /// Ganti <see cref="Entitas.Tim"/> sebuah unit/bangunan HIDUP ke <paramref name="baru"/> (mis. bangunan lawan yang berpindah
+        /// ke pemain saat balai kota daerahnya runtuh). Memindahkan hitungan penduduk (unit) atau batas penduduk (bangunan rampung;
+        /// yang belum rampung ikut bertambah saat rampung), mengosongkan <see cref="Entitas.WarnaTampil"/>, lalu memancarkan
+        /// <see cref="KepemilikanBerubah"/>. Rintangan NavMesh, <see cref="Entitas.Daerah"/>, dan darah tidak berubah.
+        /// Mengembalikan false (tanpa efek) bila entitas null/mati/dilepas, tim null, atau tim sama.
+        /// </summary>
+        public bool AlihkanKepemilikan(Entitas e, Tim baru)
+        {
+            if (e == null || !e.Hidup || e.Dilepas || baru == null || e.Tim == baru) return false;
+            var lama = e.Tim;
+            if (e is Unit u)
+            {
+                int pop = Data.Unit[u.Jenis].Pop;
+                lama.Pop -= pop;
+                baru.Pop += pop;
+            }
+            else if (e is Bangunan b && b.Selesai())
+            {
+                int pop = Data.Bangunan[b.Jenis].Pop;
+                lama.PopBatas = Mathf.Max(0, lama.PopBatas - pop);
+                baru.PopBatas = Mathf.Min(Data.PopMaks, baru.PopBatas + pop);
+            }
+            e.GantiTim(baru);
+            lama.PancarkanBerubah();
+            baru.PancarkanBerubah();
+            KepemilikanBerubah?.Invoke(e, lama);
+            return true;
         }
 
         private void Hilang(Entitas e)

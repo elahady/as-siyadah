@@ -43,6 +43,7 @@ namespace AsSiyadah.Markas
         public override void Pasang()
         {
             Dunia.EntitasHilang += Hilang;
+            Dunia.KepemilikanBerubah += Beralih;
             Dunia.PenyediaAksi.Add(IsiAksi);
             Dunia.PenanganPerintah.Add(Perintah);
             PasangTaruh();
@@ -50,7 +51,11 @@ namespace AsSiyadah.Markas
 
         private void OnDestroy()
         {
-            if (Dunia != null) Dunia.EntitasHilang -= Hilang;
+            if (Dunia != null)
+            {
+                Dunia.EntitasHilang -= Hilang;
+                Dunia.KepemilikanBerubah -= Beralih;
+            }
             BersihkanTaruh();
         }
 
@@ -95,12 +100,20 @@ namespace AsSiyadah.Markas
             float ukuran = Data.Bangunan[jenis].Ukuran;
             var p = Tempel(jenis, titik);
             var alas = new Rect(p.x - ukuran * 0.5f, p.z - ukuran * 0.5f, ukuran, ukuran);
-            float s = Peta.Setengah;
-            if (!(alas.x >= -s && alas.y >= -s && alas.x + alas.width <= s && alas.y + alas.height <= s))
-                return false;
-            var rintangan = Dunia.Peta.Rintangan;
-            for (int i = 0; i < rintangan.Count; i++)
-                if (Geo.Bersilang(rintangan[i], alas)) return false;
+            if (Dunia.Medan)
+            {
+                // Medan Jatim: daratan, dalam batas, tanpa rintangan (Peta.AlasBebas; syarat milik daerah menyusul).
+                if (!Dunia.Peta.AlasBebas(alas, pemilik)) return false;
+            }
+            else
+            {
+                float s = Peta.Setengah;
+                if (!(alas.x >= -s && alas.y >= -s && alas.x + alas.width <= s && alas.y + alas.height <= s))
+                    return false;
+                var rintangan = Dunia.Peta.Rintangan;
+                for (int i = 0; i < rintangan.Count; i++)
+                    if (Geo.Bersilang(rintangan[i], alas)) return false;
+            }
             foreach (var sumber in Dunia.DaftarSumber)
                 if (TugasBangun.JarakAlas(alas, sumber.transform.position) < sumber.Radius + 0.3f) return false;
             foreach (var u in Dunia.DaftarUnit)
@@ -288,6 +301,22 @@ namespace AsSiyadah.Markas
             return TugasBangun.TitikTepi(alas, depan, 1f);
         }
 
+        /// <summary>
+        /// Bangunan berpindah tangan (Dunia.AlihkanKepemilikan): antrean latih milik tim lama dibatalkan dan biayanya dikembalikan
+        /// ke tim lama (bukan unit gratis bagi pemilik baru); penembak tim lama turun dari ruas tembok tanpa luka.
+        /// </summary>
+        private void Beralih(Entitas e, Tim lama)
+        {
+            if (!(e is Bangunan b)) return;
+            if (_antrean.TryGetValue(b, out var daftar))
+            {
+                foreach (var pesanan in daftar) Kembalikan(lama, pesanan);
+                _antrean.Remove(b);
+            }
+            foreach (var u in Dunia.DaftarUnit)
+                if (u != null && u.DiAtas == b && u.Tim != b.Tim) u.Turun();
+        }
+
         private void Hilang(Entitas e)
         {
             if (!(e is Bangunan b)) return;
@@ -300,7 +329,8 @@ namespace AsSiyadah.Markas
             {
                 if (u == null || u.DiAtas != b) continue;
                 u.Turun();
-                u.Kena(u.HpMaks * LukaJatuh);
+                // Bangunan dilepas (bukan runtuh): penembak turun dengan selamat, tanpa luka jatuh.
+                if (!e.Dilepas) u.Kena(u.HpMaks * LukaJatuh);
             }
         }
 

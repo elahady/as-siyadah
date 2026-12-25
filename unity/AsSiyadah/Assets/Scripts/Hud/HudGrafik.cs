@@ -205,7 +205,7 @@ namespace AsSiyadah.Tampilan
             foreach (var b in d.DaftarBangunan)
             {
                 if (b == null) continue;
-                var warna = Kuas.Terangkan(b.Tim.Warna, 0.2f);
+                var warna = Kuas.Terangkan(b.WarnaPakai, 0.2f);
                 float sisi = Mathf.Max(4.0f, b.Ukuran * 2.0f * 0.8f);
                 var p = Hud.MinimapTitik(b.transform.position.x, b.transform.position.z) - Vector2.one * (sisi * 0.5f);
                 k.Persegi(p.x, p.y, sisi, sisi, warna);
@@ -216,7 +216,7 @@ namespace AsSiyadah.Tampilan
                 if (u == null) continue;
                 bool pahlawan = Data.Unit.CobaAmbil(u.Jenis, out var du) && du.Pahlawan;
                 var p = Hud.MinimapTitik(u.transform.position.x, u.transform.position.z);
-                var warna = Kuas.Terangkan(u.Tim.Warna, 0.35f);
+                var warna = Kuas.Terangkan(u.WarnaPakai, 0.35f);
                 k.Lingkaran(p, pahlawan ? 3.2f : 2.0f, pahlawan ? Color.white : new Color(0, 0, 0, 0.6f));
                 k.Lingkaran(p, pahlawan ? 2.4f : 1.4f, warna);
             }

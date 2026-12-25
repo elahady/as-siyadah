@@ -30,10 +30,11 @@ namespace AsSiyadah.Tests
         /// Bangun dunia. <paramref name="modeUji"/> true = 20 prajurit tanpa modul (uji tahap 1); false = pertempuran penuh
         /// (balai kota, warga, dan semua modul yang ditemukan). Kamera: geser tepi dimatikan.
         /// </summary>
-        public static PermainanUji Mulai(bool modeUji)
+        public static PermainanUji Mulai(bool modeUji, ModeMedan mode = ModeMedan.Arena)
         {
             Sesi.Setel();
             Sesi.ModeUji = modeUji;
+            Sesi.Mode = mode;   // Jatim: Utama membangun medan Jatim (tanpa adegan baru); Selesai()/Setel() mengembalikannya ke Arena
             var p = new PermainanUji();
             Time.captureFramerate = 60;
             var go = new GameObject("UtamaUji");

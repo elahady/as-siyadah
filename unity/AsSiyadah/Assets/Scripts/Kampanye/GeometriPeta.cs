@@ -168,6 +168,88 @@ namespace AsSiyadah.Kampanye
             return "";
         }
 
+        // ---------------------------------------------------------------- pencarian cepat untuk medan Jatim
+
+        /// <summary>Jumlah sel grid pencarian awal <see cref="DaerahTitik"/> (64 x 36 di atas <see cref="UkuranPeta"/>).</summary>
+        public const int GridX = 64, GridY = 36;
+
+        private static int[][] _gridSegitiga;   // per sel: (indeks daerah << 20) | indeks segitiga, urut menurut daerah
+
+        private static void SiapkanGrid()
+        {
+            if (_gridSegitiga != null) return;
+            Siapkan();
+            var daftar = new List<int>[GridX * GridY];
+            for (int i = 0; i < daftar.Length; i++) daftar[i] = new List<int>();
+            float sx = UkuranPeta.x / GridX, sy = UkuranPeta.y / GridY;
+            for (int r = 0; r < _kunci.Count; r++)
+            {
+                var titik = _titik[_kunci[r]];
+                var seg = _segitiga[_kunci[r]];
+                for (int t = 0; t + 2 < seg.Length; t += 3)
+                {
+                    var a = titik[seg[t]]; var b = titik[seg[t + 1]]; var c = titik[seg[t + 2]];
+                    float x0 = Mathf.Min(a.x, Mathf.Min(b.x, c.x)), x1 = Mathf.Max(a.x, Mathf.Max(b.x, c.x));
+                    float y0 = Mathf.Min(a.y, Mathf.Min(b.y, c.y)), y1 = Mathf.Max(a.y, Mathf.Max(b.y, c.y));
+                    int gx0 = Mathf.Clamp(Mathf.FloorToInt(x0 / sx), 0, GridX - 1), gx1 = Mathf.Clamp(Mathf.FloorToInt(x1 / sx), 0, GridX - 1);
+                    int gy0 = Mathf.Clamp(Mathf.FloorToInt(y0 / sy), 0, GridY - 1), gy1 = Mathf.Clamp(Mathf.FloorToInt(y1 / sy), 0, GridY - 1);
+                    int kode = (r << 20) | (t / 3);
+                    for (int gy = gy0; gy <= gy1; gy++)
+                        for (int gx = gx0; gx <= gx1; gx++)
+                            daftar[gy * GridX + gx].Add(kode);
+                }
+            }
+            var hasil = new int[daftar.Length][];
+            for (int i = 0; i < hasil.Length; i++) hasil[i] = daftar[i].ToArray();
+            _gridSegitiga = hasil;
+        }
+
+        /// <summary>
+        /// Kunci daerah di titik peta (koordinat peta: x ke kanan, y ke bawah, 2000 x 1103,3), atau "" bila laut / di luar peta.
+        /// Memakai grid 64 x 36 yang menyimpan segitiga isian per sel, jadi tiap panggilan hanya menguji segitiga di satu sel
+        /// (bukan 38 poligon penuh). Benar untuk enklaf: lubang kabupaten tidak berisi segitiga, jadi kota di dalamnya yang kena.
+        /// Titik tepat di batas dua daerah jatuh ke daerah yang lebih awal menurut urutan abjad kunci.
+        /// </summary>
+        public static string DaerahTitik(Vector2 petaXY)
+        {
+            if (petaXY.x < 0f || petaXY.y < 0f || petaXY.x > UkuranPeta.x || petaXY.y > UkuranPeta.y) return "";
+            SiapkanGrid();
+            int gx = Mathf.Min(GridX - 1, (int)(petaXY.x / (UkuranPeta.x / GridX)));
+            int gy = Mathf.Min(GridY - 1, (int)(petaXY.y / (UkuranPeta.y / GridY)));
+            var sel = _gridSegitiga[gy * GridX + gx];
+            for (int i = 0; i < sel.Length; i++)
+            {
+                int r = sel[i] >> 20;
+                int t = (sel[i] & 0xFFFFF) * 3;
+                var titik = _titik[_kunci[r]];
+                var seg = _segitiga[_kunci[r]];
+                if (DiDalamSegitiga(petaXY, titik[seg[t]], titik[seg[t + 1]], titik[seg[t + 2]])) return _kunci[r];
+            }
+            return "";
+        }
+
+        /// <summary>
+        /// Jarak bertanda (satuan peta) dari titik ke tepi daerah: tepi = semua cincin (garis luar dan lubang enklaf).
+        /// Positif bila titik di dalam daerah, negatif bila di luar. Tidak untuk jalur panas (memindai semua ruas daerah itu).
+        /// </summary>
+        public static float JarakKeTepi(string daerah, Vector2 petaXY)
+        {
+            Siapkan();
+            float terdekat = float.MaxValue;
+            foreach (var cincin in _cincin[daerah])
+                for (int i = 0, j = cincin.Length - 1; i < cincin.Length; j = i++)
+                    terdekat = Mathf.Min(terdekat, JarakKeRuas(petaXY, cincin[j], cincin[i]));
+            return DiDalamIsian(petaXY, _titik[daerah], _segitiga[daerah]) ? terdekat : -terdekat;
+        }
+
+        private static float JarakKeRuas(Vector2 p, Vector2 a, Vector2 b)
+        {
+            var ab = b - a;
+            float panjang2 = ab.sqrMagnitude;
+            float t = panjang2 <= 0f ? 0f : Mathf.Clamp01(Vector2.Dot(p - a, ab) / panjang2);
+            return Vector2.Distance(p, a + ab * t);
+        }
+
         /// <summary>Titik di dalam salah satu segitiga isian (batas dihitung kena).</summary>
         public static bool DiDalamIsian(Vector2 p, IReadOnlyList<Vector2> titik, IReadOnlyList<int> segitiga)
         {

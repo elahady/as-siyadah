@@ -81,6 +81,7 @@ namespace AsSiyadah.Tampilan
             foreach (var e in Dunia.SemuaEntitas()) Hias(e);
             Dunia.EntitasDitambah += Hias;
             Dunia.EntitasHilang += Hilang;
+            Dunia.KepemilikanBerubah += Beralih;
             HiasSumber();
             Dunia.Selesai += SaatSelesai;
             var per = Dunia.AmbilModul("peradaban") as IPeradaban;
@@ -122,6 +123,7 @@ namespace AsSiyadah.Tampilan
             {
                 Dunia.EntitasDitambah -= Hias;
                 Dunia.EntitasHilang -= Hilang;
+                Dunia.KepemilikanBerubah -= Beralih;
                 Dunia.Selesai -= SaatSelesai;
             }
             SambungPeradaban(null);

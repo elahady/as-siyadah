@@ -78,11 +78,16 @@ namespace AsSiyadah.Peradaban
                 BeriTeknologi(pemain, "khas_" + daerah);
                 foreach (var kv in d.Bekal) pemain.Tambah(kv.Key, kv.Value);
             }
-            BeriBonus(lawan, Data.Daerah[Sesi.DaerahLawan].Bonus);
-            BeriTeknologi(lawan, "khas_" + Sesi.DaerahLawan);
+            // Medan Jatim: tidak ada satu "daerah lawan" (penghuni 37 daerah berbagi Tim.Musuh); bonus penghuni dan
+            // Gajah Mada (garnisun Kab. Mojokerto) diurus paket penghuni, jadi blok lawan dilewati.
+            if (!Dunia.Medan)
+            {
+                BeriBonus(lawan, Data.Daerah[Sesi.DaerahLawan].Bonus);
+                BeriTeknologi(lawan, "khas_" + Sesi.DaerahLawan);
+            }
 
             PanggilRoziq();
-            if (Sesi.DaerahLawan == "mojokerto") BuatDekatMarkas("gajah_mada", lawan);
+            if (!Dunia.Medan && Sesi.DaerahLawan == "mojokerto") BuatDekatMarkas("gajah_mada", lawan);
         }
 
         private void OnDestroy()
@@ -489,10 +494,18 @@ namespace AsSiyadah.Peradaban
         {
             float ukuran = Data.Bangunan[jenis].Ukuran;
             var alas = Geo.Tumbuh(new Rect(titik.x - ukuran * 0.5f, titik.z - ukuran * 0.5f, ukuran, ukuran), 1f);
-            float s = Peta.Setengah;
-            if (alas.xMin < -s || alas.yMin < -s || alas.xMax > s || alas.yMax > s) return false;
-            foreach (var r in Dunia.Peta.Rintangan)
-                if (r.Overlaps(alas)) return false;
+            if (Dunia.Medan)
+            {
+                // Medan Jatim: daratan, dalam batas, tanpa rintangan (Peta.AlasBebas).
+                if (!Dunia.Peta.AlasBebas(alas, Dunia.Pemain)) return false;
+            }
+            else
+            {
+                float s = Peta.Setengah;
+                if (alas.xMin < -s || alas.yMin < -s || alas.xMax > s || alas.yMax > s) return false;
+                foreach (var r in Dunia.Peta.Rintangan)
+                    if (r.Overlaps(alas)) return false;
+            }
             foreach (var sd in Dunia.DaftarSumber)
             {
                 var p = sd.transform.position;

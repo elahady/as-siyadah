@@ -14,6 +14,8 @@ namespace AsSiyadah
     public sealed class Utama : MonoBehaviour
     {
         public static readonly Color WarnaPemain = new Color(0.75f, 0.12f, 0.12f);
+        /// <summary>Warna tim bersama penghuni AI di medan Jatim (tiap daerah dapat <c>WarnaTampil</c> sendiri).</summary>
+        public static readonly Color WarnaPenghuni = new Color(0.2f, 0.35f, 0.75f);
         private const int LebarPanelTombol = 130;
         private const int TinggiPanelTombol = 56;
         private static readonly Color WarnaTombol = new Color(0.18f, 0.2f, 0.24f, 0.92f);
@@ -66,22 +68,43 @@ namespace AsSiyadah
             Layar.Pasang();
             BuatCahaya();
 
-            Peta = new GameObject("Peta").AddComponent<Peta>();
-            Peta.transform.SetParent(transform, false);
+            bool jatim = Sesi.Mode == ModeMedan.Jatim;
+            Peta = Peta.Buat(transform, Sesi.Mode);
 
             Kamera = new GameObject("KameraRts").AddComponent<KameraRts>();
             Kamera.transform.SetParent(transform, false);
-            Kamera.transform.position = new Vector3(0f, 0f, Sesi.ModeUji ? 14f : 30f);
+            Kamera.BatasGeser = Peta.BatasKamera;
+            if (jatim)
+            {
+                // Awal di balai kota Lamongan, layar-atas = utara.
+                Kamera.transform.position = Medan.Pusat(PenyambungDaerah.Awal);
+                Kamera.Yaw = 180f;
+                Kamera.Jarak = 40f;
+            }
+            else Kamera.transform.position = new Vector3(0f, 0f, Sesi.ModeUji ? 14f : 30f);
 
             Dunia = new GameObject("Dunia").AddComponent<Dunia>();
             Dunia.transform.SetParent(transform, false);
             Dunia.Peta = Peta;
-            var lawan = Data.Daerah[Sesi.DaerahLawan];
-            Dunia.DaftarTim = new[]
+            Dunia.Medan = jatim;
+            if (jatim)
             {
-                new Tim(Tim.Pemain, "Lamongan", WarnaPemain),
-                new Tim(Tim.Musuh, lawan.Nama, lawan.Warna),
-            };
+                // Semua penghuni AI satu tim bersama (Tim.Musuh); asal daerahnya di Entitas.Daerah.
+                Dunia.DaftarTim = new[]
+                {
+                    new Tim(Tim.Pemain, "Lamongan", WarnaPemain),
+                    new Tim(Tim.Musuh, "Penghuni Jawa Timur", WarnaPenghuni),
+                };
+            }
+            else
+            {
+                var lawan = Data.Daerah[Sesi.DaerahLawan];
+                Dunia.DaftarTim = new[]
+                {
+                    new Tim(Tim.Pemain, "Lamongan", WarnaPemain),
+                    new Tim(Tim.Musuh, lawan.Nama, lawan.Warna),
+                };
+            }
 
             UiAkar = UiBantu.BuatKanvas(transform, out var kanvas);
             Kanvas = kanvas;
@@ -100,13 +123,35 @@ namespace AsSiyadah
 
             if (Sesi.ModeUji)
             {
-                // Uji tahap 1: 20 unit, tanpa modul.
+                // Uji tahap 1: 20 unit, tanpa modul (pada Jatim: di sekitar Lamongan).
+                var asal = jatim ? Medan.Pusat(PenyambungDaerah.Awal) : Vector3.zero;
                 for (int i = 0; i < 20; i++)
-                    Dunia.BuatUnit("prajurit", Dunia.Pemain, new Vector3((i % 5) * 1.6f - 3.2f, 0f, 10f + Mathf.Floor(i / 5f) * 1.6f));
+                    Dunia.BuatUnit("prajurit", Dunia.Pemain, asal + new Vector3((i % 5) * 1.6f - 3.2f, 0f, 10f + Mathf.Floor(i / 5f) * 1.6f));
                 return;
             }
-            Mulai();
+            if (jatim) BangunJatim();
+            else Mulai();
         }
+
+        /// <summary>
+        /// Awal permainan di medan Jatim (kerangka P0): kepemilikan wilayah, satu balai kota + 5 warga pemain di Lamongan, lalu semua
+        /// modul KECUALI <c>lawan</c> (AI penghuni hanya bertahan; paket C menambah penjaga daerah, paket A tanah dan NavMesh sungguhan).
+        /// Penghuni 37 daerah lain belum ada di P0.
+        /// </summary>
+        private void BangunJatim()
+        {
+            Sesi.Dikuasai = new List<string> { PenyambungDaerah.Awal };
+            Dunia.Wilayah = new Wilayah();
+            var balai = Medan.Pusat(PenyambungDaerah.Awal);
+            Dunia.BuatBangunan("balai_kota", Dunia.Pemain, balai, daerah: "");
+            Peta.PanggangSekarang();   // rintangan balai masuk navmesh
+            for (int i = 0; i < 5; i++)
+                Dunia.BuatUnit("warga", Dunia.Pemain, balai + new Vector3(i * 1.6f - 3.2f, 0f, -6f));
+            _modul.AddRange(PenemuModul.PasangSemua(Dunia, UiAkar, transform, SaringJatim));
+        }
+
+        /// <summary>Modul yang dipasang di medan Jatim: semua kecuali <c>lawan</c> (AI bertahan saja).</summary>
+        public static bool SaringJatim(PenemuModul.Temuan t) => t.Nama != "lawan";
 
         private void Mulai()
         {
