@@ -95,3 +95,7 @@ Progres permainan (*save*) tersimpan di masing-masing komputer.
 - Daftar peradaban tiap daerah dan ciri khasnya.
 - Pedang sebagai pasukan inti atau pasukan khas daerah (arti "zaman" dan *landmark* sudah diputuskan, lihat docs/KEPUTUSAN-DESAIN.md).
 - Sumber model 3D.
+
+## Atribusi data
+
+- Batas wilayah kabupaten/kota Jawa Timur di peta kampanye: [geoBoundaries](https://www.geoboundaries.org/) (sumber BPS), lisensi [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/). Data disederhanakan dan diproyeksikan ulang oleh `alat/peta-jatim/`; gambar petanya dibuat sendiri dari data itu. Rinciannya: `docs/status-unity/peta-jatim.md`.
