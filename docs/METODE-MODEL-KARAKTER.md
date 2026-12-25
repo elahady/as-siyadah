@@ -45,9 +45,11 @@ Butuh Python dengan Pillow dan numpy. Menghasilkan di `seni/blender/acuan/`: `de
 - Ambang latar (`lum > 205`, `sat < 18`) bila latarnya lain.
 Cek hasil dengan melihat `acuan/depan.png` dan topeng siluetnya; siluet harus bersih dan satu bagian.
 
+**Lembar dengan latar gradien (Warga, Teknisi, 25 Desember 2026):** ambang tunggal gagal (helm putih hilang; "kebiruan" bocor di tengah lembar yang lebih putih). Dua cara yang terbukti: (a) **model latar halus**, polinomial derajat 6 per kanal dicocokkan pada piksel latar di celah antar tampak (pencilan dibuang berulang), karakter = selisih > 11 (> 5,5 di baris helm): `siapkan_acuan_warga.py`; (b) **tepi kuat + banjir latar** dari sudut, buka-tutup 9 piksel: `siapkan_acuan_teknisi.py`. Lalu ambil hanya komponen yang memuat **biji di badan** (membuang garis pemandu, kisi lantai, label), dan di baris lantai buang sorot terang (hanya piksel gelap/sepatu). **Selalu simpan gambar diagnostik** (tepi siluet merah di atas lembar) dan lihat sebelum lanjut. Ukur titik sendi dengan **kisi meter** yang digambar di atas potongan acuan, bukan menebak. Satu skrip per karakter (`siapkan_acuan_<jenis>.py`, `acuan/<jenis>/`, `<jenis>.py`) sudah dipakai supaya karakter bisa dikerjakan paralel tanpa bentrok.
+
 ## 3. Membangun model di Blender
 
-Blender portabel 4.5 LTS (tanpa UAC): `C:\Users\pc2\tools\blender\blender.exe` di PC kantor (unduh zip dari download.blender.org, cocokkan checksum, ekstrak). Di PC lain pasang dengan cara sama.
+Blender portabel 4.5 LTS (tanpa UAC): `C:\Users\pc2\tools\blender\blender.exe` di PC kantor, `C:\Users\roziq\tools\blender\blender.exe` di PC rumah (unduh zip dari download.blender.org, cocokkan checksum, ekstrak). Di PC lain pasang dengan cara sama. Python dengan Pillow dan numpy untuk `siapkan_acuan*.py`: `py -3.11` (Python bawaan Blender tidak punya Pillow; tanpa scipy/cv2).
 
 ```
 blender -b --factory-startup -P seni/blender/prajurit.py -- --glb aset/model/prajurit.glb --render <folder PNG>
@@ -95,6 +97,11 @@ Lalu **lihat di game sungguhan** (bukan hanya Blender): buat skrip SceneTree sem
 - **Bintik terang di tepi** (latar putih bocor): naikkan erosi siluet di `siapkan_acuan.py` (sekarang `MinFilter(11)`).
 - **Benda kecil yang menempel di ujung tangan** (misalnya buku jari) melayang bila tak mengikuti bentuk; lebih baik dibuang.
 - **Berkas besar:** atlas 2048 membuat `.glb` ±4 MB per jenis. Boleh turun ke 1024 bila jumlah jenis bertambah banyak.
+- **`ImageDraw.floodfill` diam-diam tidak menulis** pada gambar hasil `Image.fromarray(...)` (buffer numpy; Pillow 13): panggil `.copy()` dulu, atau isi sendiri per baris. Akibatnya siluet jadi seluruh gambar tanpa galat.
+- **Pengisian lubang siluet** dilakukan per tampak dengan tepi kosong (`np.pad`): kisi lantai menyambung ketiga tampak dan menutup latar jadi "lubang".
+- **Blender 4.5: `--render` dengan jalur relatif tidak menulis PNG** (tanpa galat); pakai jalur absolut.
+- **Menguji klip di FBX hasil impor Blender 4.5** butuh `animation_data.action_slot = aksi.slots[0]` dan nama klip berawalan `Rangka|Rangka|`; tanpa slot, semua bingkai tampak sama.
+- **Sudut 45° "tubuh kedua"** adalah bawaan metode (foto samping menempel di sisi badan yang datar); `--tajam 24` di `warga.py` (bawaan 8) menyempitkan zona campur tetapi tidak menghilangkannya.
 - **Impor Godot membuat berkas `.import`** untuk gambar; jangan sampai ikut di folder dokumentasi (`.gdignore` sudah ada).
 - Di PowerShell/Bash kendala pengutipan: tulis skrip panjang ke berkas dengan alat tulis, jangan lewat *heredoc* bertingkat; path Windows di string Python biasa memicu `\U`, pakai string mentah (`r"..."`).
 
@@ -109,6 +116,14 @@ Lalu **lihat di game sungguhan** (bukan hanya Blender): buat skrip SceneTree sem
 - [ ] Warna tim terlihat dari kamera game; kaki menapak; menghadap -Z.
 - [ ] Terdaftar di `BERKAS` (`model_glb.gd`); tujuh uji lulus; uji pertempuran dua tim.
 - [ ] Pratinjau disalin ke `docs/grafis/`; `docs/RENCANA-GRAFIS.md` dan `docs/STATUS.md` diperbarui; commit dan push.
+
+## 7b. Karakter yang sudah dibuat dengan metode ini
+
+| Karakter | Lembar | Skrip | Keluaran | Catatan |
+|---|---|---|---|---|
+| Prajurit | `referensi-prajurit-modern.jpg` | `prajurit.py` | GLB + FBX (penuh dan ringan), prefab Unity | di game |
+| Warga | `referensi-warga.png` | `warga.py` | FBX penuh (13,6 ribu segitiga) dan ringan (4,8 ribu) | [status-unity/warga.md](status-unity/warga.md); belum ada prefab |
+| Teknisi | `referensi-teknisi.png` | `teknisi.py` | FBX penuh (13,6 ribu segitiga) | [status-unity/teknisi.md](status-unity/teknisi.md); belum ada prefab, belum ada versi ringan |
 
 ## 8. Belum ada / rencana perbaikan metode
 
