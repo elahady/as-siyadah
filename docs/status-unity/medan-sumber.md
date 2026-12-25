@@ -33,7 +33,7 @@ PemeliharaSumber.Saat                        // pemelihara aktif (null di arena)
 - Sisa panen disimpan di data saat daerah tidur; sumber yang habis tidak dibuat lagi. Titik yang tertutup alas bangunan (`Peta.Rintangan`) dilewati saat bangun dan tetap berupa data.
 
 ## Hasil uji
-Lihat bagian akhir (diisi sesudah putaran penuh).
+EditMode penuh: 82/82 lulus (9 baru `UjiSebarSumber`). PlayMode penuh: 285 lulus, 0 gagal, 2 dilewati (tangkapan layar yang memang dilewati; 4 uji baru `UjiSumberJatim` lulus). Hasil: `C:/w/_hasil/sumber-edit.xml`, `sumber-play.xml`.
 
 ## Risiko / catatan untuk paket lain
 - Folder `Scripts/Medan/` dan `Medan.meta` juga dibuat paket A: `.meta` folder akan berbenturan saat gabung (ambil salah satu; isinya hanya folder). Namespace `SebarSumber` adalah `AsSiyadah.Ekonomi` (bukan `AsSiyadah.Medan`, supaya nama `Medan` tetap menunjuk kelas statis).
