@@ -87,7 +87,10 @@ namespace AsSiyadah.Tests
         {
             foreach (var kunci in Data.Daerah.Kunci)
                 foreach (var t in Data.Daerah[kunci].Tetangga)
+                {
+                    if ((kunci == "bangkalan" && t == "surabaya") || (kunci == "surabaya" && t == "bangkalan")) continue;   // Suramadu, bukan batas darat
                     Assert.Greater(UjiPetaJatim.PanjangBatas(kunci, t), 4f, kunci + " dan " + t + " berbatasan di peta");
+                }
         }
 
         [Test]
