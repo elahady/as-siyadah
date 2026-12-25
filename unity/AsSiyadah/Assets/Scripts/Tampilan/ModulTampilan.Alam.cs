@@ -54,6 +54,37 @@ namespace AsSiyadah.Tampilan
         private void GantiAlamJatim()
         {
             if (_kamera != null && _kamera.Kamera != null) _kamera.Kamera.backgroundColor = new Color(0.72f, 0.83f, 0.93f);
+            var peta = Dunia.Peta;
+            if (peta == null || peta.Bentuk != ModeMedan.Jatim) return;
+            // Paket G: selimut wilayah (tint dan garis batas tiap daerah) dan penanda daerah untuk kamera jauh. Tanah dan laut
+            // sudah ber-shader sendiri sejak Peta.BuatTanahJatim (BahanMedan).
+            var akar = new GameObject("AlamJatim").transform;
+            akar.SetParent(peta.transform, false);
+            _akarJatim = akar;
+            AkarAlam = akar;
+            _selimut = SelimutWilayah.Pasang(peta, Dunia.Wilayah, akar);
+            _penanda = PenandaDaerah.Pasang(akar, _kamera, Dunia.Wilayah);
+        }
+
+        /// <summary>Selimut wilayah medan Jatim (null di arena atau bila belum terpasang); untuk uji.</summary>
+        public SelimutWilayah Selimut => _selimut;
+
+        /// <summary>Penanda daerah medan Jatim (null di arena); untuk uji.</summary>
+        public PenandaDaerah Penanda => _penanda;
+
+        private Transform _akarJatim;
+        private SelimutWilayah _selimut;
+        private PenandaDaerah _penanda;
+
+        /// <summary>Kabut jarak ringan (eksponensial kuadrat) berwarna cakrawala: menyembunyikan tepi bidang laut dan menjauhkan latar.</summary>
+        public const float KepekatanKabutJatim = 0.00022f;
+
+        private static void AturKabutJatim()
+        {
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogDensity = KepekatanKabutJatim;
+            RenderSettings.fogColor = new Color(0.72f, 0.83f, 0.93f);
         }
 
         private void GantiAlam()
@@ -249,6 +280,7 @@ namespace AsSiyadah.Tampilan
             RenderSettings.ambientEquatorColor = new Color(0.72f, 0.83f, 0.93f) * 0.8f;
             RenderSettings.ambientGroundColor = new Color(0.35f, 0.45f, 0.3f) * 0.8f;
             RenderSettings.fog = false;
+            if (Dunia.Medan) AturKabutJatim();
             var akar = Dunia.transform.parent;
             var lampu = akar != null ? akar.GetComponentInChildren<Light>() : FindAnyObjectByType<Light>();
             if (lampu != null && lampu.type == LightType.Directional)
@@ -309,8 +341,24 @@ namespace AsSiyadah.Tampilan
         }
 
 
+        private readonly List<int> _sumberMati = new List<int>();
+
+        /// <summary>
+        /// Buang entri <c>_sumber</c> yang modelnya sudah hancur (sumber habis dipanen atau daerahnya tidur: <c>PemeliharaSumber</c> menghancurkan
+        /// GameObject-nya beserta simpul model). Tanpa ini kamus tumbuh tiap bangun-tidur daerah. Kembalian: jumlah entri yang dibuang.
+        /// </summary>
+        private int BersihkanSumber()
+        {
+            _sumberMati.Clear();
+            foreach (var kv in _sumber)
+                if (kv.Value.Simpul == null) _sumberMati.Add(kv.Key);
+            for (int i = 0; i < _sumberMati.Count; i++) _sumber.Remove(_sumberMati[i]);
+            return _sumberMati.Count;
+        }
+
         private void SesuaikanSumber()
         {
+            BersihkanSumber();
             HiasSumber();
             foreach (var s in Dunia.DaftarSumber)
             {

@@ -138,6 +138,9 @@ namespace AsSiyadah.Tampilan
                 Rakit.BersihkanBahan();
             }
             _efek?.Bersihkan();
+            _titikJauh?.Bersihkan();
+            _titikJauh = null;
+            if (_akarJatim != null) Destroy(_akarJatim.gameObject);
             LepasMesh();
         }
 
@@ -157,6 +160,7 @@ namespace AsSiyadah.Tampilan
         {
             if (!_terpasang) return;
             float delta = Time.deltaTime;
+            PerbaruiRincian();
             if (delta > 0f)
             {
                 for (int i = _wujud.Count - 1; i >= 0; i--)
@@ -167,6 +171,7 @@ namespace AsSiyadah.Tampilan
                         _wujud.RemoveAt(i);
                         continue;
                     }
+                    if (w.Jauh) continue;   // LOD jauh (medan Jatim): tidak digambar, tidak dianimasikan
                     if (w.E is Unit) AnimasiUnit(w, delta);
                     else AnimasiBangunan(w);
                 }

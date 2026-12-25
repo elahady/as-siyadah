@@ -41,6 +41,7 @@ namespace AsSiyadah.Tampilan
             if (e is Bangunan b) b.Rampung -= BangunanRampung;
             // Dilepas (menyerah): tanpa mayat, ledakan, atau puing; model ikut hilang bersama GameObject entitas.
             if (e.Dilepas) return;
+            if (w.Jauh && e is Unit) return;   // unit AI jauh gugur di luar pandangan: tanpa mayat dan efek
             if (e is Unit u) Mayat(u, w);
             else Runtuh((Bangunan)e);
         }

@@ -1,0 +1,16 @@
+Kinerja tampilan medan Jatim (paket G), Editor batch, GPU: NVIDIA GeForce RTX 3060, API: Direct3D12
+Sampel 90 bingkai per skenario setelah pemanasan 30. ms = rata-rata (p95).
+Awal: sampel daratan 90 ms + jarak pantai 23 ms (768x424 sel); pita garis 38 daerah 7 ms (6476 simpul, 6476 segitiga)
+Daerah terbangun: sumenep, pamekasan, banyuwangi, kota_blitar; entitas: 72 unit, 56 bangunan (semua tim)
+1600x900 | dekat 60 m    | LOD mati  | bingkai 2.84 (3.43) | render+GPU 4.48 (5.16) | total 7.32 ms (~137 FPS) | renderer aktif 829 | unit jauh 0, bangunan jauh 0
+1600x900 | dekat 60 m    | LOD nyala | bingkai 2.38 (3.00) | render+GPU 3.53 (4.14) | total 5.91 ms (~169 FPS) | renderer aktif 571 | unit jauh 52, bangunan jauh 41
+1600x900 | sedang 260 m  | LOD mati  | bingkai 1.32 (1.57) | render+GPU 2.15 (2.25) | total 3.46 ms (~289 FPS) | renderer aktif 553 | unit jauh 0, bangunan jauh 0
+1600x900 | sedang 260 m  | LOD nyala | bingkai 1.23 (1.47) | render+GPU 2.17 (2.27) | total 3.40 ms (~294 FPS) | renderer aktif 228 | unit jauh 66, bangunan jauh 52
+1600x900 | peta penuh    | LOD mati  | bingkai 3.05 (3.34) | render+GPU 4.07 (4.30) | total 7.13 ms (~140 FPS) | renderer aktif 588 | unit jauh 0, bangunan jauh 0
+1600x900 | peta penuh    | LOD nyala | bingkai 1.26 (1.50) | render+GPU 2.15 (2.25) | total 3.40 ms (~294 FPS) | renderer aktif 263 | unit jauh 66, bangunan jauh 52
+3440x1440 | dekat 60 m    | LOD mati  | bingkai 2.35 (3.07) | render+GPU 7.50 (8.98) | total 9.84 ms (~102 FPS) | renderer aktif 864 | unit jauh 0, bangunan jauh 0
+3440x1440 | dekat 60 m    | LOD nyala | bingkai 2.26 (2.54) | render+GPU 7.54 (8.68) | total 9.80 ms (~102 FPS) | renderer aktif 606 | unit jauh 52, bangunan jauh 41
+3440x1440 | sedang 260 m  | LOD mati  | bingkai 1.46 (1.72) | render+GPU 5.00 (4.94) | total 6.47 ms (~155 FPS) | renderer aktif 588 | unit jauh 0, bangunan jauh 0
+3440x1440 | sedang 260 m  | LOD nyala | bingkai 1.37 (1.58) | render+GPU 4.99 (4.74) | total 6.36 ms (~157 FPS) | renderer aktif 263 | unit jauh 66, bangunan jauh 52
+3440x1440 | peta penuh    | LOD mati  | bingkai 3.15 (3.47) | render+GPU 6.98 (8.30) | total 10.13 ms (~99 FPS) | renderer aktif 588 | unit jauh 0, bangunan jauh 0
+3440x1440 | peta penuh    | LOD nyala | bingkai 1.35 (1.51) | render+GPU 5.01 (4.81) | total 6.36 ms (~157 FPS) | renderer aktif 263 | unit jauh 66, bangunan jauh 52

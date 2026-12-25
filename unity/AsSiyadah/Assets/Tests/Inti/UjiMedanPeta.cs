@@ -321,7 +321,7 @@ namespace AsSiyadah.Tests
             {
                 var mr = peta.RendererDarat(k);
                 Assert.IsNotNull(mr, k);
-                Assert.AreSame(PembangunTanah.Bahan, mr.sharedMaterial, "bahan bersama (SRP Batcher)");
+                Assert.AreSame(BahanMedan.Tanah, mr.sharedMaterial, "bahan bersama (satu bahan tanah Jatim, paket G)");
                 Assert.IsFalse(mr.GetComponent<Collider>() != null, "tanpa collider");
             }
             Assert.IsNotNull(peta.transform.Find("Visual/Laut"));
