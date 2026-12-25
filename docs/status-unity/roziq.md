@@ -1,7 +1,7 @@
 # Model Roziq (tokoh sentral)
 
 Dibuat 25 Desember 2026 dari lembar acuan pemilik `docs/referensi-karakter/referensi-roziq.jpeg` dengan metode baku.
-Pratinjau: `docs/grafis/roziq-pratinjau.png`. **Belum dinilai pemilik, belum ada prefab/Animator/material Unity, belum diuji di Unity.**
+Pratinjau: `docs/grafis/roziq-pratinjau.png`. **Belum dinilai pemilik. Terpasang di game (prefab, Animator, material, `WarnaTim`) dan diuji di Unity: lihat [roziq-unity.md](roziq-unity.md).**
 
 | Berkas | Isi |
 |---|---|

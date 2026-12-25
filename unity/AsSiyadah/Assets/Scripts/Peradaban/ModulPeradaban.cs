@@ -465,7 +465,7 @@ namespace AsSiyadah.Peradaban
             Pahlawan = BuatDekatMarkas("roziq", Dunia.Pemain);
             if (Pahlawan == null) return;
             _waktuPahlawan = JedaPahlawan;
-            PapanNamaPahlawan = EfekPeradaban.PapanNama(Dunia.transform, Pahlawan.transform, "Roziq", new Color(1f, 0.85f, 0.3f), 2.6f,
+            PapanNamaPahlawan = EfekPeradaban.PapanNama(Dunia.transform, Pahlawan.transform, "Roziq", new Color(1f, 0.85f, 0.3f), Tampilan.ModelPrefab.TinggiPapanNama("roziq"),
                 () => Dunia != null && Dunia.Kamera != null ? Dunia.Kamera.Kamera : null);
             Pahlawan.Mati += _ =>
             {
