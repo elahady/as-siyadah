@@ -34,6 +34,7 @@ namespace AsSiyadah.Tests
         private IEnumerator Mulai()
         {
             _p = PermainanUji.Mulai(modeUji: false, ModeMedan.Jatim);
+            _p.TanpaPenghuni();   // uji ini membuat penghuninya sendiri; penjaga paket C (bangun otomatis dekat Lamongan) dimatikan
             yield return PermainanUji.Bingkai(5);
             _d = _p.Dunia;
             _pesan.Clear();

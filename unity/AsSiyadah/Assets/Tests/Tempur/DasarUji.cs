@@ -70,6 +70,16 @@ namespace AsSiyadah.Tests
         }
 
         /// <summary>Pasang modul tiruan (bertanda Eksplisit) menurut nama.</summary>
+        /// <summary>
+        /// Seperti <see cref="PasangTiruan(string)"/> tetapi hanya tipe <typeparamref name="T"/>: ada beberapa tiruan bernama sama
+        /// (Tempur dan Peradaban), dan urutan antar-tipe sama-nama tidak tentu (Sort tak stabil), jadi pemanggil yang mengubah tipe wajib memakai ini.
+        /// </summary>
+        public T PasangTiruan<T>(string nama) where T : Modul
+        {
+            var hasil = PenemuModul.PasangSemua(Dunia, Utama.UiAkar, Utama.transform, t => t.Eksplisit && t.Nama == nama && t.Tipe == typeof(T), termasukEksplisit: true);
+            return hasil.Count > 0 ? (T)hasil[hasil.Count - 1] : null;
+        }
+
         public Modul PasangTiruan(string nama)
         {
             var hasil = PenemuModul.PasangSemua(Dunia, Utama.UiAkar, Utama.transform, t => t.Eksplisit && t.Nama == nama, termasukEksplisit: true);

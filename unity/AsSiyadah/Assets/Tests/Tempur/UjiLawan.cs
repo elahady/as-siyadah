@@ -264,7 +264,7 @@ namespace AsSiyadah.Tests
         public IEnumerator Ekonomi_WargaMenganggurDibagiMenurutBobotBahan()
         {
             yield return Mulai();
-            var e = (EkonomiTiruan)_h.PasangTiruan("ekonomi");
+            var e = _h.PasangTiruan<EkonomiTiruan>("ekonomi");
             Assert.IsNotNull(Dunia.AmbilModul("ekonomi") as IEkonomi);
             Dunia.BuatSumber("pangan", new Vector3(-15, 0, -20), 500);
             Dunia.BuatSumber("kayu", new Vector3(-20, 0, -20), 500);
@@ -287,7 +287,7 @@ namespace AsSiyadah.Tests
         public IEnumerator Ekonomi_TanpaSumberDiMapTetapCadangan()
         {
             yield return Mulai();
-            var e = (EkonomiTiruan)_h.PasangTiruan("ekonomi");
+            var e = _h.PasangTiruan<EkonomiTiruan>("ekonomi");
             yield return Tunggu(3f);
             Assert.AreEqual(0, e.Panggilan.Count, "tanpa sumber daya di peta: ekonomi tidak dipakai (jalur cadangan)");
         }
@@ -296,7 +296,7 @@ namespace AsSiyadah.Tests
         public IEnumerator Markas_BalaiKotaMelatihWargaLewatMarkas_DanBarakDirikanOlehMarkas()
         {
             yield return Mulai();
-            var m = (MarkasTiruan)_h.PasangTiruan("markas");
+            var m = _h.PasangTiruan<MarkasTiruan>("markas");
             _lawan.Waktu = 41.0;
             yield return Tunggu(2.5f);
             Assert.IsTrue(m.Dilatih.Exists(x => x.jenis == "warga" && x.bangunan.Jenis == "balai_kota"), "latih warga lewat IMarkas.Latih");
@@ -353,7 +353,7 @@ namespace AsSiyadah.Tests
         public IEnumerator Peradaban_JadwalLandmarkBerurutanDanRiset()
         {
             yield return Mulai();
-            var p = (PeradabanTiruan)_h.PasangTiruan("peradaban");
+            var p = _h.PasangTiruan<PeradabanTiruan>("peradaban");
             _lawan.Waktu = 230.0;   // lewat ambang landmark 1 (225 untuk tingkat 1)
             yield return Tunggu(1.5f);
             Assert.IsTrue(p.BangunDipanggil.Count >= 1 && p.BangunDipanggil[0] == "alun_alun", "IPeradaban.BangunLandmark(alun_alun) dipanggil: ekonomi dulu");
@@ -387,7 +387,7 @@ namespace AsSiyadah.Tests
         public IEnumerator Peradaban_NuklirHanyaUntukLawanBerat()
         {
             yield return Mulai("tuban");   // tingkat 1
-            var p = (PeradabanTiruan)_h.PasangTiruan("peradaban");
+            var p = _h.PasangTiruan<PeradabanTiruan>("peradaban");
             p.NuklirSiap = true;
             yield return Tunggu(2.5f);
             Assert.AreEqual(0, p.NuklirDiluncurkan.Count, "tingkat < 3: tidak memakai rudal");
@@ -396,7 +396,7 @@ namespace AsSiyadah.Tests
             yield return null;
 
             yield return Mulai(DaerahUji.DenganTingkat(3));   // tingkat 3
-            p = (PeradabanTiruan)_h.PasangTiruan("peradaban");
+            p = _h.PasangTiruan<PeradabanTiruan>("peradaban");
             p.NuklirSiap = true;
             yield return Tunggu(2.5f);
             Assert.GreaterOrEqual(p.NuklirDiluncurkan.Count, 1, "tingkat 3: rudal diluncurkan");
@@ -409,7 +409,7 @@ namespace AsSiyadah.Tests
         {
             yield return Mulai();
             ((Modul)Dunia.AmbilModul("tempur")).enabled = false;   // yang asli dimatikan: hanya tiruan yang menerima perintah
-            var t = (TempurTiruan)_h.PasangTiruan("tempur");
+            var t = _h.PasangTiruan<TempurTiruan>("tempur");
             Assert.IsNotNull(Dunia.AmbilModul("tempur") as ITempur);
             for (int i = 0; i < 3; i++)
                 Dunia.BuatUnit("prajurit", Dunia.Musuh, new Vector3(i * 1.5f - 1.5f, 0, -28));
@@ -428,7 +428,7 @@ namespace AsSiyadah.Tests
         {
             yield return Mulai();
             ((Modul)Dunia.AmbilModul("tempur")).enabled = false;
-            var t = (TempurTiruan)_h.PasangTiruan("tempur");
+            var t = _h.PasangTiruan<TempurTiruan>("tempur");
             var jaga = Dunia.BuatUnit("prajurit", Dunia.Musuh, new Vector3(0, 0, -30));
             var penyusup = Dunia.BuatUnit("prajurit", Dunia.Pemain, new Vector3(0, 0, -25));   // 13 m dari balai kota lawan (< 20)
             yield return Tunggu(1.5f);

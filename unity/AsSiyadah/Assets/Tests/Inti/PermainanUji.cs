@@ -43,6 +43,19 @@ namespace AsSiyadah.Tests
             return p;
         }
 
+        /// <summary>
+        /// Medan Jatim tanpa penghuni hidup: semua daerah diredam dan modul <c>penjaga</c> dimatikan, sehingga uji yang membuat
+        /// penghuni sendiri (paket kepemilikan, kontrak, dll.) tidak bercampur dengan penghuni yang terbangun otomatis di sekitar Lamongan.
+        /// Aman dipanggil di arena (tidak berbuat apa-apa).
+        /// </summary>
+        public void TanpaPenghuni()
+        {
+            var penjaga = Dunia.AmbilModul<AsSiyadah.Penghuni.PenjagaDaerah>();
+            if (penjaga == null) return;
+            foreach (var r in new System.Collections.Generic.List<AsSiyadah.Penghuni.RekamDaerah>(penjaga.Daftar)) penjaga.Redam(r.Kunci);
+            penjaga.enabled = false;
+        }
+
         /// <summary>Hancurkan dunia dan kembalikan pengaturan waktu/sesi.</summary>
         public void Selesai()
         {

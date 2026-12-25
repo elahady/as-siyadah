@@ -389,7 +389,7 @@ namespace AsSiyadah.Tests
             int gajah = 0;
             foreach (var u in D.DaftarUnit) if (u.Jenis == "gajah_mada" && u.Daerah == "mojokerto") gajah++;
             Assert.AreEqual(1, gajah, "garnisun bos: Gajah Mada");
-            Assert.IsFalse(balai.Kebal, "segel dipasang paket kepemilikan, bukan paket ini");
+            Assert.IsTrue(balai.Kebal, "segel bos dipasang paket kepemilikan (PemantauBalai) saat daerah bangun, dan belum terbuka");
         }
     }
 }

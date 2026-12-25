@@ -356,7 +356,7 @@ namespace AsSiyadah.Tests
 
             var lam = Medan.Pusat("lamongan");
             Bangunan balai = null;
-            foreach (var b in d.DaftarBangunan) if (b.Jenis == "balai_kota") balai = b;
+            foreach (var b in d.DaftarBangunan) if (b.Jenis == "balai_kota" && b.Tim == d.Pemain) balai = b;   // penghuni (paket C) boleh ada di dunia
             Assert.IsNotNull(balai, "balai kota pemain");
             Assert.AreSame(d.Pemain, balai.Tim);
             Assert.Less(Geo.JarakDatar(balai.Posisi, lam), 0.01f, "balai di Lamongan");

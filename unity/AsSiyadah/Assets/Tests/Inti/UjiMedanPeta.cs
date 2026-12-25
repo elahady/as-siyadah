@@ -357,9 +357,11 @@ namespace AsSiyadah.Tests
                 Assert.IsTrue(utama.Peta.Siap);
                 yield return null;
                 Assert.IsNull(GameObject.Find("LayarMuat"), "layar muat ditutup");
-                Assert.AreEqual(1, utama.Dunia.DaftarBangunan.Count, "balai kota pemain");
+                int balaiPemain = 0;
+                foreach (var b in utama.Dunia.DaftarBangunan) if (b.Tim == utama.Dunia.Pemain) balaiPemain++;   // penghuni (paket C) boleh ada di dunia
+                Assert.AreEqual(1, balaiPemain, "balai kota pemain");
                 int warga = 0;
-                foreach (var u in utama.Dunia.DaftarUnit) if (u.Jenis == "warga") warga++;
+                foreach (var u in utama.Dunia.DaftarUnit) if (u.Jenis == "warga" && u.Tim == utama.Dunia.Pemain) warga++;
                 Assert.AreEqual(5, warga);
                 Assert.IsNotNull(utama.Dunia.AmbilModul("ekonomi"));
                 Assert.IsNull(utama.Dunia.AmbilModul("lawan"));
