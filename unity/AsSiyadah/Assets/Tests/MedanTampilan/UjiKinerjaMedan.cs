@@ -25,7 +25,7 @@ namespace AsSiyadah.Tests.MedanTampilanUji
     [Category("Kinerja")]
     public sealed class UjiKinerjaMedan
     {
-        private const int Pemanasan = 12;
+        private const int Pemanasan = 30;
         private const int Sampel = 90;
 
         [UnityTest]
@@ -105,7 +105,7 @@ namespace AsSiyadah.Tests.MedanTampilanUji
                             s.atur();
                             // pastikan 4 daerah tetap terbangun selama pengukuran
                             foreach (var kk in terbangun) penjaga.Aktifkan(kk);
-                            yield return PermainanUji.Bingkai(Pemanasan);
+                            for (int i = 0; i < Pemanasan; i++) { yield return null; kamera.Render(); }   // pemanasan termasuk render (kompilasi varian shader, cache)
                             var ms = new List<double>(Sampel);
                             var msRender = new List<double>(Sampel);
                             for (int i = 0; i < Sampel; i++)
