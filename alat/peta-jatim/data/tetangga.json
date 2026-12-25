@@ -1,0 +1,220 @@
+{
+ "bangkalan": [
+  "sampang",
+  "surabaya"
+ ],
+ "banyuwangi": [
+  "bondowoso",
+  "jember",
+  "situbondo"
+ ],
+ "blitar": [
+  "kediri",
+  "kota_blitar",
+  "malang",
+  "tulungagung"
+ ],
+ "bojonegoro": [
+  "jombang",
+  "lamongan",
+  "madiun",
+  "nganjuk",
+  "ngawi",
+  "tuban"
+ ],
+ "bondowoso": [
+  "banyuwangi",
+  "jember",
+  "probolinggo",
+  "situbondo"
+ ],
+ "gresik": [
+  "lamongan",
+  "mojokerto",
+  "sidoarjo",
+  "surabaya"
+ ],
+ "jember": [
+  "banyuwangi",
+  "bondowoso",
+  "lumajang",
+  "probolinggo"
+ ],
+ "jombang": [
+  "bojonegoro",
+  "kediri",
+  "lamongan",
+  "malang",
+  "mojokerto",
+  "nganjuk"
+ ],
+ "kediri": [
+  "blitar",
+  "jombang",
+  "kota_kediri",
+  "malang",
+  "nganjuk",
+  "tulungagung"
+ ],
+ "kota_batu": [
+  "malang",
+  "mojokerto",
+  "pasuruan"
+ ],
+ "kota_blitar": [
+  "blitar"
+ ],
+ "kota_kediri": [
+  "kediri"
+ ],
+ "kota_madiun": [
+  "madiun",
+  "magetan"
+ ],
+ "kota_malang": [
+  "malang"
+ ],
+ "kota_mojokerto": [
+  "mojokerto",
+  "sidoarjo"
+ ],
+ "kota_pasuruan": [
+  "pasuruan"
+ ],
+ "kota_probolinggo": [
+  "probolinggo"
+ ],
+ "surabaya": [
+  "bangkalan",
+  "gresik",
+  "sidoarjo"
+ ],
+ "lamongan": [
+  "bojonegoro",
+  "gresik",
+  "jombang",
+  "mojokerto",
+  "tuban"
+ ],
+ "lumajang": [
+  "jember",
+  "malang",
+  "probolinggo"
+ ],
+ "madiun": [
+  "bojonegoro",
+  "kota_madiun",
+  "magetan",
+  "nganjuk",
+  "ngawi",
+  "ponorogo"
+ ],
+ "magetan": [
+  "kota_madiun",
+  "madiun",
+  "ngawi",
+  "ponorogo"
+ ],
+ "malang": [
+  "blitar",
+  "jombang",
+  "kediri",
+  "kota_batu",
+  "kota_malang",
+  "lumajang",
+  "mojokerto",
+  "pasuruan",
+  "probolinggo"
+ ],
+ "mojokerto": [
+  "gresik",
+  "jombang",
+  "kota_batu",
+  "kota_mojokerto",
+  "lamongan",
+  "malang",
+  "pasuruan",
+  "sidoarjo"
+ ],
+ "nganjuk": [
+  "bojonegoro",
+  "jombang",
+  "kediri",
+  "madiun",
+  "ponorogo",
+  "tulungagung"
+ ],
+ "ngawi": [
+  "bojonegoro",
+  "madiun",
+  "magetan"
+ ],
+ "pacitan": [
+  "ponorogo",
+  "trenggalek"
+ ],
+ "pamekasan": [
+  "sampang",
+  "sumenep"
+ ],
+ "pasuruan": [
+  "kota_batu",
+  "kota_pasuruan",
+  "malang",
+  "mojokerto",
+  "probolinggo",
+  "sidoarjo"
+ ],
+ "ponorogo": [
+  "madiun",
+  "magetan",
+  "nganjuk",
+  "pacitan",
+  "trenggalek",
+  "tulungagung"
+ ],
+ "probolinggo": [
+  "bondowoso",
+  "jember",
+  "kota_probolinggo",
+  "lumajang",
+  "malang",
+  "pasuruan",
+  "situbondo"
+ ],
+ "sampang": [
+  "bangkalan",
+  "pamekasan"
+ ],
+ "sidoarjo": [
+  "gresik",
+  "kota_mojokerto",
+  "mojokerto",
+  "pasuruan",
+  "surabaya"
+ ],
+ "situbondo": [
+  "banyuwangi",
+  "bondowoso",
+  "probolinggo"
+ ],
+ "sumenep": [
+  "pamekasan"
+ ],
+ "trenggalek": [
+  "pacitan",
+  "ponorogo",
+  "tulungagung"
+ ],
+ "tuban": [
+  "bojonegoro",
+  "lamongan"
+ ],
+ "tulungagung": [
+  "blitar",
+  "kediri",
+  "nganjuk",
+  "ponorogo",
+  "trenggalek"
+ ]
+}

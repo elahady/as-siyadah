@@ -71,6 +71,13 @@ namespace AsSiyadah.Inti
     {
         public string Nama;
         public string Info;
+        /// <summary>
+        /// Jenis efek: "pangan" | "emas" | "kayu" | "batu" (laju bahan per detik = Nilai), "pulih" (unit pulih Nilai hp/detik),
+        /// "amuk" (serangan naik begitu ada bangunan rusak parah), "pasukan" (prajurit tangguh datang berkala),
+        /// "perkuat" (unit baru lebih cepat dan tahan). Kosong = hanya teks.
+        /// </summary>
+        public string Jenis = "";
+        public float Nilai;
     }
 
     public sealed class DataDaerah

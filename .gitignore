@@ -8,3 +8,6 @@ build/
 uji/*.png
 # Salinan kerja agent
 .claude/
+
+# Sumber batas wilayah mentah (10 MB, diunduh ulang oleh alat/peta-jatim)
+alat/peta-jatim/data/idn-adm2-sederhana.geojson
