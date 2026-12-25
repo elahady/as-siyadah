@@ -42,3 +42,10 @@ Game dirilis bertahap: Jawa Timur dulu, beberapa bulan kemudian Jawa Tengah, dan
 - Daftar pasukan lengkap: usulan dan deskripsi tiap karakter ada di [DESKRIPSI-KARAKTER.md](DESKRIPSI-KARAKTER.md), belum disetujui.
 - Daftar peradaban tiap daerah dan ciri khasnya.
 - Sumber model 3D.
+
+## 4. Peta kampanye 38 daerah (disetujui pemilik 25 Desember 2026)
+
+- Peta kampanye memakai batas asli 38 kabupaten/kota Jawa Timur (lihat `docs/status-unity/peta-jatim.md`).
+- **Syarat bos:** Kab. Mojokerto terkunci sampai 36 daerah dikuasai (bukan 37). Kota Mojokerto adalah kantong yang hanya berbatasan dengan Kab. Mojokerto, jadi direbut sesudah bos; tamat tetap saat 38 daerah dikuasai.
+- **Tingkat lawan:** jarak dari Lamongan, maksimal 6; bos Kab. Mojokerto tingkat 7. Tuban, Gresik, Bojonegoro, dan Jombang semuanya tingkat 1. Keseimbangan tingkat 6-7 belum pernah dimainkan nyata.
+- **Fakta daerah:** daftar keyakinan "sedang" di `docs/DAERAH-JATIM.md` diterima apa adanya untuk sekarang; pemilik memeriksa belakangan.
