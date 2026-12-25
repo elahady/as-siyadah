@@ -397,9 +397,9 @@ namespace AsSiyadah.Tests
             yield return null;
             var teks = gambar.GetComponentsInChildren<UnityEngine.UI.Text>(true);
             Assert.AreEqual(76, teks.Length, "nama dan keadaan 38 daerah");
-            Assert.AreEqual("Kota Blitar", gambar.transform.Find("Nama_kota_blitar").GetComponent<UnityEngine.UI.Text>().text);
-            Assert.AreEqual("Surabaya", gambar.transform.Find("Nama_surabaya").GetComponent<UnityEngine.UI.Text>().text);
-            Assert.AreEqual("Bangkalan", gambar.transform.Find("Nama_bangkalan").GetComponent<UnityEngine.UI.Text>().text);
+            Assert.AreEqual("KOTA BLITAR", gambar.transform.Find("Nama_kota_blitar").GetComponent<UnityEngine.UI.Text>().text);
+            Assert.AreEqual("SURABAYA", gambar.transform.Find("Nama_surabaya").GetComponent<UnityEngine.UI.Text>().text);
+            Assert.AreEqual("BANGKALAN", gambar.transform.Find("Nama_bangkalan").GetComponent<UnityEngine.UI.Text>().text);
         }
     }
 }

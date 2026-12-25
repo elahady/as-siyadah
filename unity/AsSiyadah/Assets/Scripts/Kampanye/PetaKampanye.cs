@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using AsSiyadah.Dialog;
 using AsSiyadah.Inti;
 using UnityEngine;
 using UnityEngine.UI;
@@ -7,24 +8,46 @@ using UnityEngine.UI;
 namespace AsSiyadah.Kampanye
 {
     /// <summary>
-    /// Layar kampanye (padanan kampanye.gd bagian tampilan): peta Jawa Timur digambar sendiri, panel rincian daerah di kanan,
-    /// tombol Serang dan "Mulai dari awal". Dipasang oleh <see cref="PemicuKampanye"/> lewat <see cref="IPenyusunKampanye"/>
-    /// (ditemukan refleksi). Kanvas 1600x900 mode Expand: peta mengisi sisa lebar di kiri panel, sehingga layar ultra lebar tetap rapi.
-    /// Memulai pertempuran lewat <see cref="Sesi.KePertempuran"/>.
+    /// Layar kampanye (padanan kampanye.gd bagian tampilan) bergaya futuristik: latar navy bergrid, bilah judul "KAMPANYE" dengan
+    /// penghitung daerah, legenda warna, peta Jawa Timur yang menyala menurut status, dan kartu "INTELIJEN DAERAH" di kanan
+    /// (nama, lencana tingkat, ancaman, status, tetangga, rincian bergulir, tombol SERANG). Dipasang oleh <see cref="PemicuKampanye"/> lewat
+    /// <see cref="IPenyusunKampanye"/> (ditemukan refleksi). Kanvas 1600x900 mode Expand: peta mengisi sisa lebar di kiri kartu, sehingga layar
+    /// ultra lebar tetap rapi. Memulai pertempuran lewat <see cref="Sesi.KePertempuran"/>. Logika kampanye tidak berubah.
     /// </summary>
     public sealed class PetaKampanye : IPenyusunKampanye
     {
+        private const float TinggiAtas = 170f;   // bilah judul + legenda di atas peta
+
         public string DaerahPilihan { get; private set; } = "";
         public GambarPeta GambarDaerah { get; private set; }
+        /// <summary>Penghitung di bilah judul: "DAERAH DIKUASAI: N / 38".</summary>
         public Text TeksJudul { get; private set; }
+        /// <summary>Subjudul bilah judul (teater; berubah saat seluruh Jawa Timur dikuasai).</summary>
+        public Text TeksSubjudul { get; private set; }
         public Text TeksNama { get; private set; }
+        /// <summary>Isi lencana tingkat (angka).</summary>
+        public Text TeksTingkatLencana { get; private set; }
+        /// <summary>"ANCAMAN: RENDAH/SEDANG/TINGGI/EKSTREM" atau "ANCAMAN: TIDAK ADA" bila sudah dikuasai.</summary>
+        public Text TeksAncaman { get; private set; }
+        /// <summary>"Tingkat lawan: N dari 7" (daerah yang belum dikuasai) atau "Daerah sudah dikuasai".</summary>
+        public Text TeksTingkat { get; private set; }
+        /// <summary>"BISA DISERANG", "SUDAH DIKUASAI", atau "TERKUNCI".</summary>
+        public Text TeksStatus { get; private set; }
+        /// <summary>Alasan terkunci (kosong bila tidak terkunci; objeknya nonaktif).</summary>
+        public Text TeksKeterangan { get; private set; }
+        /// <summary>Daftar tetangga "Nama (status), ...".</summary>
+        public Text TeksTetangga { get; private set; }
+        /// <summary>Rincian panjang: komoditas, bonus, kisah, ciri khas, bekal.</summary>
         public Text TeksRincian { get; private set; }
-        /// <summary>Area gulir yang membungkus <see cref="TeksRincian"/>.</summary>
+        /// <summary>Area gulir yang membungkus status, tetangga, dan <see cref="TeksRincian"/>.</summary>
         public ScrollRect GulirRincian { get; private set; }
         public Button TombolSerang { get; private set; }
         public Button TombolUlang { get; private set; }
         /// <summary>Kotak tanya "Mulai dari awal" (aktif hanya saat ditanyakan).</summary>
         public GameObject Dialog { get; private set; }
+
+        private Text _teksTombolSerang;
+        private Image _lencana;
 
         /// <summary>Pindah ke pertempuran; uji menggantinya supaya tidak memuat adegan.</summary>
         public Action KePertempuran = Sesi.KePertempuran;
@@ -32,8 +55,11 @@ namespace AsSiyadah.Kampanye
         public void Bangun(Transform akar, RectTransform ui)
         {
             ProgresKampanye.Muat();
+            BuatLatar(ui);
             BuatPeta(ui);
-            BuatPanel(ui);
+            BuatBilahJudul(ui);
+            BuatLegenda(ui);
+            BuatKartu(ui);
             BuatDialog(ui);
             Pilih(ProgresKampanye.DaerahTerdekat());
         }
@@ -43,7 +69,51 @@ namespace AsSiyadah.Kampanye
         {
             DaerahPilihan = nama;
             var d = Data.Daerah[nama];
+            bool milik = Sesi.Dikuasai.Contains(nama);
+            bool bisa = ProgresKampanye.BisaDiserang(nama);
             TeksNama.text = d.Nama;
+
+            // Lencana, ancaman, tingkat.
+            TeksTingkatLencana.text = d.Tingkat.ToString("00");
+            if (milik)
+            {
+                TeksAncaman.text = "ANCAMAN: TIDAK ADA";
+                TeksAncaman.color = GayaLayar.Cyan;
+                TeksTingkat.text = "Daerah sudah dikuasai";
+            }
+            else
+            {
+                string tingkat = d.Tingkat >= PenyambungDaerah.TingkatBos ? "EKSTREM" : d.Tingkat >= 5 ? "TINGGI" : d.Tingkat >= 3 ? "SEDANG" : "RENDAH";
+                TeksAncaman.text = "ANCAMAN: " + tingkat;
+                TeksAncaman.color = d.Tingkat >= 5 ? GayaLayar.Merah : d.Tingkat >= 3 ? GayaLayar.Amber : GayaLayar.Hex(0x4DFFA0);
+                TeksTingkat.text = "Tingkat lawan: " + d.Tingkat + " dari " + PenyambungDaerah.TingkatBos;
+            }
+
+            // Status.
+            if (milik)
+            {
+                TeksStatus.text = "SUDAH DIKUASAI";
+                TeksStatus.color = GayaLayar.Cyan;
+                TeksKeterangan.text = "";
+            }
+            else if (bisa)
+            {
+                TeksStatus.text = "BISA DISERANG";
+                TeksStatus.color = GayaLayar.Amber;
+                TeksKeterangan.text = "";
+            }
+            else
+            {
+                TeksStatus.text = "TERKUNCI";
+                TeksStatus.color = GayaLayar.TeksRedup;
+                TeksKeterangan.text = d.PunyaSyarat ? ProgresKampanye.PesanKunciBos : "Belum berbatasan dengan wilayahmu.";
+            }
+            TeksKeterangan.gameObject.SetActive(TeksKeterangan.text.Length > 0);
+
+            var tetangga = new List<string>();
+            foreach (var t in d.Tetangga) tetangga.Add(Data.Daerah[t].Nama + " (" + ProgresKampanye.StatusSingkat(t) + ")");
+            TeksTetangga.text = string.Join(", ", tetangga);
+
             var baris = new List<string>
             {
                 "Komoditas: " + d.Komoditas,
@@ -57,19 +127,17 @@ namespace AsSiyadah.Kampanye
                 foreach (var kv in d.Bekal) bekal.Add(kv.Value + " " + kv.Key);
                 baris.Add("Bekal bila dikuasai: " + string.Join(", ", bekal));
             }
-            if (!Sesi.Dikuasai.Contains(nama)) baris.Add("Tingkat lawan: " + d.Tingkat + " dari " + PenyambungDaerah.TingkatBos);
-            var tetangga = new List<string>();
-            foreach (var t in d.Tetangga) tetangga.Add(Data.Daerah[t].Nama + " (" + ProgresKampanye.StatusSingkat(t) + ")");
-            baris.Add("Bertetangga: " + string.Join(", ", tetangga));
-            if (Sesi.Dikuasai.Contains(nama)) baris.Add("Status: sudah dikuasai");
-            else if (ProgresKampanye.BisaDiserang(nama)) baris.Add("Status: bisa diserang");
-            else if (d.PunyaSyarat) baris.Add("Status: terkunci. " + ProgresKampanye.PesanKunciBos);
-            else baris.Add("Status: terkunci. Belum berbatasan dengan wilayahmu.");
-            TeksRincian.text = string.Join("\n", baris);   // rincian panjang digulir (mouse atau seret), lihat BuatRincianGulir
-            TeksRincian.rectTransform.anchoredPosition = Vector2.zero;   // kembali ke atas
-            TombolSerang.interactable = ProgresKampanye.BisaDiserang(nama);
-            TeksJudul.text = "Jawa Timur: " + Sesi.Dikuasai.Count + " dari " + Data.Daerah.Jumlah + " daerah";
-            if (Sesi.Dikuasai.Count == Data.Daerah.Jumlah) TeksJudul.text = "Seluruh Jawa Timur dikuasai. Babak pertama selesai.";
+            TeksRincian.text = string.Join("\n", baris);   // rincian panjang digulir (mouse atau seret), lihat BuatGulir
+            GulirRincian.content.anchoredPosition = Vector2.zero;   // kembali ke atas
+
+            TombolSerang.interactable = bisa;
+            _teksTombolSerang.text = milik ? "DAERAH DIKUASAI" : bisa ? "SERANG DAERAH" : "TERKUNCI";
+            _lencana.color = milik ? GayaLayar.Cyan : bisa ? GayaLayar.Amber : GayaLayar.TeksRedup;
+
+            TeksJudul.text = "DAERAH DIKUASAI: " + Sesi.Dikuasai.Count + " / " + Data.Daerah.Jumlah;
+            TeksSubjudul.text = Sesi.Dikuasai.Count == Data.Daerah.Jumlah
+                ? "SELURUH JAWA TIMUR DIKUASAI. BABAK PERTAMA SELESAI."
+                : "TEATER JAWA TIMUR // BABAK PERTAMA";
             GambarDaerah.DaerahPilihan = nama;
             GambarDaerah.Segarkan();
         }
@@ -91,6 +159,13 @@ namespace AsSiyadah.Kampanye
 
         // ------------------------------------------------------------------ penyusunan UI
 
+        private static void BuatLatar(RectTransform ui)
+        {
+            var rt = GayaLayar.Anak(ui, "Latar");
+            GayaLayar.Meregang(rt);
+            rt.gameObject.AddComponent<LatarKampanye>();
+        }
+
         private void BuatPeta(RectTransform ui)
         {
             var go = new GameObject("PetaDaerah", typeof(RectTransform));
@@ -99,63 +174,210 @@ namespace AsSiyadah.Kampanye
             rt.anchorMin = Vector2.zero;
             rt.anchorMax = Vector2.one;
             rt.pivot = Vector2.zero;
-            rt.offsetMin = Vector2.zero;
-            rt.offsetMax = new Vector2(-GeometriPeta.LebarPanel, 0f);
+            rt.offsetMin = new Vector2(0f, 12f);
+            rt.offsetMax = new Vector2(-GeometriPeta.LebarPanel, -TinggiAtas);
             GambarDaerah = go.AddComponent<GambarPeta>();
             GambarDaerah.SaatKlik = Pilih;
             GambarDaerah.BuatLabel();
         }
 
-        private void BuatPanel(RectTransform ui)
+        private void BuatBilahJudul(RectTransform ui)
         {
-            var panel = new GameObject("PanelDaerah", typeof(RectTransform));
-            panel.transform.SetParent(ui, false);
-            var rt = (RectTransform)panel.transform;
-            rt.anchorMin = new Vector2(1, 0);
-            rt.anchorMax = new Vector2(1, 1);
-            rt.pivot = new Vector2(1, 0.5f);
-            rt.sizeDelta = new Vector2(GeometriPeta.LebarPanel, 0f);
-            rt.anchoredPosition = Vector2.zero;
-            var latar = panel.AddComponent<Image>();
-            latar.color = new Color(0.13f, 0.15f, 0.19f, 0.98f);
+            var bilah = GayaLayar.Anak(ui, "BilahJudul");
+            bilah.anchorMin = new Vector2(0, 1);
+            bilah.anchorMax = new Vector2(1, 1);
+            bilah.pivot = new Vector2(0, 1);
+            bilah.offsetMin = new Vector2(32f, -28f - 84f);
+            bilah.offsetMax = new Vector2(-GeometriPeta.LebarPanel + 8f, -28f);
+            var b = bilah.gameObject.AddComponent<BingkaiSudut>();
+            b.Isi = PelukisUi.Alfa(GayaLayar.Hex(0x0C1830), 0.9f);
+            b.IsiBawah = PelukisUi.Alfa(GayaLayar.Hex(0x081022), 0.92f);
+            b.Tepi = PelukisUi.Alfa(GayaLayar.Cyan, 0.4f);
+            b.TebalTepi = 1.5f;
+            b.Pendar = 6f;
+            b.AlfaPendar = 0.2f;
+            b.Potong = 0f;
+            b.BatangKiri = 6f;
+            b.WarnaBatangKiri = GayaLayar.Cyan;
+            b.Braket = GayaLayar.Cyan;
+            b.BraketPanjang = 20f;
+            b.BraketTebal = 2.5f;
+            b.BraketJarak = 0f;
+            b.AksenAtasLebar = 0f;
+            b.Segarkan();
 
-            TeksJudul = Teks(rt, "Judul", 20, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -84), new Vector2(-24, -24));
-            TeksNama = Teks(rt, "NamaDaerah", 34, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -144), new Vector2(-24, -92));
-            BuatRincianGulir(rt);
+            var judul = GayaLayar.Teks(bilah, "Kampanye", 40, Color.white, TextAnchor.UpperLeft, true);
+            judul.text = "KAMPANYE";
+            judul.horizontalOverflow = HorizontalWrapMode.Overflow;
+            Atur(judul.rectTransform, 30f, 6f, 300f, 48f);
 
-            TombolSerang = Tombol(rt, "TombolSerang", "Serang", 28, new Vector2(24, 88), new Vector2(-24, 152));
+            TeksSubjudul = GayaLayar.Teks(bilah, "Subjudul", 16, GayaLayar.TeksRedup, TextAnchor.UpperLeft);
+            TeksSubjudul.horizontalOverflow = HorizontalWrapMode.Overflow;
+            Atur(TeksSubjudul.rectTransform, 32f, 54f, 640f, 24f);
+
+            TeksJudul = GayaLayar.Teks(bilah, "Penghitung", 20, GayaLayar.TeksUtama, TextAnchor.UpperRight, true);
+            TeksJudul.horizontalOverflow = HorizontalWrapMode.Overflow;
+            var r = TeksJudul.rectTransform;
+            r.anchorMin = new Vector2(1, 1); r.anchorMax = new Vector2(1, 1); r.pivot = new Vector2(1, 1);
+            r.anchoredPosition = new Vector2(-24f, -50f);
+            r.sizeDelta = new Vector2(380f, 28f);
+        }
+
+        private void BuatLegenda(RectTransform ui)
+        {
+            var kotak = GayaLayar.Anak(ui, "Legenda");
+            kotak.anchorMin = kotak.anchorMax = kotak.pivot = new Vector2(0, 1);
+            kotak.anchoredPosition = new Vector2(32f, -28f - 84f - 12f);
+            kotak.sizeDelta = new Vector2(520f, 36f);
+            var b = kotak.gameObject.AddComponent<BingkaiSudut>();
+            b.Isi = PelukisUi.Alfa(GayaLayar.Hex(0x0C1830), 0.75f);
+            b.IsiBawah = b.Isi;
+            b.Tepi = PelukisUi.Alfa(GayaLayar.Slate, 1f);
+            b.TebalTepi = 1.5f;
+            b.Pendar = 0f;
+            b.Potong = 0f;
+            b.BraketPanjang = 0f;
+            b.Segarkan();
+            float x = 16f;
+            x = Entri(kotak, x, GambarPeta.TepiKuasa, "MILIKMU", 112f);
+            x = Entri(kotak, x, GambarPeta.TepiSerang, "BISA DISERANG", 170f);
+            Entri(kotak, x, GambarPeta.TepiTerkunci, "TERKUNCI", 120f);
+        }
+
+        private static float Entri(RectTransform kotak, float x, Color warna, string teks, float lebar)
+        {
+            var sw = GayaLayar.Anak(kotak, "Warna_" + teks);
+            sw.anchorMin = sw.anchorMax = sw.pivot = new Vector2(0, 0.5f);
+            sw.anchoredPosition = new Vector2(x, 0f);
+            sw.sizeDelta = new Vector2(14f, 14f);
+            var img = sw.gameObject.AddComponent<Image>();
+            img.color = warna;
+            img.raycastTarget = false;
+            var t = GayaLayar.Teks(kotak, "Teks_" + teks, 15, warna, TextAnchor.MiddleLeft, true);
+            t.text = teks;
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            var r = t.rectTransform;
+            r.anchorMin = r.anchorMax = r.pivot = new Vector2(0, 0.5f);
+            r.anchoredPosition = new Vector2(x + 22f, 0f);
+            r.sizeDelta = new Vector2(lebar - 22f, 24f);
+            return x + lebar;
+        }
+
+        /// <summary>Kartu INTELIJEN DAERAH di kanan: kepala tetap (nama, lencana), isi bergulir, dua tombol di bawah.</summary>
+        private void BuatKartu(RectTransform ui)
+        {
+            var kartu = GayaLayar.Anak(ui, "PanelDaerah");
+            kartu.anchorMin = new Vector2(1, 0);
+            kartu.anchorMax = new Vector2(1, 1);
+            kartu.pivot = new Vector2(1, 0.5f);
+            kartu.offsetMin = new Vector2(-GeometriPeta.LebarPanel + 24f, 28f);
+            kartu.offsetMax = new Vector2(-28f, -28f);
+            var bingkai = kartu.gameObject.AddComponent<BingkaiSudut>();
+            GayaLayar.GayaKartu(bingkai);
+            bingkai.raycastTarget = true;   // kartu menelan klik supaya tidak tembus ke peta
+
+            var kepala = GayaLayar.Teks(kartu, "Kepala", 22, GayaLayar.Cyan, TextAnchor.UpperLeft, true);
+            kepala.text = "INTELIJEN DAERAH";
+            Atas(kepala.rectTransform, 22f, 20f, 22f, 28f);
+
+            TeksNama = GayaLayar.Teks(kartu, "NamaDaerah", 32, Color.white, TextAnchor.UpperLeft, true);
+            TeksNama.horizontalOverflow = HorizontalWrapMode.Wrap;
+            Atas(TeksNama.rectTransform, 22f, 50f, 22f, 44f);
+
+            GayaLayar.Pembatas(kartu, "Pembatas1", 22f, 22f, 100f);
+
+            // Lencana tingkat + ancaman.
+            var lencana = GayaLayar.Anak(kartu, "Lencana");
+            lencana.anchorMin = lencana.anchorMax = lencana.pivot = new Vector2(0, 1);
+            lencana.anchoredPosition = new Vector2(22f, -114f);
+            lencana.sizeDelta = new Vector2(64f, 74f);
+            var bl = lencana.gameObject.AddComponent<BingkaiSudut>();
+            bl.Isi = PelukisUi.Alfa(GayaLayar.Hex(0x16243A), 1f);
+            bl.IsiBawah = PelukisUi.Alfa(GayaLayar.Hex(0x0C1626), 1f);
+            bl.Tepi = GayaLayar.Hex(0x6F8CAB);
+            bl.TebalTepi = 2f;
+            bl.Pendar = 4f;
+            bl.AlfaPendar = 0.25f;
+            bl.Potong = 8f;
+            bl.PotongSudutBesar = 18f;
+            bl.BraketPanjang = 0f;
+            bl.Segarkan();
+            var warnaStatus = GayaLayar.Anak(lencana, "GarisStatus");   // garis tipis berwarna status di bawah lencana
+            warnaStatus.anchorMin = new Vector2(0, 0); warnaStatus.anchorMax = new Vector2(1, 0);
+            warnaStatus.pivot = new Vector2(0.5f, 0);
+            warnaStatus.offsetMin = new Vector2(14f, 8f); warnaStatus.offsetMax = new Vector2(-14f, 11f);
+            _lencana = warnaStatus.gameObject.AddComponent<Image>();
+            _lencana.raycastTarget = false;
+            var lt = GayaLayar.Teks(lencana, "Label", 11, GayaLayar.TeksRedup, TextAnchor.UpperCenter, true);
+            lt.text = "TINGKAT";
+            lt.horizontalOverflow = HorizontalWrapMode.Overflow;
+            Atas(lt.rectTransform, 0f, 8f, 0f, 14f);
+            TeksTingkatLencana = GayaLayar.Teks(lencana, "Angka", 32, Color.white, TextAnchor.MiddleCenter, true);
+            TeksTingkatLencana.horizontalOverflow = HorizontalWrapMode.Overflow;
+            Atas(TeksTingkatLencana.rectTransform, 0f, 22f, 0f, 40f);
+
+            TeksAncaman = GayaLayar.Teks(kartu, "Ancaman", 20, GayaLayar.Amber, TextAnchor.UpperLeft, true);
+            Atas(TeksAncaman.rectTransform, 100f, 122f, 22f, 28f);
+            TeksTingkat = GayaLayar.Teks(kartu, "Tingkat", 17, GayaLayar.TeksUtama, TextAnchor.UpperLeft);
+            Atas(TeksTingkat.rectTransform, 100f, 152f, 22f, 26f);
+
+            GayaLayar.Pembatas(kartu, "Pembatas2", 22f, 22f, 200f);
+
+            BuatGulir(kartu);
+
+            TombolSerang = GayaLayar.Tombol(kartu, "TombolSerang", "SERANG DAERAH", 26, GayaLayar.Ragam.Utama);
+            var rs = (RectTransform)TombolSerang.transform;
+            rs.anchorMin = new Vector2(0, 0); rs.anchorMax = new Vector2(1, 0); rs.pivot = new Vector2(0.5f, 0);
+            rs.offsetMin = new Vector2(22f, 74f); rs.offsetMax = new Vector2(-22f, 142f);
+            _teksTombolSerang = TombolSerang.GetComponentInChildren<Text>();
             TombolSerang.onClick.AddListener(Serang);
-            TombolUlang = Tombol(rt, "TombolUlang", "Mulai dari awal", 20, new Vector2(24, 24), new Vector2(-24, 72));
+
+            TombolUlang = GayaLayar.Tombol(kartu, "TombolUlang", "MULAI DARI AWAL", 16, GayaLayar.Ragam.Netral);
+            var ru = (RectTransform)TombolUlang.transform;
+            ru.anchorMin = new Vector2(0, 0); ru.anchorMax = new Vector2(1, 0); ru.pivot = new Vector2(0.5f, 0);
+            ru.offsetMin = new Vector2(22f, 24f); ru.offsetMax = new Vector2(-22f, 62f);
             TombolUlang.onClick.AddListener(() => Dialog.SetActive(true));
         }
 
         /// <summary>
-        /// Rincian daerah di area bergulir: tinggi teks ikut isinya (ContentSizeFitter), dipotong RectMask2D, digulir roda mouse atau seret.
-        /// Teks yang panjang (kisah, ciri khas, banyak tetangga) tidak menimpa tombol di bawahnya.
+        /// Isi kartu di area bergulir: tumpukan teks (status, tetangga, rincian) yang tingginya mengikuti isi (VerticalLayoutGroup + ContentSizeFitter),
+        /// dipotong RectMask2D, digulir roda mouse atau seret. Teks yang panjang tidak menimpa tombol di bawahnya.
         /// </summary>
-        private void BuatRincianGulir(RectTransform panel)
+        private void BuatGulir(RectTransform kartu)
         {
-            var go = new GameObject("GulirRincian", typeof(RectTransform));
-            go.transform.SetParent(panel, false);
-            var rt = (RectTransform)go.transform;
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.offsetMin = new Vector2(24, 168);
-            rt.offsetMax = new Vector2(-24, -156);
-            var alas = go.AddComponent<Image>();   // hampir bening, supaya area ini menerima roda mouse
+            var go = GayaLayar.Anak(kartu, "GulirRincian");
+            GayaLayar.Meregang(go, 22f, 154f, 22f, 212f);
+            var alas = go.gameObject.AddComponent<Image>();   // hampir bening, supaya area ini menerima roda mouse
             alas.color = new Color(0f, 0f, 0f, 0.01f);
-            go.AddComponent<RectMask2D>();
+            go.gameObject.AddComponent<RectMask2D>();
 
-            TeksRincian = Teks(rt, "Rincian", 18, new Vector2(0, 1), new Vector2(1, 1), Vector2.zero, Vector2.zero);
-            var isi = TeksRincian.rectTransform;
+            var isi = GayaLayar.Anak(go, "Isi");
+            isi.anchorMin = new Vector2(0, 1);
+            isi.anchorMax = new Vector2(1, 1);
+            isi.pivot = new Vector2(0.5f, 1);
             isi.anchoredPosition = Vector2.zero;
-            isi.sizeDelta = new Vector2(0f, 0f);
-            var pas = TeksRincian.gameObject.AddComponent<ContentSizeFitter>();
+            isi.sizeDelta = Vector2.zero;
+            var tumpuk = isi.gameObject.AddComponent<VerticalLayoutGroup>();
+            tumpuk.childControlWidth = true;
+            tumpuk.childControlHeight = true;
+            tumpuk.childForceExpandWidth = true;
+            tumpuk.childForceExpandHeight = false;
+            tumpuk.spacing = 3f;
+            tumpuk.padding = new RectOffset(0, 6, 0, 4);
+            var pas = isi.gameObject.AddComponent<ContentSizeFitter>();
             pas.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
             pas.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-            GulirRincian = go.AddComponent<ScrollRect>();
-            GulirRincian.viewport = rt;
+            Judulan(isi, "STATUS", 0f);
+            TeksStatus = GayaLayar.Teks(isi, "Status", 22, GayaLayar.Amber, TextAnchor.UpperLeft, true);
+            TeksKeterangan = GayaLayar.Teks(isi, "Keterangan", 16, GayaLayar.TeksRedup, TextAnchor.UpperLeft);
+            Judulan(isi, "BERTETANGGA", 8f);
+            TeksTetangga = GayaLayar.Teks(isi, "Tetangga", 17, GayaLayar.TeksUtama, TextAnchor.UpperLeft);
+            Judulan(isi, "RINCIAN", 8f);
+            TeksRincian = GayaLayar.Teks(isi, "Rincian", 17, GayaLayar.Hex(0xC9D8E2), TextAnchor.UpperLeft);
+
+            GulirRincian = go.gameObject.AddComponent<ScrollRect>();
+            GulirRincian.viewport = go;
             GulirRincian.content = isi;
             GulirRincian.horizontal = false;
             GulirRincian.vertical = true;
@@ -163,79 +385,39 @@ namespace AsSiyadah.Kampanye
             GulirRincian.scrollSensitivity = 40f;
         }
 
+        private static void Judulan(RectTransform isi, string teks, float jarakAtas)
+        {
+            var t = GayaLayar.Teks(isi, "Judul_" + teks, 14, GayaLayar.TeksRedup, TextAnchor.LowerLeft, true);
+            t.text = teks;
+            var le = t.gameObject.AddComponent<LayoutElement>();
+            le.minHeight = 16f + jarakAtas;
+            le.preferredHeight = 16f + jarakAtas;
+        }
+
         private void BuatDialog(RectTransform ui)
         {
-            Dialog = new GameObject("DialogUlang", typeof(RectTransform));
-            Dialog.transform.SetParent(ui, false);
-            var rt = (RectTransform)Dialog.transform;
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.offsetMin = Vector2.zero;
-            rt.offsetMax = Vector2.zero;
-            var tirai = Dialog.AddComponent<Image>();
-            tirai.color = new Color(0f, 0f, 0f, 0.6f);
-            tirai.raycastTarget = true;   // menelan klik ke bawahnya selama dialog tampil
-
-            var kotak = new GameObject("Kotak", typeof(RectTransform));
-            kotak.transform.SetParent(rt, false);
-            var krt = (RectTransform)kotak.transform;
-            UiBantu.Jangkar(krt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(620, 220));
-            kotak.AddComponent<Image>().color = new Color(0.16f, 0.18f, 0.23f, 1f);
-
-            var tanya = Teks(krt, "Tanya", 22, new Vector2(0, 0), new Vector2(1, 1), new Vector2(28, 90), new Vector2(-28, -28));
-            tanya.text = "Hapus progres kampanye dan mulai dari Lamongan saja?";
-            tanya.alignment = TextAnchor.MiddleCenter;
-            var ya = Tombol(krt, "Ya", "Ya, mulai ulang", 20, new Vector2(28, 24), new Vector2(-322, 76));
-            var batal = Tombol(krt, "Batal", "Batal", 20, new Vector2(322, 24), new Vector2(-28, 76));
-            ya.onClick.AddListener(() => { Dialog.SetActive(false); MulaiUlang(); });
-            batal.onClick.AddListener(() => Dialog.SetActive(false));
+            var hasil = DialogKonfirmasi.Buat(ui, "DialogUlang", "MULAI DARI AWAL", "Hapus progres kampanye dan mulai dari Lamongan saja?",
+                "Ya, mulai ulang", "Batal", MulaiUlang, null, true);
+            Dialog = hasil.Akar;
             Dialog.SetActive(false);
         }
 
-        private static Text Teks(RectTransform induk, string nama, int huruf, Vector2 jangkarMin, Vector2 jangkarMaks, Vector2 offsetMin, Vector2 offsetMaks)
+        /// <summary>Letakkan di dalam induk dari kiri atas: jarak kiri, atas, kanan, dan tinggi tetap (lebar meregang).</summary>
+        private static void Atas(RectTransform rt, float kiri, float atas, float kanan, float tinggi)
         {
-            var t = UiBantu.Label(induk, nama, huruf);
-            t.horizontalOverflow = HorizontalWrapMode.Wrap;
-            t.verticalOverflow = VerticalWrapMode.Overflow;
-            t.alignment = TextAnchor.UpperLeft;
-            var rt = t.rectTransform;
-            rt.anchorMin = jangkarMin;
-            rt.anchorMax = jangkarMaks;
-            rt.pivot = new Vector2(0.5f, 1f);
-            rt.offsetMin = offsetMin;
-            rt.offsetMax = offsetMaks;
-            return t;
+            rt.anchorMin = new Vector2(0, 1);
+            rt.anchorMax = new Vector2(1, 1);
+            rt.pivot = new Vector2(0.5f, 1);
+            rt.offsetMin = new Vector2(kiri, -atas - tinggi);
+            rt.offsetMax = new Vector2(-kanan, -atas);
         }
 
-        private static Button Tombol(RectTransform induk, string nama, string teks, int huruf, Vector2 offsetMin, Vector2 offsetMaks)
+        /// <summary>Letakkan di kiri atas dengan lebar dan tinggi tetap.</summary>
+        private static void Atur(RectTransform rt, float x, float yDariAtas, float lebar, float tinggi)
         {
-            var go = new GameObject(nama, typeof(RectTransform));
-            go.transform.SetParent(induk, false);
-            var rt = (RectTransform)go.transform;
-            // Terjangkar ke bawah, melebar mengikuti induk (offset dari pojok kiri bawah dan kanan atas tombol).
-            rt.anchorMin = new Vector2(0, 0);
-            rt.anchorMax = new Vector2(1, 0);
-            rt.pivot = new Vector2(0.5f, 0f);
-            rt.offsetMin = offsetMin;
-            rt.offsetMax = new Vector2(offsetMaks.x, offsetMaks.y);
-            var gambar = go.AddComponent<Image>();
-            gambar.color = new Color(0.18f, 0.3f, 0.22f, 0.95f);
-            var b = go.AddComponent<Button>();
-            b.targetGraphic = gambar;
-            b.navigation = new Navigation { mode = Navigation.Mode.None };
-            var warna = b.colors;
-            warna.highlightedColor = new Color(0.8f, 0.95f, 0.85f);
-            warna.pressedColor = new Color(0.6f, 0.75f, 0.65f);
-            warna.disabledColor = new Color(0.5f, 0.5f, 0.5f, 0.6f);
-            b.colors = warna;
-            var t = UiBantu.Label(rt, "Teks", huruf);
-            t.text = teks;
-            t.alignment = TextAnchor.MiddleCenter;
-            t.rectTransform.anchorMin = Vector2.zero;
-            t.rectTransform.anchorMax = Vector2.one;
-            t.rectTransform.offsetMin = Vector2.zero;
-            t.rectTransform.offsetMax = Vector2.zero;
-            return b;
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0, 1);
+            rt.anchoredPosition = new Vector2(x, -yDariAtas);
+            rt.sizeDelta = new Vector2(lebar, tinggi);
         }
     }
 }
