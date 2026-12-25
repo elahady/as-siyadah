@@ -1,0 +1,23 @@
+Beban warga di medan Jatim, Editor batch, GPU: NVIDIA GeForce RTX 3060, API: Direct3D12
+Model warga: PROSEDURAL (pembanding)
+Sampel 60 bingkai setelah pemanasan 20; LOD jarak nyala (bawaan game); ms = rata-rata (p95); satu bingkai permainan + satu render 1600x900 dengan sinkronisasi GPU. Warga berjalan acak (PerintahJalan tiap ±1,5 detik).
+
+== BatasAktif = 4 (4 daerah), 100 warga pemain ==
+dekat 40 m    | bingkai 5.58 (7.42) | render+GPU 6.06 (7.69) | total 11.64 ms (~86 FPS) | renderer aktif 1138
+sedang 260 m  | bingkai 3.25 (3.99) | render+GPU 3.89 (4.02) | total 7.14 ms (~140 FPS) | renderer aktif 842
+peta penuh    | bingkai 3.38 (3.98) | render+GPU 3.78 (4.18) | total 7.16 ms (~140 FPS) | renderer aktif 799
+
+== BatasAktif = 4 (4 daerah), 400 warga pemain ==
+dekat 40 m    | bingkai 9.19 (10.49) | render+GPU 11.39 (13.27) | total 20.58 ms (~49 FPS) | renderer aktif 2634
+sedang 260 m  | bingkai 6.73 (7.81) | render+GPU 8.62 (9.42) | total 15.35 ms (~65 FPS) | renderer aktif 2338
+peta penuh    | bingkai 6.97 (8.43) | render+GPU 9.21 (10.45) | total 16.18 ms (~62 FPS) | renderer aktif 2306
+
+== BatasAktif = 40 (37 daerah), 100 warga pemain ==
+dekat 40 m    | bingkai 7.80 (8.94) | render+GPU 6.20 (7.14) | total 13.99 ms (~71 FPS) | renderer aktif 1559
+sedang 260 m  | bingkai 6.60 (12.76) | render+GPU 4.31 (4.41) | total 10.91 ms (~92 FPS) | renderer aktif 1183
+peta penuh    | bingkai 6.60 (7.98) | render+GPU 5.48 (5.79) | total 12.08 ms (~83 FPS) | renderer aktif 801
+
+== BatasAktif = 40 (37 daerah), 400 warga pemain ==
+dekat 40 m    | bingkai 17.50 (23.37) | render+GPU 12.46 (16.69) | total 29.96 ms (~33 FPS) | renderer aktif 3054
+sedang 260 m  | bingkai 19.13 (39.82) | render+GPU 15.97 (19.08) | total 35.10 ms (~28 FPS) | renderer aktif 2678
+peta penuh    | bingkai 14.96 (15.74) | render+GPU 17.39 (20.23) | total 32.36 ms (~31 FPS) | renderer aktif 2305
