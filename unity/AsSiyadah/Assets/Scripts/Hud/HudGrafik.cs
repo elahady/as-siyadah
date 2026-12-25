@@ -249,111 +249,28 @@ namespace AsSiyadah.Tampilan
         private void OnDisable() { if (Hud != null) Hud.KeluarPetunjuk(this); }
     }
 
-    /// <summary>Warna teks tombol menurut keadaan (tema Godot: normal, hover putih, mati kelabu). Juga penanda bahwa tombol sudah ditema.</summary>
-    internal sealed class TemaTombol : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
-    {
-        private Button _tombol;
-        private Text _teks;
-        private bool _atas;
-
-        public void OnPointerEnter(PointerEventData e) => _atas = true;
-        public void OnPointerExit(PointerEventData e) => _atas = false;
-        private void OnDisable() => _atas = false;
-
-        private void LateUpdate()
-        {
-            if (_tombol == null) _tombol = GetComponent<Button>();
-            if (_teks == null) _teks = GetComponentInChildren<Text>(true);
-            if (_tombol == null || _teks == null) return;
-            _teks.color = !_tombol.interactable ? GayaHud.TeksMati : _atas ? Color.white : GayaHud.TeksNormal;
-        }
-    }
-
-    /// <summary>Tema tombol dan panel (padanan Theme di hud.gd): gaya kotak bulat dibuat sebagai sprite 9-irisan, sekali, lalu dipakai ulang.</summary>
+    /// <summary>
+    /// Pintu belakang lama untuk tema tombol dan panel HUD. Isinya kini diteruskan ke <see cref="GayaFuturistik"/> (gaya futuristik bersama);
+    /// kelas ini dipertahankan agar pemanggil lama (<c>Hud.TemaiTombol</c>) tetap jalan.
+    /// </summary>
     internal static class GayaHud
     {
-        public static readonly Color TeksNormal = new Color(0.94f, 0.96f, 0.98f);
-        public static readonly Color TeksMati = new Color(0.5f, 0.52f, 0.55f);
-        private const int Skala = 4;   // texel per satuan kanvas (tajam sampai skala kanvas 2x lebih)
+        public static readonly Color TeksNormal = GayaFuturistik.Teks;
+        public static readonly Color TeksMati = GayaFuturistik.Redup;
 
-        private static readonly Dictionary<string, Sprite> _simpan = new Dictionary<string, Sprite>();
+        public static Sprite Panel => GayaFuturistik.SpritePanel(GayaFuturistik.JenisPanel.Kaca);
+        public static Sprite Normal => GayaFuturistik.SpriteTombol(GayaFuturistik.JenisTombol.Grafit, GayaFuturistik.Keadaan.Normal);
+        public static Sprite Hover => GayaFuturistik.SpriteTombol(GayaFuturistik.JenisTombol.Grafit, GayaFuturistik.Keadaan.Sorot);
+        public static Sprite Tekan => GayaFuturistik.SpriteTombol(GayaFuturistik.JenisTombol.Grafit, GayaFuturistik.Keadaan.Tekan);
+        public static Sprite Mati => GayaFuturistik.SpriteTombol(GayaFuturistik.JenisTombol.Grafit, GayaFuturistik.Keadaan.Mati);
 
-        public static Sprite Panel => Ambil("panel", 8f, 1f, new Color(0.05f, 0.07f, 0.09f, 0.8f), new Color(1, 1, 1, 0.14f));
-        public static Sprite Normal => Ambil("normal", 6f, 1f, new Color(0.1f, 0.14f, 0.17f, 0.9f), new Color(0.5f, 0.62f, 0.68f, 0.7f));
-        public static Sprite Hover => Ambil("hover", 6f, 1f, new Color(0.16f, 0.23f, 0.27f, 0.95f), new Color(0.5f, 0.62f, 0.68f, 0.7f));
-        public static Sprite Tekan => Ambil("pressed", 6f, 1f, new Color(0.2f, 0.32f, 0.26f, 0.95f), new Color(0.5f, 0.62f, 0.68f, 0.7f));
-        public static Sprite Mati => Ambil("disabled", 6f, 1f, new Color(0.08f, 0.08f, 0.09f, 0.7f), new Color(0.5f, 0.62f, 0.68f, 0.2f));
-
-        private static Sprite Ambil(string kunci, float jari, float garis, Color isi, Color tepi)
-        {
-            if (_simpan.TryGetValue(kunci, out var ada) && ada != null) return ada;
-            var s = Buat(jari, garis, isi, tepi);
-            _simpan[kunci] = s;
-            return s;
-        }
-
-        /// <summary>Kotak bulat berbingkai (jari-jari dan garis dalam satuan kanvas) sebagai Sprite 9-irisan.</summary>
-        private static Sprite Buat(float jari, float garis, Color isi, Color tepi)
-        {
-            int sudut = Mathf.CeilToInt(jari * Skala);
-            int ukuran = sudut * 2 + 4;
-            float r = jari * Skala, g = garis * Skala, setengah = ukuran * 0.5f;
-            var tekstur = new Texture2D(ukuran, ukuran, TextureFormat.RGBA32, false)
-            {
-                filterMode = FilterMode.Bilinear,
-                wrapMode = TextureWrapMode.Clamp,
-                hideFlags = HideFlags.HideAndDontSave,
-                name = "TemaHud",
-            };
-            var piksel = new Color[ukuran * ukuran];
-            for (int y = 0; y < ukuran; y++)
-            {
-                for (int x = 0; x < ukuran; x++)
-                {
-                    // Jarak bertanda ke kotak bulat (negatif = di dalam).
-                    float qx = Mathf.Abs(x + 0.5f - setengah) - (setengah - r);
-                    float qy = Mathf.Abs(y + 0.5f - setengah) - (setengah - r);
-                    float luar = Mathf.Sqrt(Mathf.Max(qx, 0) * Mathf.Max(qx, 0) + Mathf.Max(qy, 0) * Mathf.Max(qy, 0))
-                        + Mathf.Min(Mathf.Max(qx, qy), 0) - r;
-                    float liputanLuar = Mathf.Clamp01(0.5f - luar);
-                    float liputanDalam = Mathf.Clamp01(0.5f - (luar + g));
-                    var rgb = Color.Lerp(tepi, isi, liputanDalam);
-                    float alfa = liputanLuar * Mathf.Lerp(tepi.a, isi.a, liputanDalam);
-                    piksel[y * ukuran + x] = new Color(rgb.r, rgb.g, rgb.b, alfa);
-                }
-            }
-            tekstur.SetPixels(piksel);
-            tekstur.Apply(false, true);
-            return Sprite.Create(tekstur, new Rect(0, 0, ukuran, ukuran), new Vector2(0.5f, 0.5f), 100f * Skala, 0,
-                SpriteMeshType.FullRect, new Vector4(sudut, sudut, sudut, sudut));
-        }
-
-        /// <summary>Terapkan tema tombol Godot (gaya, ukuran huruf 15, warna teks) ke satu Button uGUI. Aman dipanggil berulang.</summary>
+        /// <summary>Gayai satu Button uGUI yang belum digayai (tombol milik modul lain): sprite empat keadaan, huruf 15, warna menurut keadaan.</summary>
         public static void TerapkanTombol(Button b)
         {
-            if (b == null || b.GetComponent<TemaTombol>() != null) return;
-            var gambar = b.targetGraphic as Image;
-            if (gambar == null) gambar = b.GetComponent<Image>();
-            if (gambar == null) return;
-            gambar.sprite = Normal;
-            gambar.type = Image.Type.Sliced;
-            gambar.color = Color.white;
-            b.targetGraphic = gambar;
-            b.transition = Selectable.Transition.SpriteSwap;
-            b.spriteState = new SpriteState
-            {
-                highlightedSprite = Hover,
-                pressedSprite = Tekan,
-                selectedSprite = Normal,
-                disabledSprite = Mati,
-            };
-            b.navigation = new Navigation { mode = Navigation.Mode.None };
-            foreach (var t in b.GetComponentsInChildren<Text>(true))
-            {
-                t.fontSize = 15;
-                t.color = TeksNormal;
-            }
-            b.gameObject.AddComponent<TemaTombol>();
+            if (b == null || b.GetComponent<TombolFuturistik>() != null) return;
+            if (b.targetGraphic == null && b.GetComponent<Image>() == null) return;
+            GayaFuturistik.TerapkanTombol(b, GayaFuturistik.JenisTombol.Grafit);
+            foreach (var t in b.GetComponentsInChildren<Text>(true)) t.fontSize = 15;
         }
     }
 }
