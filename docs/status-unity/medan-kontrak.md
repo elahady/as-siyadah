@@ -67,7 +67,7 @@ public const float VoksJatim = 0.5f; public const int UbinJatim = 256; public co
 ```
 - `AlasBebas` belum memeriksa kepemilikan daerah dan tidak memeriksa sumber daya/unit (itu paket A/D dan modul Markas). Parameter `tim` disiapkan untuk itu.
 - Batch: selama ada kelompok terbuka `LateUpdate` tidak memanggang; panggang eksplisit `PanggangSekarang()` tetap berjalan. Bersarang boleh.
-- Jatim versi awal (P0): satu bidang tanah 2000 x 1103 (anak `Visual`) + NavMesh kotak datar seluruh `Medan.Batas`, voksel 0,5 / ubin 256, sinkron di `Awake`. Pembaruan berikutnya hanya kotak yang berubah (+3 m) lewat `UpdateNavMeshData` berbatas (uji membuktikan tile jauh tetap ada). `Siap` = sudah dipanggang (titik uji asal dunia). Paket A mengganti semuanya (mesh daratan, async, indeks spasial); jangan bergantung pada konstanta voksel.
+- Jatim versi awal (P0): satu bidang tanah 2000 x 1103 (anak `Visual`) + NavMesh kotak datar seluruh `Medan.Batas`, voksel 0,5 / ubin 256, sinkron di `Awake`. Tiap pembaruan memanggang ulang SELURUH peta (hasil uji S1 awal: `UpdateNavMeshData` dengan batas lebih kecil mengganti isi dan menghapus tile di luar batas, jadi pembaruan per-wilayah butuh beberapa `NavMeshData`; urusan paket A). Panggang pertama + balai + modul ≈ 300 ms pada tanah datar. `Siap` = sudah dipanggang (titik uji asal dunia). Paket A mengganti semuanya (mesh daratan, async, indeks spasial); jangan bergantung pada konstanta voksel.
 
 ### `Inti/Wilayah.cs` (kerangka, tanpa aturan)
 ```csharp

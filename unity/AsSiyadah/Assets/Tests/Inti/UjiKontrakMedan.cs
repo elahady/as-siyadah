@@ -402,12 +402,12 @@ namespace AsSiyadah.Tests
             Assert.IsTrue(NavMesh.CalculatePath(jauhBarat, jauhTimur, NavMesh.AllAreas, path), "jalur lintas peta sebelum bangunan");
             Assert.AreEqual(NavMeshPathStatus.PathComplete, path.status);
 
-            // Bangunan di tengah peta: pembaruan sebagian, bagian lain tetap berjalan.
+            // Bangunan di tengah peta: pembaruan tidak boleh menghapus bagian peta lain.
             var sw = System.Diagnostics.Stopwatch.StartNew();
             d.BuatBangunan("balai_kota", d.Pemain, Medan.Pusat("lamongan") + new Vector3(30f, 0f, 0f));
             _p.Peta.PanggangSekarang();
             sw.Stop();
-            Debug.Log("[uji] pembaruan sebagian navmesh Jatim untuk satu bangunan: " + sw.ElapsedMilliseconds + " ms");
+            Debug.Log("[uji] pembaruan navmesh Jatim (seluruh peta) untuk satu bangunan: " + sw.ElapsedMilliseconds + " ms");
             path = new NavMeshPath();
             Assert.IsTrue(NavMesh.CalculatePath(jauhBarat, jauhTimur, NavMesh.AllAreas, path), "jalur lintas peta sesudah bangunan");
             Assert.AreEqual(NavMeshPathStatus.PathComplete, path.status);

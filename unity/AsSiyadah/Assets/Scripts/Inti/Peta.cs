@@ -49,7 +49,7 @@ namespace AsSiyadah.Inti
         /// <summary>Voksel dan ubin NavMesh medan Jatim (kasar: P0 hanya tanah datar; paket A menyetelnya setelah spike S1).</summary>
         public const float VoksJatim = 0.5f;
         public const int UbinJatim = 256;
-        /// <summary>Pinggiran (m) di sekitar kotak rintangan yang berubah ketika navmesh Jatim diperbarui sebagian.</summary>
+        /// <summary>Cadangan untuk paket A (pembaruan per-tile): pinggiran di sekitar kotak rintangan yang berubah. Belum dipakai P0.</summary>
         public const float PinggirPembaruan = 3f;
 
         private NavMeshData _data;
@@ -311,8 +311,8 @@ namespace AsSiyadah.Inti
 
         /// <summary>
         /// Panggang medan Jatim (versi awal P0, sinkron): tanah datar seluas <see cref="Medan.Batas"/> + semua rintangan.
-        /// Panggang pertama memakai seluruh batas; berikutnya hanya kotak yang berubah (+ <see cref="PinggirPembaruan"/>), dan
-        /// tanpa perubahan tidak melakukan apa-apa. Paket A menggantinya dengan mesh daratan, async, dan indeks spasial.
+        /// Selalu seluruh batas (pembaruan berbatas kecil menghapus tile di luarnya: terbukti uji); tanpa perubahan 
+        /// tidak melakukan apa-apa. Paket A menggantinya dengan mesh daratan, async, dan indeks spasial.
         /// </summary>
         private void PanggangJatim()
         {
@@ -330,7 +330,8 @@ namespace AsSiyadah.Inti
             pengaturan.tileSize = UbinJatim;
             pengaturan.minRegionArea = 0.5f;
 
-            Rect daerah = penuh ? Geo.Tumbuh(batasMedan, 5f) : Geo.Tumbuh(_kotor, PinggirPembaruan);
+            // Catatan S1: UpdateNavMeshData dengan batas lebih kecil MENGGANTI isi (tile di luar batas ikut hilang), jadi selalu seluruh peta.
+            Rect daerah = Geo.Tumbuh(batasMedan, 5f);
             _adaKotor = false;
 
             _sumber.Clear();
@@ -343,7 +344,6 @@ namespace AsSiyadah.Inti
             });
             foreach (var r in Rintangan)
             {
-                if (!r.Overlaps(daerah)) continue;
                 _sumber.Add(new NavMeshBuildSource
                 {
                     shape = NavMeshBuildSourceShape.ModifierBox,
