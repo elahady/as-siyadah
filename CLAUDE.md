@@ -25,6 +25,8 @@ Tahap 0 sampai 10 (bagian pertama kampanye) sudah di `main` dan lulus semua uji,
 
 **Build .exe (25 Desember 2026):** `unity build --target StandaloneWindows64 --output C:/Project/as-siyadah/unity/AsSiyadah/Build/AsSiyadah.exe` (folder `Build/` di-gitignore; tanpa `--log-file` bila Editor terbuka). Jalan 25 detik tanpa pengecualian di log pemain. Build pertama gagal karena `Scripts/Model/Editor/LembarModelEditor.cs` berada di assembly runtime (kini dibungkus `#if UNITY_EDITOR`); shader `AsSiyadah/VertexColorLit` dan tiga shader URP sudah masuk Always Included Shaders. Catatan: Enter Play Mode Options mematikan domain reload, jadi state statis bertahan antarsesi Play di Editor (galat `MissingComponentException ... CanvasRenderer ... PetaDaerah` yang tampak di Editor ternyata bug nyata di `GambarPeta`, sudah diperbaiki, lihat paragraf peta 38 daerah).
 
+**Menu jeda (25 Desember 2026):** `Scripts/Inti/MenuJeda.cs`, dipasang `Layar.Pasang()` (tidak di mode batch): tombol "Menu" kanan atas, Esc atau F10 membuka; isi Lanjut, Ganti layar penuh/jendela, Keluar dari game (`Application.Quit`, di Editor menghentikan Play). Waktu dijeda selama terbuka. Esc yang masih punya pilihan unit/bangunan dipakai membatalkan pilihan dulu, baru Esc berikutnya membuka menu. Build skrip-saja tidak menulis ulang `AsSiyadah.exe` (stub), cek `AsSiyadah_Data/Managed/AsSiyadah.dll`. Uji `UjiMenuJeda` 3/3.
+
 PC kantor: RTX 3050, i5-12400F, RAM 48 GB, Windows 10 64-bit, Godot 4.8 (winget). Di rumah RTX 3060.
 
 ## Arah cerita
