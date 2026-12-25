@@ -253,9 +253,10 @@ namespace AsSiyadah.Tests
             CollectionAssert.AreEquivalent(new[] { "blitar" }, TetanggaJatim.Untuk("kota_blitar"));
             CollectionAssert.AreEquivalent(new[] { "kediri" }, TetanggaJatim.Untuk("kota_kediri"));
             CollectionAssert.AreEquivalent(new[] { "malang" }, TetanggaJatim.Untuk("kota_malang"));
+            CollectionAssert.AreEquivalent(new[] { "madiun", "magetan" }, TetanggaJatim.Untuk("kota_madiun"));
             CollectionAssert.DoesNotContain(TetanggaJatim.Untuk("sidoarjo"), "kota_mojokerto");
             // Induk punya lubang bagi enklafnya.
-            foreach (var induk in new[] { "mojokerto", "blitar", "kediri", "malang", "madiun" })
+            foreach (var induk in new[] { "mojokerto", "blitar", "kediri", "malang" })
                 Assert.GreaterOrEqual(GeometriPeta.Cincin[induk].Length, 2, induk + " berlubang untuk kota enklaf");
         }
 
@@ -306,7 +307,7 @@ namespace AsSiyadah.Tests
                     diperiksa++;
                 }
             }
-            Assert.AreEqual(5, diperiksa, "lima enklaf: Kota Blitar, Kota Kediri, Kota Madiun, Kota Malang, Kota Mojokerto");
+            Assert.AreEqual(4, diperiksa, "empat enklaf: Kota Blitar, Kota Kediri, Kota Malang, Kota Mojokerto (Kota Madiun menyentuh Magetan, jadi bukan lubang)");
         }
 
         [Test]
