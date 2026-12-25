@@ -1,5 +1,7 @@
 # Status Unity: peradaban dan kampanye
 
+> **Diperbarui 25 Desember 2026:** konsep naik zaman di dokumen ini (tabel padanan, `NaikZaman`, `PilihanLandmark`, `BarisZaman`, tombol "Naik zaman") sudah dilepas; game kini satu zaman. Yang berlaku: [satu-zaman.md](satu-zaman.md). Sisanya dokumen ini tetap sejarah port.
+
 Cabang: `unity-selesai-peradaban` (dari `main` yang sudah memuat `unity-peradaban`, ekonomi, markas, HUD, tempur, tampilan). Padanan Godot: `skrip/modul/peradaban.gd`, `skrip/kampanye.gd`, `uji/uji_peradaban.gd`. Dikerjakan 25 Desember 2026 di PC rumah (RTX 3060).
 
 ## Hasil uji (apa adanya)

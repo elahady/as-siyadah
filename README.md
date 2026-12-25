@@ -19,7 +19,7 @@ Polanya terinspirasi dari Age of Empires IV. Nama, gambar, bangunan, peta, suara
 ### Pola permainan
 
 - Kumpulkan bahan, bangun markas, latih pasukan, serang musuh.
-- Satu zaman saja (masa kini versi alternatif), tanpa naik level. *Landmark* adalah bangunan khas dengan bonus. Pedang tetap berguna karena gangguan elektronik. Lihat [docs/KEPUTUSAN-DESAIN.md](docs/KEPUTUSAN-DESAIN.md) (kode lama masih memakai empat zaman dan belum disesuaikan).
+- Satu zaman saja (masa kini versi alternatif), tanpa naik level. *Landmark* adalah bangunan khas dengan bonus. Pedang tetap berguna karena gangguan elektronik. Lihat [docs/KEPUTUSAN-DESAIN.md](docs/KEPUTUSAN-DESAIN.md) (port Unity sudah satu zaman, lihat [docs/status-unity/satu-zaman.md](docs/status-unity/satu-zaman.md); prototipe Godot dibekukan dan masih empat zaman).
 - Pasukan bisa berdiri di atas tembok.
 - Tiap peradaban punya cara main yang berbeda.
 
