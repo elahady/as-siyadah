@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Text;
 using AsSiyadah.Inti;
+using AsSiyadah.Kampanye;
 using UnityEngine;
 
 namespace AsSiyadah.Markas
@@ -75,19 +76,9 @@ namespace AsSiyadah.Markas
             }
             if (adaWarga)
             {
-                foreach (var kv in Data.Bangunan)
-                {
-                    string jenis = kv.Key;
-                    var d = kv.Value;
-                    if (d.Landmark) continue;   // didirikan lewat naik zaman
-                    var biaya = BiayaBangunan(pemain, jenis);
-                    bool terbuka = pemain.Zaman >= d.Zaman;
-                    string info = "Klik kiri: taruh (Shift: taruh lagi). Klik kanan: batal";
-                    if (jenis == "tembok") info = "Tarik untuk memanjangkan. Klik kanan: batal";
-                    if (!terbuka) info = "Perlu zaman " + d.Zaman;
-                    hasil.Add(new Aksi(d.Nama + "\n" + TeksBiaya(biaya), () => MulaiTaruh(jenis),
-                        terbuka && pemain.BisaBayar(biaya), info));
-                }
+                // Bangunan biasa dulu, lalu kelompok "Bangunan khas" (landmark, satu per tim).
+                TambahMenuBangun(pemain, hasil, false);
+                TambahMenuBangun(pemain, hasil, true);
             }
             if (_diTembok.Count > 0)
             {
@@ -99,6 +90,36 @@ namespace AsSiyadah.Markas
                 }, true, "Turun dari tembok"));
             }
             if (bangunan != null) IsiAksiBangunan(bangunan, hasil);
+        }
+
+        public const string KelompokKhas = "Bangunan khas";
+
+        private void TambahMenuBangun(Tim pemain, List<Aksi> hasil, bool khas)
+        {
+            foreach (var kv in Data.Bangunan)
+            {
+                string jenis = kv.Key;
+                var d = kv.Value;
+                if (d.Landmark != khas) continue;
+                var biaya = BiayaBangunan(pemain, jenis);
+                string aturan = AturanBangun.Alasan(Dunia, pemain, jenis);
+                string info = "Klik kiri: taruh (Shift: taruh lagi). Klik kanan: batal";
+                if (jenis == "tembok") info = "Tarik untuk memanjangkan. Klik kanan: batal";
+                if (khas) info = d.Nama + ": bangunan khas, satu per tim. " + TeksManfaat(d) + " " + info;
+                if (aturan != "") info = aturan;
+                var aksi = new Aksi(d.Nama + "\n" + TeksBiaya(biaya), () => MulaiTaruh(jenis),
+                    aturan == "" && pemain.BisaBayar(biaya), info);
+                if (khas) aksi.Kelompok = KelompokKhas;
+                hasil.Add(aksi);
+            }
+        }
+
+        private static string TeksManfaat(DataBangunan d)
+        {
+            var bagian = new List<string>();
+            foreach (var kv in d.Bonus) bagian.Add(ProgresKampanye.NamaPengubah(kv.Key) + " " + ProgresKampanye.Persen(kv.Value));
+            foreach (var kv in d.Hasil) bagian.Add("menghasilkan " + kv.Key);
+            return "Manfaat: " + string.Join(", ", bagian) + ".";
         }
 
         private void IsiAksiBangunan(Bangunan b, List<Aksi> hasil)
@@ -117,8 +138,7 @@ namespace AsSiyadah.Markas
                 if (d.Asal != b.Jenis) continue;
                 var biaya = BiayaLatih(pemilik, jenis);
                 string info = "";
-                if (pemilik.Zaman < d.Zaman) info = "Perlu zaman " + d.Zaman;
-                else if (pemilik.Pop + PopAntrean(pemilik) + d.Pop > pemilik.PopBatas) info = "Penduduk penuh: dirikan rumah";
+                if (pemilik.Pop + PopAntrean(pemilik) + d.Pop > pemilik.PopBatas) info = "Penduduk penuh: dirikan rumah";
                 hasil.Add(new Aksi("Latih " + d.Nama + "\n" + TeksBiaya(biaya), () =>
                 {
                     if (b != null) Latih(b, jenis);

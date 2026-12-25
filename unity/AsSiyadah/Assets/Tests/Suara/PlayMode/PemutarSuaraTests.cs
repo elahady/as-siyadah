@@ -297,8 +297,8 @@ namespace AsSiyadah.Suara.Tests
             yield return null;
             _p.Pesan("Markas diserang!");
             Assert.AreEqual("peringatan", _p.KlipUiTerakhir);
-            _p.Pesan("Anda memasuki Zaman Baja");
-            Assert.AreEqual("zaman", _p.KlipUiTerakhir);
+            _p.Pesan("Tim Anda mendirikan Pabrik Baja.");
+            Assert.AreEqual("khas", _p.KlipUiTerakhir);
             _p.Pesan("Bahan tidak cukup");
             Assert.AreEqual("pesan", _p.KlipUiTerakhir);
             _p.BunyikanUi("klik");

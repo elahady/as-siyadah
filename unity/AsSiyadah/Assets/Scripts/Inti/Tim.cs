@@ -32,7 +32,6 @@ namespace AsSiyadah.Inti
             { "pangan", 200 }, { "kayu", 200 }, { "emas", 100 }, { "batu", 0 }, { "minyak", 0 }, { "uranium", 0 },
         };
 
-        public int Zaman = 1;
         /// <summary>Godot: teknologi (nama -> true). Di sini himpunan nama.</summary>
         public readonly HashSet<string> Teknologi = new HashSet<string>();
         public int Pop;

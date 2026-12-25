@@ -22,7 +22,6 @@ namespace AsSiyadah.Inti
         public float Waktu;       // detik latih
         public int Pop;
         public string Asal;       // jenis bangunan pelatih; "" = tidak bisa dilatih (pahlawan)
-        public int Zaman;
         public float KaliBangunan = 1f; // Godot: d.get("kali_bangunan", 1.0); hanya meriam (3.0)
         public bool Pahlawan;     // Godot: d.get("pahlawan", false)
     }
@@ -36,9 +35,10 @@ namespace AsSiyadah.Inti
         public IReadOnlyDictionary<string, int> Biaya;
         public float Waktu;
         public int Pop;           // tambahan batas penduduk
-        public int Zaman;         // zaman minimal untuk membangun
-        public bool Landmark;     // Godot: d.get("landmark", false)
-        public int NaikKe;        // zaman yang dicapai begitu rampung (landmark); 0 = tidak ada
+        /// <summary>Jenis bangunan yang harus sudah rampung milik tim sebelum ini boleh didirikan; "" = tidak ada (menggantikan syarat zaman).</summary>
+        public string Prasyarat = "";
+        /// <summary>Bangunan khas: paling banyak satu per tim, memberi <see cref="Bonus"/>/<see cref="Hasil"/> begitu rampung. Bukan gerbang apa pun.</summary>
+        public bool Landmark;
         public IReadOnlyDictionary<string, float> Bonus = Data.KosongF;  // pengali di Tim
         public IReadOnlyDictionary<string, float> Hasil = Data.KosongF;  // bahan per detik
         public float Serang;      // menara jaga; 0 = tidak menyerang
@@ -51,7 +51,6 @@ namespace AsSiyadah.Inti
     {
         public string Kunci;
         public string Nama;
-        public int Zaman;
         public IReadOnlyDictionary<string, int> Biaya;
         public float Waktu;
         public IReadOnlyDictionary<string, float> Bonus = Data.KosongF;
@@ -121,44 +120,53 @@ namespace AsSiyadah.Inti
 
         /// <summary>waktu = detik latih; laju = m/detik; serang = luka per pukulan; jeda = detik antar pukulan.</summary>
         public static readonly Katalog<DataUnit> Unit = new Katalog<DataUnit>()
-            .Tambah("warga", new DataUnit { Kunci = "warga", Nama = "Warga", Hp = 40, Laju = 5.5f, Serang = 3, Jangkauan = 1.0f, Jeda = 1.5f, Biaya = B(("pangan", 50)), Waktu = 12, Pop = 1, Asal = "balai_kota", Zaman = 1 })
-            .Tambah("prajurit", new DataUnit { Kunci = "prajurit", Nama = "Prajurit", Hp = 90, Laju = 6.0f, Serang = 10, Jangkauan = 1.2f, Jeda = 1.2f, Biaya = B(("pangan", 60), ("emas", 20)), Waktu = 15, Pop = 1, Asal = "barak", Zaman = 1 })
-            .Tambah("penembak", new DataUnit { Kunci = "penembak", Nama = "Penembak", Hp = 60, Laju = 5.5f, Serang = 9, Jangkauan = 10.0f, Jeda = 1.4f, Biaya = B(("pangan", 40), ("kayu", 40)), Waktu = 16, Pop = 1, Asal = "barak", Zaman = 2 })
-            .Tambah("tank", new DataUnit { Kunci = "tank", Nama = "Tank", Hp = 320, Laju = 5.0f, Serang = 35, Jangkauan = 11.0f, Jeda = 2.5f, Biaya = B(("emas", 150), ("minyak", 100)), Waktu = 30, Pop = 3, Asal = "bengkel", Zaman = 3 })
-            .Tambah("meriam", new DataUnit { Kunci = "meriam", Nama = "Meriam Kepung", Hp = 110, Laju = 3.5f, Serang = 70, Jangkauan = 18.0f, Jeda = 5.0f, Biaya = B(("kayu", 120), ("emas", 100)), Waktu = 30, Pop = 2, Asal = "bengkel", Zaman = 3, KaliBangunan = 3.0f })
+            .Tambah("warga", new DataUnit { Kunci = "warga", Nama = "Warga", Hp = 40, Laju = 5.5f, Serang = 3, Jangkauan = 1.0f, Jeda = 1.5f, Biaya = B(("pangan", 50)), Waktu = 12, Pop = 1, Asal = "balai_kota" })
+            .Tambah("prajurit", new DataUnit { Kunci = "prajurit", Nama = "Prajurit", Hp = 90, Laju = 6.0f, Serang = 10, Jangkauan = 1.2f, Jeda = 1.2f, Biaya = B(("pangan", 60), ("emas", 20)), Waktu = 15, Pop = 1, Asal = "barak" })
+            .Tambah("penembak", new DataUnit { Kunci = "penembak", Nama = "Penembak", Hp = 60, Laju = 5.5f, Serang = 9, Jangkauan = 10.0f, Jeda = 1.4f, Biaya = B(("pangan", 40), ("kayu", 40)), Waktu = 16, Pop = 1, Asal = "barak" })
+            .Tambah("tank", new DataUnit { Kunci = "tank", Nama = "Tank", Hp = 320, Laju = 5.0f, Serang = 35, Jangkauan = 11.0f, Jeda = 2.5f, Biaya = B(("emas", 150), ("minyak", 100)), Waktu = 30, Pop = 3, Asal = "bengkel" })
+            .Tambah("meriam", new DataUnit { Kunci = "meriam", Nama = "Meriam Kepung", Hp = 110, Laju = 3.5f, Serang = 70, Jangkauan = 18.0f, Jeda = 5.0f, Biaya = B(("kayu", 120), ("emas", 100)), Waktu = 30, Pop = 2, Asal = "bengkel", KaliBangunan = 3.0f })
             // Pahlawan: asal "" supaya tidak bisa dilatih; muncul lewat modul peradaban.
-            .Tambah("roziq", new DataUnit { Kunci = "roziq", Nama = "Roziq", Hp = 500, Laju = 6.5f, Serang = 25, Jangkauan = 1.6f, Jeda = 1.0f, Biaya = B(), Waktu = 0, Pop = 0, Asal = "", Zaman = 1, Pahlawan = true })
-            .Tambah("gajah_mada", new DataUnit { Kunci = "gajah_mada", Nama = "Gajah Mada", Hp = 700, Laju = 5.5f, Serang = 30, Jangkauan = 1.6f, Jeda = 1.2f, Biaya = B(), Waktu = 0, Pop = 0, Asal = "", Zaman = 1, Pahlawan = true });
+            .Tambah("roziq", new DataUnit { Kunci = "roziq", Nama = "Roziq", Hp = 500, Laju = 6.5f, Serang = 25, Jangkauan = 1.6f, Jeda = 1.0f, Biaya = B(), Waktu = 0, Pop = 0, Asal = "", Pahlawan = true })
+            .Tambah("gajah_mada", new DataUnit { Kunci = "gajah_mada", Nama = "Gajah Mada", Hp = 700, Laju = 5.5f, Serang = 30, Jangkauan = 1.6f, Jeda = 1.2f, Biaya = B(), Waktu = 0, Pop = 0, Asal = "", Pahlawan = true });
 
         /// <summary>ukuran = sisi alas (meter); pop = tambahan batas penduduk.</summary>
         public static readonly Katalog<DataBangunan> Bangunan = new Katalog<DataBangunan>()
-            .Tambah("balai_kota", new DataBangunan { Kunci = "balai_kota", Nama = "Balai Kota", Hp = 1500, Ukuran = 6.0f, Biaya = B(("kayu", 300), ("batu", 200)), Waktu = 60, Pop = 10, Zaman = 1 })
-            .Tambah("rumah", new DataBangunan { Kunci = "rumah", Nama = "Rumah", Hp = 300, Ukuran = 3.0f, Biaya = B(("kayu", 50)), Waktu = 12, Pop = 10, Zaman = 1 })
-            .Tambah("barak", new DataBangunan { Kunci = "barak", Nama = "Barak", Hp = 800, Ukuran = 5.0f, Biaya = B(("kayu", 150)), Waktu = 30, Pop = 0, Zaman = 1 })
-            .Tambah("bengkel", new DataBangunan { Kunci = "bengkel", Nama = "Bengkel Perang", Hp = 900, Ukuran = 5.0f, Biaya = B(("kayu", 200), ("batu", 100)), Waktu = 40, Pop = 0, Zaman = 3 })
-            .Tambah("tembok", new DataBangunan { Kunci = "tembok", Nama = "Tembok", Hp = 600, Ukuran = 2.0f, Biaya = B(("batu", 20)), Waktu = 6, Pop = 0, Zaman = 1 })
-            .Tambah("menara", new DataBangunan { Kunci = "menara", Nama = "Menara Jaga", Hp = 700, Ukuran = 3.0f, Biaya = B(("batu", 120)), Waktu = 30, Pop = 0, Zaman = 2, Serang = 12, Jangkauan = 14.0f, Jeda = 1.5f })
-            // Landmark: "Zaman" = syarat membangun, "NaikKe" = zaman yang dicapai begitu rampung.
-            // "Bonus" pengali di Tim; "Hasil" bahan per detik. Tidak untuk menu bangun biasa.
-            .Tambah("alun_alun", new DataBangunan { Kunci = "alun_alun", Nama = "Alun-Alun Kadipaten", Hp = 2000, Ukuran = 6.0f, Biaya = B(("pangan", 400), ("emas", 200)), Waktu = 60, Pop = 0, Zaman = 1, Landmark = true, NaikKe = 2, Bonus = F(("kumpul", 1.15f)) })
-            .Tambah("padepokan", new DataBangunan { Kunci = "padepokan", Nama = "Padepokan Joko Tingkir", Hp = 2000, Ukuran = 6.0f, Biaya = B(("pangan", 400), ("emas", 200)), Waktu = 60, Pop = 0, Zaman = 1, Landmark = true, NaikKe = 2, Bonus = F(("latih", 1.2f)) })
-            .Tambah("pelabuhan_industri", new DataBangunan { Kunci = "pelabuhan_industri", Nama = "Pelabuhan Industri", Hp = 2500, Ukuran = 6.0f, Biaya = B(("pangan", 600), ("emas", 400), ("batu", 200)), Waktu = 90, Pop = 0, Zaman = 2, Landmark = true, NaikKe = 3, Bonus = F(("biaya_bangunan", 0.85f)) })
-            .Tambah("pabrik_baja", new DataBangunan { Kunci = "pabrik_baja", Nama = "Pabrik Baja", Hp = 2500, Ukuran = 6.0f, Biaya = B(("pangan", 600), ("emas", 400), ("batu", 200)), Waktu = 90, Pop = 0, Zaman = 2, Landmark = true, NaikKe = 3, Bonus = F(("serang", 1.15f)) })
-            .Tambah("reaktor", new DataBangunan { Kunci = "reaktor", Nama = "Reaktor Nusantara", Hp = 3000, Ukuran = 7.0f, Biaya = B(("pangan", 800), ("emas", 600), ("minyak", 300)), Waktu = 120, Pop = 0, Zaman = 3, Landmark = true, NaikKe = 4, Hasil = F(("uranium", 0.5f)) })
-            .Tambah("benteng_angkasa", new DataBangunan { Kunci = "benteng_angkasa", Nama = "Benteng Angkasa", Hp = 4000, Ukuran = 7.0f, Biaya = B(("pangan", 800), ("emas", 600), ("minyak", 300)), Waktu = 120, Pop = 0, Zaman = 3, Landmark = true, NaikKe = 4, Bonus = F(("hp_bangunan", 1.25f)) });
+            .Tambah("balai_kota", new DataBangunan { Kunci = "balai_kota", Nama = "Balai Kota", Hp = 1500, Ukuran = 6.0f, Biaya = B(("kayu", 300), ("batu", 200)), Waktu = 60, Pop = 10 })
+            .Tambah("rumah", new DataBangunan { Kunci = "rumah", Nama = "Rumah", Hp = 300, Ukuran = 3.0f, Biaya = B(("kayu", 50)), Waktu = 12, Pop = 10 })
+            .Tambah("barak", new DataBangunan { Kunci = "barak", Nama = "Barak", Hp = 800, Ukuran = 5.0f, Biaya = B(("kayu", 150)), Waktu = 30, Pop = 0 })
+            .Tambah("bengkel", new DataBangunan { Kunci = "bengkel", Nama = "Bengkel Perang", Hp = 900, Ukuran = 5.0f, Biaya = B(("kayu", 200), ("batu", 100)), Waktu = 40, Pop = 0, Prasyarat = "barak" })
+            .Tambah("tembok", new DataBangunan { Kunci = "tembok", Nama = "Tembok", Hp = 600, Ukuran = 2.0f, Biaya = B(("batu", 20)), Waktu = 6, Pop = 0 })
+            .Tambah("menara", new DataBangunan { Kunci = "menara", Nama = "Menara Jaga", Hp = 700, Ukuran = 3.0f, Biaya = B(("batu", 120)), Waktu = 30, Pop = 0, Prasyarat = "barak", Serang = 12, Jangkauan = 14.0f, Jeda = 1.5f })
+            // Bangunan khas (landmark): satu per tim, semua terbuka sejak awal. "Bonus" pengali di Tim; "Hasil" bahan per detik.
+            // Menu bangun menampilkannya di kelompok "Bangunan khas".
+            .Tambah("alun_alun", new DataBangunan { Kunci = "alun_alun", Nama = "Alun-Alun Kadipaten", Hp = 2000, Ukuran = 6.0f, Biaya = B(("pangan", 400), ("emas", 200)), Waktu = 60, Pop = 0, Landmark = true, Bonus = F(("kumpul", 1.15f)) })
+            .Tambah("padepokan", new DataBangunan { Kunci = "padepokan", Nama = "Padepokan Joko Tingkir", Hp = 2000, Ukuran = 6.0f, Biaya = B(("pangan", 400), ("emas", 200)), Waktu = 60, Pop = 0, Landmark = true, Bonus = F(("latih", 1.2f)) })
+            .Tambah("pelabuhan_industri", new DataBangunan { Kunci = "pelabuhan_industri", Nama = "Pelabuhan Industri", Hp = 2500, Ukuran = 6.0f, Biaya = B(("pangan", 600), ("emas", 400), ("batu", 200)), Waktu = 90, Pop = 0, Landmark = true, Bonus = F(("biaya_bangunan", 0.85f)) })
+            .Tambah("pabrik_baja", new DataBangunan { Kunci = "pabrik_baja", Nama = "Pabrik Baja", Hp = 2500, Ukuran = 6.0f, Biaya = B(("pangan", 600), ("emas", 400), ("batu", 200)), Waktu = 90, Pop = 0, Landmark = true, Bonus = F(("serang", 1.15f)) })
+            .Tambah("reaktor", new DataBangunan { Kunci = "reaktor", Nama = "Reaktor Nusantara", Hp = 3000, Ukuran = 7.0f, Biaya = B(("pangan", 800), ("emas", 600), ("minyak", 300)), Waktu = 120, Pop = 0, Landmark = true, Hasil = F(("uranium", 0.5f)) })
+            .Tambah("benteng_angkasa", new DataBangunan { Kunci = "benteng_angkasa", Nama = "Benteng Angkasa", Hp = 4000, Ukuran = 7.0f, Biaya = B(("pangan", 800), ("emas", 600), ("minyak", 300)), Waktu = 120, Pop = 0, Landmark = true, Bonus = F(("hp_bangunan", 1.25f)) });
 
-        public static readonly string[] Zaman = { "Zaman Rintisan", "Zaman Kadipaten", "Zaman Mesin", "Zaman Nuklir" };
+        /// <summary>Kunci semua bangunan khas (landmark) menurut urutan tulis di <see cref="Bangunan"/>.</summary>
+        public static readonly IReadOnlyList<string> DaftarLandmark = SaringLandmark();
+
+        private static IReadOnlyList<string> SaringLandmark()
+        {
+            var hasil = new List<string>();
+            foreach (var kunci in Bangunan.Kunci)
+                if (Bangunan[kunci].Landmark) hasil.Add(kunci);
+            return hasil;
+        }
 
         /// <summary>Riset mandiri di balai kota atau landmark; waktu dalam detik.</summary>
         public static readonly Katalog<DataRiset> Riset = new Katalog<DataRiset>()
-            .Tambah("irigasi", new DataRiset { Kunci = "irigasi", Nama = "Irigasi Bengawan", Zaman = 1, Biaya = B(("pangan", 100), ("kayu", 100)), Waktu = 30, Bonus = F(("kumpul", 1.15f)) })
-            .Tambah("latihan", new DataRiset { Kunci = "latihan", Nama = "Latihan Laskar", Zaman = 1, Biaya = B(("pangan", 150), ("emas", 50)), Waktu = 30, Bonus = F(("latih", 1.2f)) })
-            .Tambah("baja", new DataRiset { Kunci = "baja", Nama = "Senjata Baja", Zaman = 2, Biaya = B(("pangan", 150), ("emas", 150)), Waktu = 45, Bonus = F(("serang", 1.15f)) })
-            .Tambah("beton", new DataRiset { Kunci = "beton", Nama = "Beton Bertulang", Zaman = 2, Biaya = B(("kayu", 200), ("batu", 100)), Waktu = 45, Bonus = F(("hp_bangunan", 1.2f)) })
-            .Tambah("medis", new DataRiset { Kunci = "medis", Nama = "Tim Medis", Zaman = 2, Biaya = B(("pangan", 200), ("emas", 100)), Waktu = 40, Bonus = F(("pulih", 1.5f)) })
-            .Tambah("kilang", new DataRiset { Kunci = "kilang", Nama = "Kilang Minyak", Zaman = 3, Biaya = B(("emas", 250), ("batu", 150)), Waktu = 50, Bonus = F(("biaya_minyak", 0.85f)) })
-            .Tambah("prefab", new DataRiset { Kunci = "prefab", Nama = "Bangunan Pracetak", Zaman = 3, Biaya = B(("kayu", 300), ("emas", 200)), Waktu = 50, Bonus = F(("biaya_bangunan", 0.85f)) })
-            .Tambah("nuklir", new DataRiset { Kunci = "nuklir", Nama = "Program Nuklir", Zaman = 4, Biaya = B(("emas", 500), ("minyak", 200)), Waktu = 90, Hasil = F(("uranium", 0.4f)) });
+            .Tambah("irigasi", new DataRiset { Kunci = "irigasi", Nama = "Irigasi Bengawan", Biaya = B(("pangan", 100), ("kayu", 100)), Waktu = 30, Bonus = F(("kumpul", 1.15f)) })
+            .Tambah("latihan", new DataRiset { Kunci = "latihan", Nama = "Latihan Laskar", Biaya = B(("pangan", 150), ("emas", 50)), Waktu = 30, Bonus = F(("latih", 1.2f)) })
+            .Tambah("baja", new DataRiset { Kunci = "baja", Nama = "Senjata Baja", Biaya = B(("pangan", 150), ("emas", 150)), Waktu = 45, Bonus = F(("serang", 1.15f)) })
+            .Tambah("beton", new DataRiset { Kunci = "beton", Nama = "Beton Bertulang", Biaya = B(("kayu", 200), ("batu", 100)), Waktu = 45, Bonus = F(("hp_bangunan", 1.2f)) })
+            .Tambah("medis", new DataRiset { Kunci = "medis", Nama = "Tim Medis", Biaya = B(("pangan", 200), ("emas", 100)), Waktu = 40, Bonus = F(("pulih", 1.5f)) })
+            .Tambah("kilang", new DataRiset { Kunci = "kilang", Nama = "Kilang Minyak", Biaya = B(("emas", 250), ("batu", 150)), Waktu = 50, Bonus = F(("biaya_minyak", 0.85f)) })
+            .Tambah("prefab", new DataRiset { Kunci = "prefab", Nama = "Bangunan Pracetak", Biaya = B(("kayu", 300), ("emas", 200)), Waktu = 50, Bonus = F(("biaya_bangunan", 0.85f)) })
+            .Tambah("nuklir", new DataRiset { Kunci = "nuklir", Nama = "Program Nuklir", Biaya = B(("emas", 500), ("minyak", 200)), Waktu = 90, Hasil = F(("uranium", 0.4f)) });
 
         /// <summary>Rudal nuklir: jeda antar peluncuran dan lama peringatan sebelum jatuh (detik).</summary>
         public static readonly DataNuklir Nuklir = new DataNuklir { Biaya = B(("uranium", 100), ("emas", 200)), Jeda = 240.0f, Jatuh = 10.0f, Radius = 14.0f, Luka = 1200.0f };

@@ -16,17 +16,6 @@ namespace AsSiyadah.Tests
     {
         private static List<string> Teks(List<Aksi> aksi) => aksi.ConvertAll(a => a.Teks.Replace("\n", " "));
 
-        private void NaikKeZaman(int tujuan)
-        {
-            for (int z = _p.Saya.Zaman + 1; z <= tujuan; z++)
-            {
-                PermainanPeradaban.Isi(_p.Saya);
-                Assert.IsTrue(_p.Per.NaikZaman(_p.Saya), "naik ke zaman " + z);
-                _p.ProyekBelumJadi(_p.Saya).Bangun(1f);
-            }
-            Assert.AreEqual(tujuan, _p.Saya.Zaman);
-        }
-
         // ------------------------------------------------------------------ tombol dan penempatan
 
         [UnityTest]
@@ -40,15 +29,15 @@ namespace AsSiyadah.Tests
             var hasil = new List<Aksi>();
             per.IsiAksi(new List<Entitas> { balai }, hasil);
             var teks = Teks(hasil);
-            CollectionAssert.Contains(teks, "Naik zaman: Alun-Alun Kadipaten");
-            CollectionAssert.Contains(teks, "Naik zaman: Padepokan Joko Tingkir");
+            Assert.IsFalse(teks.Exists(t => t.StartsWith("Naik zaman")), "tidak ada tombol naik zaman");
+            Assert.IsFalse(teks.Exists(t => t.Contains("Alun-Alun") || t.Contains("Padepokan")), "bangunan khas lewat menu bangun markas, bukan di balai kota");
             CollectionAssert.Contains(teks, "Riset: Irigasi Bengawan");
             CollectionAssert.Contains(teks, "Riset: Latihan Laskar");
-            CollectionAssert.DoesNotContain(teks, "Riset: Senjata Baja", "riset zaman 2 belum muncul di zaman 1");
+            CollectionAssert.Contains(teks, "Riset: Senjata Baja", "semua riset terbuka sejak awal");
+            CollectionAssert.Contains(teks, "Riset: Program Nuklir", "riset nuklir tanpa syarat zaman 4");
+            Assert.AreEqual(Data.Riset.Jumlah, hasil.Count, "hanya tombol riset di balai kota");
             Assert.IsFalse(teks.Exists(t => t.StartsWith("Rudal Nuklir") || t.StartsWith("Nuklir")), "belum ada tombol nuklir");
 
-            var alun = hasil.Find(a => a.Teks == "Naik zaman:\nAlun-Alun Kadipaten");
-            Assert.AreEqual("Alun-Alun Kadipaten\nMenuju Zaman Kadipaten. Manfaat: laju kumpul +15%.\nBiaya: 400 pangan, 200 emas", alun.Info);
             var irigasi = hasil.Find(a => a.Teks == "Riset:\nIrigasi Bengawan");
             Assert.AreEqual("Irigasi Bengawan\nManfaat: laju kumpul +15%.\nBiaya: 100 pangan, 100 kayu, 30 detik", irigasi.Info);
 
@@ -113,73 +102,43 @@ namespace AsSiyadah.Tests
         }
 
         [UnityTest]
-        public IEnumerator ModePenempatanLandmarkTerhalangBatalDanBerhasil()
+        public IEnumerator ModePenempatanNuklirBatalDanBerhasil()
         {
             _p = PermainanPeradaban.Mulai(new[] { "lamongan" }, "tuban");
             yield return null;
             var per = _p.Per;
             var saya = _p.Saya;
+            per.BeriTeknologi(saya, "nuklir");
             PermainanPeradaban.Isi(saya);
-            var pesan = new List<string>();
-            _p.Dunia.Pesan += pesan.Add;
             var hasil = new List<Aksi>();
             per.IsiAksi(new List<Entitas> { _p.BalaiKota(saya) }, hasil);
             var penangkap = _p.Utama.UiAkar.Find("PenangkapTempat");
             Assert.IsNotNull(penangkap);
             Assert.IsFalse(penangkap.gameObject.activeSelf, "penangkap klik mati saat tidak menempatkan");
 
-            hasil.Find(a => a.Teks == "Naik zaman:\nAlun-Alun Kadipaten").Panggil();
-            Assert.AreEqual("alun_alun", per.ModeTempat);
+            hasil.Find(a => a.Teks == "Rudal Nuklir").Panggil();
+            Assert.AreEqual("nuklir", per.ModeTempat);
             Assert.IsTrue(penangkap.gameObject.activeSelf, "penangkap klik aktif selama mode penempatan");
             Assert.AreEqual(0, penangkap.GetSiblingIndex(), "di belakang HUD lain");
             per.SegarkanHud();
-            StringAssert.EndsWith("[Klik kiri: tentukan tempat, klik kanan atau Esc: batal]", per.BarisZaman.text);
+            StringAssert.EndsWith("[Klik kiri: tentukan tempat, klik kanan atau Esc: batal]", per.BarisStatus.text);
 
-            // Di atas batu: terhalang, mode tetap.
-            per.Tempatkan(new Vector3(-13f, 0f, -2.5f));
-            CollectionAssert.Contains(pesan, "Tempat itu terhalang.");
-            Assert.AreEqual("alun_alun", per.ModeTempat);
-            Assert.IsNull(_p.ProyekBelumJadi(saya));
-            // Di luar peta: terhalang.
-            Assert.IsFalse(per.TempatKosong("alun_alun", new Vector3(48f, 0f, 0f)));
-            Assert.IsFalse(per.TempatKosong("alun_alun", new Vector3(0f, 0f, -48f)));
-            Assert.IsTrue(per.TempatKosong("alun_alun", new Vector3(-20f, 0f, 20f)));
-
-            // Batal.
+            // Batal: tidak ada rudal.
             per.BatalkanTempat();
             Assert.AreEqual("", per.ModeTempat);
             Assert.IsFalse(penangkap.gameObject.activeSelf);
             per.Tempatkan(new Vector3(-20f, 0f, 20f));
-            Assert.IsNull(_p.ProyekBelumJadi(saya), "tanpa mode, klik tidak mendirikan apa-apa");
+            Assert.AreEqual(0f, per.JedaNuklir(saya), "tanpa mode, klik tidak meluncurkan apa-apa");
 
             // Berhasil.
-            int pangan = saya.Stok["pangan"];
             hasil.Clear();
             per.IsiAksi(new List<Entitas> { _p.BalaiKota(saya) }, hasil);
-            hasil.Find(a => a.Teks == "Naik zaman:\nPadepokan Joko Tingkir").Panggil();
+            hasil.Find(a => a.Teks == "Rudal Nuklir").Panggil();
             per.Tempatkan(new Vector3(-20f, 0f, 20f));
-            var proyek = _p.ProyekBelumJadi(saya);
-            Assert.IsNotNull(proyek);
-            Assert.AreEqual("padepokan", proyek.Jenis);
-            Assert.AreEqual(new Vector3(-20f, 0f, 20f), proyek.transform.position);
-            Assert.AreEqual(pangan - 400, saya.Stok["pangan"]);
+            Assert.AreEqual(Data.Nuklir.Jeda, per.JedaNuklir(saya), 0.01f);
             Assert.AreEqual("", per.ModeTempat);
             Assert.IsFalse(penangkap.gameObject.activeSelf);
-
-            // Tidak mampu: pesan gagal dan mode berakhir.
-            proyek.Bangun(1f);
-            // Mode diatur lewat tombol (butuh bahan cukup); bahan baru dikosongkan sesudah mode aktif.
-            PermainanPeradaban.Isi(saya);
-            hasil.Clear();
-            per.IsiAksi(new List<Entitas> { _p.BalaiKota(saya) }, hasil);
-            hasil.Find(a => a.Teks.StartsWith("Naik zaman")).Panggil();
-            PermainanPeradaban.Kosongkan(saya);
-            pesan.Clear();
-            per.Tempatkan(new Vector3(-20f, 0f, 30f));
-            CollectionAssert.Contains(pesan, "Landmark belum bisa didirikan.");
-            Assert.AreEqual("", per.ModeTempat);
         }
-
         // ------------------------------------------------------------------ nuklir
 
         [UnityTest, Timeout(1800000)]
@@ -191,7 +150,6 @@ namespace AsSiyadah.Tests
             IPeradaban ip = per;
             var saya = _p.Saya;
             var lawan = _p.Lawan;
-            NaikKeZaman(4);
             PermainanPeradaban.Isi(saya);
             Assert.IsFalse(per.LuncurkanNuklir(saya, Vector3.zero), "nuklir ditolak sebelum diriset");
             Assert.IsFalse(per.BisaNuklir(saya));
@@ -229,7 +187,7 @@ namespace AsSiyadah.Tests
             Assert.IsNotNull(_p.Dunia.transform.Find("TandaNuklir"), "cincin peringatan di tanah");
             per.SegarkanHud();
             Assert.AreEqual("RUDAL NUKLIR JATUH DALAM 10 DETIK", per.PeringatanNuklir.text);
-            StringAssert.Contains("Nuklir: 240 detik", per.BarisZaman.text);
+            StringAssert.Contains("Nuklir: 240 detik", per.BarisStatus.text);
 
             yield return _p.Tunggu(5f);
             Assert.AreEqual(hpAwal, balaiLawan.Hp, "belum meledak selama peringatan");
@@ -259,7 +217,6 @@ namespace AsSiyadah.Tests
             var lawan = _p.Lawan;
             var tempur = (TempurTiruan)PenemuModul.PasangSemua(_p.Dunia, _p.Utama.UiAkar, _p.Utama.transform,
                 t => t.Tipe == typeof(TempurTiruan), termasukEksplisit: true)[0];
-            saya.Zaman = 4;
             per.BeriTeknologi(saya, "nuklir");
             PermainanPeradaban.Isi(saya);
             // Sasaran di dekat markas sendiri: kawan ikut kena; jarak menentukan luka.
@@ -288,7 +245,6 @@ namespace AsSiyadah.Tests
             yield return null;
             var per = _p.Per;
             var saya = _p.Saya;
-            saya.Zaman = 4;
             per.BeriTeknologi(saya, "nuklir");
             PermainanPeradaban.Isi(saya);
             var hasil = new List<Aksi>();
@@ -319,7 +275,6 @@ namespace AsSiyadah.Tests
             yield return null;
             var per = _p.Per;
             var saya = _p.Saya;
-            saya.Zaman = 4;
             per.BeriTeknologi(saya, "nuklir");
             PermainanPeradaban.Isi(saya);
             var jatuh = new List<Vector3>();
@@ -349,18 +304,19 @@ namespace AsSiyadah.Tests
             Assert.AreSame(markas, _p.Dunia.AmbilModul("markas"));
             PermainanPeradaban.Isi(saya);
             int pangan = saya.Stok["pangan"];
-            Assert.IsTrue(per.NaikZaman(saya));
+            Assert.IsTrue(per.BangunLandmark(saya, "alun_alun"));
             Assert.AreEqual(1, markas.JumlahDirikan, "pembangunan diserahkan ke markas");
-            Assert.IsTrue(Data.Bangunan[markas.JenisTerakhir].Landmark);
+            Assert.AreEqual("alun_alun", markas.JenisTerakhir);
             Assert.AreEqual(4, markas.JumlahPekerja, "empat warga terdekat");
             Assert.AreEqual(pangan, saya.Stok["pangan"], "biaya dibayar markas (tiruan tidak membayar), bukan peradaban");
             var proyek = _p.ProyekBelumJadi(saya);
             Assert.IsNotNull(proyek);
             Maju(per, 120f);
             Assert.IsFalse(proyek.Selesai(), "peradaban tidak membangun sendiri bila markas yang mengurus");
-            Assert.IsTrue(per.LandmarkDibangun(saya));
+            Assert.IsTrue(per.PunyaLandmark(saya, "alun_alun"));
+            Assert.AreEqual(0, per.JumlahLandmarkJadi(saya));
             proyek.Bangun(1f);
-            Assert.AreEqual(2, saya.Zaman);
+            Assert.AreEqual(1, per.JumlahLandmarkJadi(saya));
         }
 
         // ------------------------------------------------------------------ pahlawan
@@ -492,12 +448,11 @@ namespace AsSiyadah.Tests
             Assert.AreEqual(emas + 10, saya.Stok["emas"], 1, "Bandar Dagang 1 emas per detik");
             Assert.AreEqual(uranium, saya.Stok["uranium"]);
             // Reaktor menghasilkan uranium 0,5 per detik begitu jadi; belum jadi = belum menghasilkan.
-            saya.Zaman = 3;
             var reaktor = _p.Dunia.BuatBangunan("reaktor", saya, new Vector3(-20, 0, 20), false);
             Maju(per, 10f);
             Assert.AreEqual(uranium, saya.Stok["uranium"], "kerangka belum menghasilkan");
             reaktor.Bangun(1f);
-            Assert.AreEqual(4, saya.Zaman);
+            Assert.AreEqual(1, per.JumlahLandmarkJadi(saya));
             Maju(per, 20f);
             Assert.AreEqual(uranium + 10, saya.Stok["uranium"], 1, "reaktor 0,5 uranium per detik");
         }

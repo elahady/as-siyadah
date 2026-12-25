@@ -301,7 +301,7 @@ namespace AsSiyadah.Suara
 
         // ------------------------------------------------------------ antarmuka
 
-        /// <summary>Bunyi antarmuka non-posisi (klik, pilih, perintah, peringatan, pesan, zaman, menang, kalah, ...).
+        /// <summary>Bunyi antarmuka non-posisi (klik, pilih, perintah, peringatan, pesan, khas, menang, kalah, ...).
         /// Satu pemutar: bunyi baru memotong yang lama, seperti Godot.</summary>
         public void BunyikanUi(string klip, float db = -6f)
         {
@@ -315,7 +315,7 @@ namespace AsSiyadah.Suara
             KlipUiTerakhir = klip;
         }
 
-        /// <summary>Padanan <c>dunia.pesan</c>: bunyi peringatan/zaman/pesan menurut isi teks.</summary>
+        /// <summary>Padanan <c>dunia.pesan</c>: bunyi peringatan/khas/pesan menurut isi teks.</summary>
         public void Pesan(string teks)
         {
             if (PetaBunyi.BunyiDariPesan(teks, out string klip, out float db))

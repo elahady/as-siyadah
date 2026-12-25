@@ -135,7 +135,6 @@ namespace AsSiyadah.Tests.TampilanUji
             // Rudal nuklir dari peradaban sungguhan: bola api dan awan jamur, kilat putih lewat HUD.
             var per = _d.AmbilModul("peradaban") as IPeradaban;
             Assert.IsNotNull(per);
-            _d.Pemain.Zaman = 4;
             _d.Pemain.Teknologi.Add("nuklir");
             _d.Pemain.Stok["uranium"] = 500;
             _d.Pemain.Stok["emas"] = 500;

@@ -82,15 +82,15 @@ namespace AsSiyadah.Tests
         public event Action<Vector3> NuklirJatuh;
 
         public bool LandmarkAda;
-        public bool NaikZamanBerhasil;
+        public bool BangunBerhasil;
         public bool RisetBerhasil = true;
         public bool NuklirSiap;
-        public readonly List<int> NaikZamanDipanggil = new List<int>();   // zaman tim saat dipanggil
+        public readonly List<string> BangunDipanggil = new List<string>();   // jenis landmark yang diminta lawan
         public readonly List<string> RisetDipanggil = new List<string>();
         public readonly List<Vector3> NuklirDiluncurkan = new List<Vector3>();
 
-        public bool NaikZaman(Tim tim) { NaikZamanDipanggil.Add(tim.Zaman); return NaikZamanBerhasil; }
-        public bool LandmarkDibangun(Tim tim) => LandmarkAda;
+        public bool PunyaLandmark(Tim tim, string jenis) => LandmarkAda;
+        public bool BangunLandmark(Tim tim, string jenis) { BangunDipanggil.Add(jenis); return BangunBerhasil; }
         public bool Riset(Tim tim, string nama) { RisetDipanggil.Add(nama); return RisetBerhasil; }
         public bool DirikanLandmark(Tim tim, string jenis, Vector3 titik) => false;
         public void BeriTeknologi(Tim tim, string nama) { }

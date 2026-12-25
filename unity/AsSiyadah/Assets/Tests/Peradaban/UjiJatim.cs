@@ -244,14 +244,42 @@ namespace AsSiyadah.Tests
         }
 
         [Test]
+        public void JadwalLandmarkLawanMemakaiAmbangLamaDanMembukaTahapBerurutan()
+        {
+            // Kurva kesulitan sama dengan versi empat zaman: 240 - 15 T, 600 - 40 T, 960 - 60 T.
+            for (int t = 0; t <= 7; t++)
+            {
+                Assert.AreEqual(240.0 - 15.0 * t, LawanModul.AmbangLandmark(1, t), 1e-9);
+                Assert.AreEqual(600.0 - 40.0 * t, LawanModul.AmbangLandmark(2, t), 1e-9);
+                Assert.AreEqual(960.0 - 60.0 * t, LawanModul.AmbangLandmark(3, t), 1e-9);
+                Assert.IsTrue(double.IsPositiveInfinity(LawanModul.AmbangLandmark(4, t)), "tidak ada landmark ke-4 dalam jadwal");
+                Assert.AreEqual(0, LawanModul.TahapWaktu(0.0, t), "mulai dari tahap 0");
+                Assert.AreEqual(0, LawanModul.TahapWaktu(LawanModul.AmbangLandmark(1, t) - 0.01, t));
+                Assert.AreEqual(1, LawanModul.TahapWaktu(LawanModul.AmbangLandmark(1, t), t));
+                Assert.AreEqual(2, LawanModul.TahapWaktu(LawanModul.AmbangLandmark(2, t), t));
+                Assert.AreEqual(3, LawanModul.TahapWaktu(LawanModul.AmbangLandmark(3, t), t));
+                Assert.AreEqual(3, LawanModul.TahapWaktu(100000.0, t), "tahap paling tinggi 3");
+            }
+            // Prioritas: ekonomi, militer, lalu reaktor; semuanya landmark yang ada.
+            CollectionAssert.AreEqual(new[] { "alun_alun", "pabrik_baja", "reaktor" }, LawanModul.JadwalLandmark);
+            foreach (var jenis in LawanModul.JadwalLandmark) Assert.IsTrue(Data.Bangunan[jenis].Landmark);
+            // Riset berat menunggu tahapnya (kurva lama: riset zaman 2 dari tahap 1, zaman 3 dari tahap 2, nuklir dari tahap 3).
+            Assert.AreEqual(0, LawanModul.TahapRiset("irigasi"));
+            Assert.AreEqual(0, LawanModul.TahapRiset("latihan"));
+            foreach (var r in new[] { "baja", "beton", "medis" }) Assert.AreEqual(1, LawanModul.TahapRiset(r));
+            foreach (var r in new[] { "kilang", "prefab" }) Assert.AreEqual(2, LawanModul.TahapRiset(r));
+            Assert.AreEqual(3, LawanModul.TahapRiset("nuklir"));
+            foreach (var kunci in Data.Riset.Kunci) Assert.GreaterOrEqual(LawanModul.TahapRiset(kunci), 0);
+        }
+        [Test]
         public void RumusLawanTakPernahNegatifAtauNolSampaiTingkat7DanKoalisi6()
         {
             for (int t = 0; t <= 7; t++)
             {
-                for (int tujuan = 2; tujuan <= 4; tujuan++)
-                    Assert.Greater(LawanModul.AmbangZaman(tujuan, t), 0.0, "ambang zaman " + tujuan + " tingkat " + t);
-                Assert.Less(LawanModul.AmbangZaman(2, t), LawanModul.AmbangZaman(3, t), "zaman 2 sebelum zaman 3");
-                Assert.Less(LawanModul.AmbangZaman(3, t), LawanModul.AmbangZaman(4, t), "zaman 3 sebelum zaman 4");
+                for (int ke = 1; ke <= 3; ke++)
+                    Assert.Greater(LawanModul.AmbangLandmark(ke, t), 0.0, "ambang landmark " + ke + " tingkat " + t);
+                Assert.Less(LawanModul.AmbangLandmark(1, t), LawanModul.AmbangLandmark(2, t), "landmark 1 sebelum landmark 2");
+                Assert.Less(LawanModul.AmbangLandmark(2, t), LawanModul.AmbangLandmark(3, t), "landmark 2 sebelum landmark 3");
                 for (int k = 0; k <= LawanModul.BatasKoalisi; k++)
                 {
                     Assert.GreaterOrEqual(LawanModul.SeranganPertama(t, k), LawanModul.SeranganMin, "serangan pertama t" + t + " k" + k);

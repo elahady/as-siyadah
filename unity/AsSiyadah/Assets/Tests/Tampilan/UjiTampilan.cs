@@ -22,8 +22,8 @@ namespace AsSiyadah.Tests.TampilanUji
         public event Action<Vector3> NuklirJatuh;
         public void Luncur(Vector3 titik, float detik) => NuklirLuncur?.Invoke(titik, detik);
         public void Jatuh(Vector3 titik) => NuklirJatuh?.Invoke(titik);
-        public bool NaikZaman(Tim tim) => false;
-        public bool LandmarkDibangun(Tim tim) => false;
+        public bool PunyaLandmark(Tim tim, string jenis) => false;
+        public bool BangunLandmark(Tim tim, string jenis) => false;
         public bool Riset(Tim tim, string nama) => false;
         public bool DirikanLandmark(Tim tim, string jenis, Vector3 titik) => false;
         public void BeriTeknologi(Tim tim, string nama) { }
@@ -821,7 +821,6 @@ namespace AsSiyadah.Tests.TampilanUji
             var per = _d.AmbilModul("peradaban") as IPeradaban;
             Assert.IsNotNull(per, "modul peradaban sungguhan dimuat");
             var tim = _d.Pemain;
-            tim.Zaman = 4;
             tim.Teknologi.Add("nuklir");
             tim.Stok["uranium"] = 500;
             tim.Stok["emas"] = 500;
