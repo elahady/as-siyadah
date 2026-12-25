@@ -56,21 +56,24 @@ namespace AsSiyadah.Tests
         [UnityTest, Timeout(300000)]
         public IEnumerator Jadwal_SeranganPertamaTidakPernahSebelumDetik180_DanRumusGelombang()
         {
-            // daerah lawan, daerah dikuasai, tingkat, serangan pertama, ukuran gelombang 0, selang gelombang
-            var kasus = new (string daerah, string[] dikuasai, int tingkat, int koalisi, double pertama, int ukuran, double selang)[]
+            // Tingkat dan koalisi mengikuti 38 daerah: tingkat = jarak ke Lamongan (maks 6, bos 7), koalisi = (dikuasai - 1) / 4 maks 6.
+            string tingkat3 = DaerahUji.DenganTingkat(3);
+            Assert.IsNotNull(tingkat3, "ada daerah bertingkat 3");
+            var kasus = new (string daerah, int dikuasai, int tingkat, int koalisi, double pertama, int ukuran, double selang)[]
             {
-                ("lamongan", new[] { "lamongan" }, 0, 0, 330.0, 3, 130.0),
-                ("tuban", new[] { "lamongan" }, 1, 0, 305.0, 3, 120.0),
-                ("gresik", new[] { "lamongan" }, 2, 0, 280.0, 4, 110.0),
-                ("bojonegoro", new[] { "lamongan", "tuban" }, 3, 0, 255.0, 4, 100.0),
-                // koalisi 3: 205 * 0,95^3 = 175,8 -> tidak pernah kurang dari 180; ukuran = 3 + 5/2 + 0 + 3; selang = 80 / 1,45
-                ("mojokerto", new[] { "lamongan", "tuban", "bojonegoro", "jombang", "gresik" }, 5, 3, 180.0, 8, 80.0 / 1.45),
-                // koalisi 1: 280 * 0,95 = 266
-                ("gresik", new[] { "lamongan", "tuban", "jombang" }, 2, 1, 266.0, 5, 110.0 / 1.15),
+                ("lamongan", 1, 0, 0, 330.0, 3, 130.0),
+                ("tuban", 1, 1, 0, 305.0, 3, 120.0),
+                // 5 daerah dikuasai: koalisi 1; 305 * 0,95 = 289,75; ukuran 3 + 1 / 2 + 1
+                ("tuban", 5, 1, 1, 305.0 * 0.95, 4, 120.0 / 1.15),
+                (tingkat3, 9, 3, 2, 255.0 * 0.95 * 0.95, 3 + 1 + 2, 100.0 / 1.3),
+                // bos: tingkat 7, koalisi sudah mentok 6 (>= 25 daerah): serangan tetap >= 180, ukuran 3 + 3 + 6, selang 60 / 1,9 = 31,6 -> lantai 40
+                ("mojokerto", 30, 7, 6, 180.0, 12, 40.0),
             };
             foreach (var k in kasus)
             {
-                yield return Mulai(k.daerah, k.dikuasai);
+                var dikuasai = DaerahUji.Rantai(k.dikuasai, kecuali: k.daerah);
+                Assert.AreEqual(k.dikuasai, dikuasai.Count, "rantai uji cukup panjang untuk " + k.daerah);
+                yield return Mulai(k.daerah, dikuasai.ToArray());
                 Assert.AreEqual(k.tingkat, _lawan.Tingkat, k.daerah + ": tingkat");
                 Assert.AreEqual(k.koalisi, _lawan.Koalisi, k.daerah + ": koalisi");
                 Assert.AreEqual(k.pertama, _lawan.SeranganBerikut, 1e-9, k.daerah + ": serangan pertama");
@@ -145,27 +148,30 @@ namespace AsSiyadah.Tests
         [UnityTest, Timeout(300000)]
         public IEnumerator Koalisi_PemainTerlaluBesar_SekutuMengirimPasukan()
         {
-            yield return Mulai("mojokerto", new[] { "lamongan", "tuban", "bojonegoro", "jombang", "gresik" });
+            var dikuasai = DaerahUji.Rantai(30, kecuali: "mojokerto");
+            yield return Mulai("mojokerto", dikuasai.ToArray());
             var pesan = new List<string>();
             Dunia.Pesan += p => pesan.Add(p);
-            Assert.AreEqual(3, _lawan.Koalisi, "koalisi aktif");
+            Assert.AreEqual(LawanModul.BatasKoalisi, _lawan.Koalisi, "koalisi mentok di batas");
+            Assert.AreEqual(6, _lawan.Koalisi);
             Assert.GreaterOrEqual(_lawan.SeranganBerikut, 180.0, "tetap ada waktu membangun (" + _lawan.SeranganBerikut + " s)");
             _lawan.Waktu = _lawan.SeranganBerikut + 60.0;   // tentara sendiri masih kosong
             yield return Tunggu(1.5f);
             var pasukan = Musuh(u => u.Jenis != "warga");
-            Assert.IsTrue(_lawan.Gelombang == 1 && pasukan.Count >= 6, "sekutu mengirim pasukan (gelombang " + _lawan.Gelombang + ", " + pasukan.Count + " pasukan)");
-            // Semua daerah lain sudah dikuasai pemain: tidak ada nama sekutu.
-            Assert.IsTrue(pesan.Exists(p => p == "Koalisi bersekutu dengan Mojokerto melawanmu!"),
-                "pesan sekutu: " + string.Join(" | ", pesan));
+            Assert.IsTrue(_lawan.Gelombang == 1 && pasukan.Count >= 12, "sekutu mengirim 12 pasukan (gelombang " + _lawan.Gelombang + ", " + pasukan.Count + " pasukan)");
+            var nama = new List<string>();
+            foreach (var k in LawanModul.DaftarSekutu("mojokerto", dikuasai)) nama.Add(Data.Daerah[k].Nama);
+            string siapa = nama.Count > 0 ? string.Join(" dan ", nama.GetRange(0, Mathf.Min(2, nama.Count))) : "Koalisi";
+            Assert.IsTrue(pesan.Exists(p => p == siapa + " bersekutu dengan Mojokerto melawanmu!"), "pesan sekutu: " + string.Join(" | ", pesan));
             Assert.IsTrue(pesan.Exists(p => p.StartsWith("Mojokerto menyerang! (gelombang 1)")), "pesan gelombang");
-            // Tank ikut dari koalisi 3: indeks 4 dari 6 pasukan.
             Assert.IsTrue(pasukan.Exists(u => u.Jenis == "tank"), "koalisi >= 3 mengirim tank");
         }
 
         [UnityTest, Timeout(300000)]
-        public IEnumerator Koalisi_NamaSekutuDuaDaerahPertamaYangBelumDikuasai()
+        public IEnumerator Koalisi_NamaSekutuBerasalDariTetanggaSasaranDanWilayahPemain()
         {
-            yield return Mulai("mojokerto", new[] { "lamongan", "tuban", "gresik" });
+            var dikuasai = DaerahUji.Rantai(5, kecuali: "tuban");
+            yield return Mulai("tuban", dikuasai.ToArray());
             var pesan = new List<string>();
             Dunia.Pesan += p => pesan.Add(p);
             Assert.AreEqual(1, _lawan.Koalisi);
@@ -173,7 +179,10 @@ namespace AsSiyadah.Tests
             yield return Tunggu(1.5f);
             Assert.AreEqual(1, _lawan.Gelombang);
             Assert.AreEqual(2, Musuh(u => u.Jenis != "warga").Count, "koalisi 1: dua prajurit sekutu");
-            Assert.IsTrue(pesan.Exists(p => p == "Bojonegoro dan Jombang bersekutu dengan Mojokerto melawanmu!"), "pesan sekutu: " + string.Join(" | ", pesan));
+            var sekutu = LawanModul.DaftarSekutu("tuban", dikuasai);
+            Assert.Greater(sekutu.Count, 0);
+            string siapa = Data.Daerah[sekutu[0]].Nama + (sekutu.Count > 1 ? " dan " + Data.Daerah[sekutu[1]].Nama : "");
+            Assert.IsTrue(pesan.Exists(p => p == siapa + " bersekutu dengan Tuban melawanmu!"), "pesan sekutu: " + string.Join(" | ", pesan));
         }
 
         // ------------------------------------------------------------ jalur cadangan (tanpa modul lain)
@@ -351,7 +360,7 @@ namespace AsSiyadah.Tests
             _h = null;
             yield return null;
 
-            yield return Mulai("bojonegoro");   // tingkat 3
+            yield return Mulai(DaerahUji.DenganTingkat(3));   // tingkat 3
             p = (PeradabanTiruan)_h.PasangTiruan("peradaban");
             p.NuklirSiap = true;
             yield return Tunggu(2.5f);

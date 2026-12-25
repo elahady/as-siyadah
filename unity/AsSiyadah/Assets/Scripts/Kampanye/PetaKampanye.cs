@@ -19,6 +19,8 @@ namespace AsSiyadah.Kampanye
         public Text TeksJudul { get; private set; }
         public Text TeksNama { get; private set; }
         public Text TeksRincian { get; private set; }
+        /// <summary>Area gulir yang membungkus <see cref="TeksRincian"/>.</summary>
+        public ScrollRect GulirRincian { get; private set; }
         public Button TombolSerang { get; private set; }
         public Button TombolUlang { get; private set; }
         /// <summary>Kotak tanya "Mulai dari awal" (aktif hanya saat ditanyakan).</summary>
@@ -33,10 +35,7 @@ namespace AsSiyadah.Kampanye
             BuatPeta(ui);
             BuatPanel(ui);
             BuatDialog(ui);
-            string awal = "lamongan";
-            foreach (var kunci in Data.Daerah.Kunci)
-                if (ProgresKampanye.BisaDiserang(kunci)) { awal = kunci; break; }
-            Pilih(awal);
+            Pilih(ProgresKampanye.DaerahTerdekat());
         }
 
         /// <summary>Pilih sebuah daerah: tampilkan rincian dan sorot di peta.</summary>
@@ -58,11 +57,16 @@ namespace AsSiyadah.Kampanye
                 foreach (var kv in d.Bekal) bekal.Add(kv.Value + " " + kv.Key);
                 baris.Add("Bekal bila dikuasai: " + string.Join(", ", bekal));
             }
+            if (!Sesi.Dikuasai.Contains(nama)) baris.Add("Tingkat lawan: " + d.Tingkat + " dari " + PenyambungDaerah.TingkatBos);
+            var tetangga = new List<string>();
+            foreach (var t in d.Tetangga) tetangga.Add(Data.Daerah[t].Nama + " (" + ProgresKampanye.StatusSingkat(t) + ")");
+            baris.Add("Bertetangga: " + string.Join(", ", tetangga));
             if (Sesi.Dikuasai.Contains(nama)) baris.Add("Status: sudah dikuasai");
-            else if (ProgresKampanye.BisaDiserang(nama)) baris.Add("Status: bisa diserang (tingkat " + d.Tingkat + ")");
-            else if (d.PunyaSyarat) baris.Add("Status: terkunci. Kuasai dulu semua daerah lain di Jawa Timur.");
+            else if (ProgresKampanye.BisaDiserang(nama)) baris.Add("Status: bisa diserang");
+            else if (d.PunyaSyarat) baris.Add("Status: terkunci. " + ProgresKampanye.PesanKunciBos);
             else baris.Add("Status: terkunci. Belum berbatasan dengan wilayahmu.");
-            TeksRincian.text = string.Join("\n\n", baris);
+            TeksRincian.text = string.Join("\n", baris);   // rincian panjang digulir (mouse atau seret), lihat BuatRincianGulir
+            TeksRincian.rectTransform.anchoredPosition = Vector2.zero;   // kembali ke atas
             TombolSerang.interactable = ProgresKampanye.BisaDiserang(nama);
             TeksJudul.text = "Jawa Timur: " + Sesi.Dikuasai.Count + " dari " + Data.Daerah.Jumlah + " daerah";
             if (Sesi.Dikuasai.Count == Data.Daerah.Jumlah) TeksJudul.text = "Seluruh Jawa Timur dikuasai. Babak pertama selesai.";
@@ -78,11 +82,11 @@ namespace AsSiyadah.Kampanye
             KePertempuran();
         }
 
-        /// <summary>Hapus progres lalu pilih Tuban (padanan ConfirmationDialog diterima).</summary>
+        /// <summary>Hapus progres lalu pilih daerah terdekat dari Lamongan yang bisa diserang (padanan ConfirmationDialog diterima).</summary>
         public void MulaiUlang()
         {
             ProgresKampanye.MulaiUlang();
-            Pilih("tuban");
+            Pilih(ProgresKampanye.DaerahTerdekat());
         }
 
         // ------------------------------------------------------------------ penyusunan UI
@@ -117,12 +121,46 @@ namespace AsSiyadah.Kampanye
 
             TeksJudul = Teks(rt, "Judul", 20, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -84), new Vector2(-24, -24));
             TeksNama = Teks(rt, "NamaDaerah", 34, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -144), new Vector2(-24, -92));
-            TeksRincian = Teks(rt, "Rincian", 18, new Vector2(0, 0), new Vector2(1, 1), new Vector2(24, 168), new Vector2(-24, -156));
+            BuatRincianGulir(rt);
 
             TombolSerang = Tombol(rt, "TombolSerang", "Serang", 28, new Vector2(24, 88), new Vector2(-24, 152));
             TombolSerang.onClick.AddListener(Serang);
             TombolUlang = Tombol(rt, "TombolUlang", "Mulai dari awal", 20, new Vector2(24, 24), new Vector2(-24, 72));
             TombolUlang.onClick.AddListener(() => Dialog.SetActive(true));
+        }
+
+        /// <summary>
+        /// Rincian daerah di area bergulir: tinggi teks ikut isinya (ContentSizeFitter), dipotong RectMask2D, digulir roda mouse atau seret.
+        /// Teks yang panjang (kisah, ciri khas, banyak tetangga) tidak menimpa tombol di bawahnya.
+        /// </summary>
+        private void BuatRincianGulir(RectTransform panel)
+        {
+            var go = new GameObject("GulirRincian", typeof(RectTransform));
+            go.transform.SetParent(panel, false);
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = new Vector2(24, 168);
+            rt.offsetMax = new Vector2(-24, -156);
+            var alas = go.AddComponent<Image>();   // hampir bening, supaya area ini menerima roda mouse
+            alas.color = new Color(0f, 0f, 0f, 0.01f);
+            go.AddComponent<RectMask2D>();
+
+            TeksRincian = Teks(rt, "Rincian", 18, new Vector2(0, 1), new Vector2(1, 1), Vector2.zero, Vector2.zero);
+            var isi = TeksRincian.rectTransform;
+            isi.anchoredPosition = Vector2.zero;
+            isi.sizeDelta = new Vector2(0f, 0f);
+            var pas = TeksRincian.gameObject.AddComponent<ContentSizeFitter>();
+            pas.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            pas.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            GulirRincian = go.AddComponent<ScrollRect>();
+            GulirRincian.viewport = rt;
+            GulirRincian.content = isi;
+            GulirRincian.horizontal = false;
+            GulirRincian.vertical = true;
+            GulirRincian.movementType = ScrollRect.MovementType.Clamped;
+            GulirRincian.scrollSensitivity = 40f;
         }
 
         private void BuatDialog(RectTransform ui)

@@ -50,7 +50,9 @@ namespace AsSiyadah.Tests
             Assert.AreEqual(1200f, Data.Nuklir.Luka);
             Assert.AreEqual(240f, Data.Nuklir.Jeda);
             Assert.AreEqual(100, Data.PopMaks);
-            Assert.AreEqual(6, Data.Daerah.Jumlah);
+            Assert.AreEqual(38, Data.Daerah.Jumlah, "seluruh kabupaten dan kota Jawa Timur");
+            Assert.AreEqual("lamongan", Data.Daerah.Kunci[0], "Lamongan pertama di katalog");
+            Assert.AreEqual(7, Data.Daerah["mojokerto"].Tingkat, "bos akhir");
             Assert.IsTrue(Data.Daerah["mojokerto"].PunyaSyarat);
             Assert.IsFalse(Data.Daerah["tuban"].PunyaSyarat);
             Assert.AreEqual(2000, Data.Daerah["bojonegoro"].Minyak);

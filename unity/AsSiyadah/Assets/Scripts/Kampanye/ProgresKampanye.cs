@@ -81,13 +81,44 @@ namespace AsSiyadah.Kampanye
         /// <summary>Harus bertetangga dengan daerah yang dikuasai, dan syaratnya (bila ada) terpenuhi.</summary>
         public static bool BisaDiserang(string nama)
         {
-            if (Sesi.Dikuasai.Contains(nama)) return false;
+            if (!Data.Daerah.Ada(nama) || Sesi.Dikuasai.Contains(nama)) return false;
             var d = Data.Daerah[nama];
             foreach (var perlu in d.Syarat)
                 if (!Sesi.Dikuasai.Contains(perlu)) return false;
             foreach (var milik in Sesi.Dikuasai)
                 if (Contains(Data.Daerah[milik].Tetangga, nama)) return true;
             return false;
+        }
+
+        public const string PesanKunciBos = "Kuasai dulu semua daerah lain di Jawa Timur.";
+
+        /// <summary>Status satu kata untuk daftar tetangga dan label peta: "milikmu", "serang", atau "terkunci".</summary>
+        public static string StatusSingkat(string nama)
+        {
+            if (Sesi.Dikuasai.Contains(nama)) return "milikmu";
+            return BisaDiserang(nama) ? "serang" : "terkunci";
+        }
+
+        /// <summary>
+        /// Daerah yang bisa diserang dan paling dekat dengan Lamongan (BFS lewat Tetangga; seri menurut urutan tetangga).
+        /// "lamongan" bila tak ada yang bisa diserang (semua sudah dikuasai).
+        /// </summary>
+        public static string DaerahTerdekat()
+        {
+            var lihat = new HashSet<string> { PenyambungDaerah.Awal };
+            var antre = new Queue<string>();
+            antre.Enqueue(PenyambungDaerah.Awal);
+            while (antre.Count > 0)
+            {
+                var k = antre.Dequeue();
+                foreach (var t in Data.Daerah[k].Tetangga)
+                {
+                    if (!lihat.Add(t)) continue;
+                    if (BisaDiserang(t)) return t;
+                    antre.Enqueue(t);
+                }
+            }
+            return PenyambungDaerah.Awal;
         }
 
         private static bool Contains(IReadOnlyList<string> daftar, string nama)
