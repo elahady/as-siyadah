@@ -467,8 +467,9 @@ namespace AsSiyadah.Tests.TampilanUji
         }
 
         [UnityTest]
-        public IEnumerator WargaMenebangMengayunKapakDanBerbunyiDanMembawaKarung()
+        public IEnumerator WargaProseduralMenebangMengayunKapakDanBerbunyiDanMembawaKarung()
         {
+            TanpaPrefab();   // warga sungguhan kini prefab Blender; ayunan kapak dan karung adalah milik model prosedural cadangan
             var w = _d.BuatUnit("warga", _d.Pemain, TitikAman(8, 26));
             yield return null;
             var karung = w.transform.Find("Wujud/Karung");
@@ -506,8 +507,9 @@ namespace AsSiyadah.Tests.TampilanUji
         }
 
         [UnityTest]
-        public IEnumerator WargaMembangunBerbunyiBangun()
+        public IEnumerator WargaProseduralMembangunBerbunyiBangun()
         {
+            TanpaPrefab();
             var w = _d.BuatUnit("warga", _d.Pemain, TitikAman(8, 26));
             yield return null;
             w.BeriTugas(new TugasBangun());
@@ -961,7 +963,7 @@ namespace AsSiyadah.Tests.TampilanUji
         public IEnumerator PrajuritSungguhanMemakaiPrefabBlenderBerwarnaTim()
         {
             Assert.IsTrue(ModelPrefab.Ada("prajurit"), "Resources/Unit/Prajurit.prefab ditemukan untuk jenis 'prajurit'");
-            Assert.IsFalse(ModelPrefab.Ada("warga"), "jenis lain belum punya prefab Blender");
+            Assert.IsFalse(ModelPrefab.Ada("teknisi"), "jenis lain belum punya prefab Blender");
             var u = _d.BuatUnit("prajurit", _d.Pemain, TitikAman(-10, 20));
             var m = _d.BuatUnit("prajurit", _d.Musuh, TitikAman(-6, -20));
             yield return PermainanUji.Bingkai(2);
@@ -1022,6 +1024,117 @@ namespace AsSiyadah.Tests.TampilanUji
             Assert.AreEqual(_d.Pemain.Warna, bangkai.GetComponent<WarnaTim>().Warna, "bangkai tetap berwarna tim");
             yield return Detik(5.5f);
             Assert.IsTrue(bangkai == null, "bangkai dibersihkan setelah tenggelam");
+        }
+
+        // ------------------------------------------------------------------ warga Blender sungguhan (Resources/Unit/Warga.prefab)
+
+        [UnityTest]
+        public IEnumerator WargaSungguhanMemakaiPrefabBlenderBerwarnaTimTanpaMengubahAturan()
+        {
+            Assert.IsTrue(ModelPrefab.Ada("warga"), "Resources/Unit/Warga.prefab ditemukan untuk jenis 'warga'");
+            var w = _d.BuatUnit("warga", _d.Pemain, TitikAman(7, 30));
+            var m = _d.BuatUnit("warga", _d.Musuh, TitikAman(11, -20));
+            yield return PermainanUji.Bingkai(2);
+            var wujud = w.transform.Find("Wujud");
+            Assert.IsNotNull(wujud);
+            Assert.IsNull(wujud.Find("KakiK"), "bukan model prosedural");
+            Assert.IsNull(wujud.Find("Karung"), "tanpa karung prosedural");
+            Assert.Greater(wujud.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length, 0, "model berangka");
+            Assert.IsNotNull(wujud.GetComponent<PengendaliAnimasi>());
+            var warna = wujud.GetComponent<WarnaTim>();
+            Assert.AreEqual(2, warna.JumlahSlot, "garis helm dan pelat ransel");
+            Assert.AreEqual(_d.Pemain.Warna, warna.Warna);
+            Assert.AreEqual(_d.Musuh.Warna, m.transform.Find("Wujud").GetComponent<WarnaTim>().Warna, "musuh berwarna tim musuh");
+            Assert.AreNotEqual(_d.Pemain.Warna, _d.Musuh.Warna);
+            // aturan permainan tidak berubah oleh model
+            Assert.AreEqual(0, w.GetComponentsInChildren<Collider>(true).Length, "prefab tidak membawa hitbox");
+            Assert.AreEqual(1, w.GetComponents<NavMeshAgent>().Length);
+            Assert.AreEqual(0.4f, w.Radius);
+            Assert.AreEqual(Data.Unit["warga"].Hp, w.HpMaks);
+            Assert.AreEqual(Data.Unit["warga"].Laju, w.LajuMaks);
+            // ukuran dunia: tinggi ±1,8 m, kaki di tanah (model prosedural lama sama tingginya), menghadap arah unit
+            float minY = float.MaxValue, maksY = float.MinValue;
+            foreach (var r in wujud.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                var mesh = new Mesh();
+                r.BakeMesh(mesh, true);
+                foreach (var v in mesh.vertices)
+                {
+                    float y = r.transform.TransformPoint(v).y - w.transform.position.y;
+                    minY = Mathf.Min(minY, y); maksY = Mathf.Max(maksY, y);
+                }
+                UnityEngine.Object.Destroy(mesh);
+            }
+            Assert.AreEqual(0f, minY, 0.05f, "kaki menapak");
+            Assert.AreEqual(1.8f, maksY - minY, 0.08f, "tinggi 1,8 m");
+        }
+
+        [UnityTest]
+        public IEnumerator WargaSungguhanAnimasiDiamJalanSerangDanMatiTidakTenggelam()
+        {
+            var u = _d.BuatUnit("warga", _d.Pemain, TitikAman(-10, 20));
+            yield return PermainanUji.Bingkai(10);
+            var an = u.transform.Find("Wujud").GetComponent<Animator>();
+            Assert.IsTrue(Di(an, "Diam"), "awal: Diam");
+            u.PerintahJalan(TitikAman(-10, 2));
+            yield return Detik(0.8f);
+            Assert.IsTrue(Di(an, "Jalan"), "bergerak: klip Jalan");
+            u.Berhenti();
+            yield return Detik(0.8f);
+            Assert.IsTrue(Di(an, "Diam"), "berhenti: kembali Diam");
+
+            u.Meta.Atur("siap_pada", 1f);
+            bool serang = false;
+            for (int i = 0; i < 30 && !serang; i++) { yield return null; serang = Di(an, "Serang"); }
+            Assert.IsTrue(serang, "siap_pada berubah: klip Serang");
+            yield return Detik(1f);
+            Assert.IsTrue(Di(an, "Diam"), "selesai menyerang: kembali Diam");
+
+            _ev.Clear();
+            var pos = u.transform.position;
+            u.Kena(9999f);
+            yield return PermainanUji.Bingkai(2);
+            CollectionAssert.Contains(_ev, "mati_unit");
+            PengendaliAnimasi bangkai = null;
+            foreach (var p in _t.AkarEfek.GetComponentsInChildren<PengendaliAnimasi>()) bangkai = p;
+            Assert.IsNotNull(bangkai, "bangkai warga ada di Efek");
+            Assert.IsTrue(bangkai.SudahMati);
+            Assert.AreEqual(_d.Pemain.Warna, bangkai.GetComponent<WarnaTim>().Warna, "bangkai tetap berwarna tim");
+            yield return Detik(1.8f);   // klip Mati selesai, belum mulai tenggelam (4,5 s)
+            Assert.IsTrue(Di(bangkai.Animator, "Mati"));
+            float minY = float.MaxValue;
+            foreach (var r in bangkai.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                var mesh = new Mesh();
+                r.BakeMesh(mesh, true);
+                foreach (var v in mesh.vertices) minY = Mathf.Min(minY, r.transform.TransformPoint(v).y);
+                UnityEngine.Object.Destroy(mesh);
+            }
+            Assert.GreaterOrEqual(minY, -0.12f, "mayat tidak tenggelam ke tanah sebelum waktunya");
+            yield return Detik(5f);
+            Assert.IsTrue(bangkai == null, "bangkai dibersihkan setelah tenggelam");
+        }
+
+        [UnityTest]
+        public IEnumerator WargaSungguhanBekerjaMasihBerbunyiTanpaKlipKerja()
+        {
+            var w = _d.BuatUnit("warga", _d.Pemain, TitikAman(8, 26));
+            yield return null;
+            Assert.IsNotNull(w.transform.Find("Wujud").GetComponent<PengendaliAnimasi>(), "model Blender terpasang");
+            var tugas = new TugasKumpul { Muatan = 0, Bahan = "kayu" };
+            w.BeriTugas(tugas);
+            _ev.Clear();
+            yield return Detik(1.6f);
+            Assert.GreaterOrEqual(_ev.FindAll(e => e == "tebang").Count, 2, "bunyi tebang tiap ayunan walau modelnya tidak mengayun");
+            tugas.Bahan = "pangan";
+            _ev.Clear();
+            yield return Detik(1f);
+            CollectionAssert.Contains(_ev, "petik");
+            w.BeriTugas(new TugasBangun());
+            _ev.Clear();
+            yield return Detik(1.5f);
+            CollectionAssert.Contains(_ev, "bangun");
+            Assert.AreEqual(0, w.GetComponentsInChildren<Collider>(true).Length);
         }
 
         // ------------------------------------------------------------------ suara dan HUD

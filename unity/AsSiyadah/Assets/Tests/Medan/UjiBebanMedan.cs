@@ -38,6 +38,17 @@ namespace AsSiyadah.Tests.MedanUji
                 + ". ms = rata-rata (p95). Tiap sampel = satu bingkai permainan + satu render kamera ke RenderTexture 1600x900 dengan sinkronisasi GPU.");
             int batasLama = PenjagaDaerah.BatasAktif;
             bool rincianLama = ModulTampilan.RincianJarak;
+            // Pembanding model warga: ASSIYADAH_BEBAN_TANPA_WARGA=1 memaksa warga prosedural lama (tanpa prefab Blender);
+            // ASSIYADAH_BEBAN_KELUARAN=<nama berkas> menulis ke docs/status-unity/<nama> alih-alih berkas bawaan.
+            bool tanpaWarga = System.Environment.GetEnvironmentVariable("ASSIYADAH_BEBAN_TANPA_WARGA") == "1";
+            string namaKeluaran = System.Environment.GetEnvironmentVariable("ASSIYADAH_BEBAN_KELUARAN");
+            if (string.IsNullOrEmpty(namaKeluaran)) namaKeluaran = "medan-jatim-benchmark.txt";
+            if (tanpaWarga)
+            {
+                ModelPrefab.Pemuat = jenis => jenis == "warga" ? null : Resources.Load<GameObject>("Unit/" + ModelPrefab.PascalCase(jenis));
+                laporan.AppendLine("Model warga: PROSEDURAL (pembanding sebelum model Blender).");
+            }
+            else laporan.AppendLine("Model warga: " + (ModelPrefab.Ada("warga") ? "prefab Blender (Resources/Unit/Warga.prefab)" : "prosedural"));
             foreach (int batas in new[] { 4, 40 })
             {
                 var p = PermainanUji.Mulai(false, ModeMedan.Jatim);
@@ -144,12 +155,13 @@ namespace AsSiyadah.Tests.MedanUji
                 {
                     PenjagaDaerah.BatasAktif = batasLama;
                     ModulTampilan.RincianJarak = rincianLama;
+                    if (tanpaWarga) ModelPrefab.Pemuat = null;
                     if (p.Kamera != null && p.Kamera.Kamera != null) p.Kamera.Kamera.targetTexture = null;
                     p.Selesai();
                     if (rt != null) rt.Release();
                     if (piksel != null) Object.Destroy(piksel);
                     string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", "docs", "status-unity"));
-                    File.WriteAllText(Path.Combine(folder, "medan-jatim-benchmark.txt"), laporan.ToString());
+                    File.WriteAllText(Path.Combine(folder, namaKeluaran), laporan.ToString());
                 }
                 yield return null;
             }
