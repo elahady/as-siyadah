@@ -39,6 +39,6 @@ Game dirilis bertahap: Jawa Timur dulu, beberapa bulan kemudian Jawa Tengah, dan
 ## Belum diputuskan
 
 - Pedang adalah pasukan inti di semua daerah, atau pasukan khas daerah tertentu.
-- Daftar pasukan lengkap (usulan sedang dibahas).
+- Daftar pasukan lengkap: usulan dan deskripsi tiap karakter ada di [DESKRIPSI-KARAKTER.md](DESKRIPSI-KARAKTER.md), belum disetujui.
 - Daftar peradaban tiap daerah dan ciri khasnya.
 - Sumber model 3D.
