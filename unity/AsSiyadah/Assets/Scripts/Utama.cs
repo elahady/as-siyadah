@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using AsSiyadah.Inti;
+using AsSiyadah.Tampilan;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -17,10 +18,6 @@ namespace AsSiyadah
         public static readonly Color WarnaPemain = new Color(0.75f, 0.12f, 0.12f);
         /// <summary>Warna tim bersama penghuni AI di medan Jatim (tiap daerah dapat <c>WarnaTampil</c> sendiri).</summary>
         public static readonly Color WarnaPenghuni = new Color(0.2f, 0.35f, 0.75f);
-        private const int LebarPanelTombol = 130;
-        private const int TinggiPanelTombol = 56;
-        private static readonly Color WarnaTombol = new Color(0.18f, 0.2f, 0.24f, 0.92f);
-        private static readonly Color WarnaTombolKhas = new Color(0.34f, 0.27f, 0.1f, 0.94f);   // kelompok "Bangunan khas"
 
         /// <summary>Pertempuran yang sedang berjalan (null di luar adegan Utama).</summary>
         public static Utama Saat { get; private set; }
@@ -61,7 +58,7 @@ namespace AsSiyadah
         private float _fps;
         private float _sembunyiStatus = float.PositiveInfinity;
         private string _teksStatus = "";
-        private Text _tooltip;
+        private PanelBangun _bangun;
 
         private void Awake()
         {
@@ -234,26 +231,9 @@ namespace AsSiyadah
             Status.alignment = TextAnchor.UpperCenter;
             UiBantu.Jangkar(Status.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -90), new Vector2(1000, 40));
 
-            var panel = new GameObject("PanelTombol", typeof(RectTransform));
-            PanelTombol = panel.GetComponent<RectTransform>();
-            PanelTombol.SetParent(UiAkar, false);
-            // Melebar di bawah layar, menyisakan 232 satuan di kanan untuk minimap.
-            PanelTombol.anchorMin = new Vector2(0, 0);
-            PanelTombol.anchorMax = new Vector2(1, 0);
-            PanelTombol.pivot = new Vector2(0, 0);
-            PanelTombol.offsetMin = new Vector2(12, 12);
-            PanelTombol.offsetMax = new Vector2(-232, 12 + 3 * (TinggiPanelTombol + 6));
-            var grid = panel.AddComponent<GridLayoutGroup>();
-            grid.cellSize = new Vector2(LebarPanelTombol, TinggiPanelTombol);
-            grid.spacing = new Vector2(6, 6);
-            grid.startCorner = GridLayoutGroup.Corner.LowerLeft;
-            grid.startAxis = GridLayoutGroup.Axis.Horizontal;
-            grid.childAlignment = TextAnchor.LowerLeft;
-
-            _tooltip = UiBantu.Label(UiAkar, "InfoTombol", 16);
-            UiBantu.Jangkar(_tooltip.rectTransform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(12, 12 + 3 * (TinggiPanelTombol + 6) + 4), new Vector2(900, 90));
-            _tooltip.verticalOverflow = VerticalWrapMode.Overflow;
-            _tooltip.alignment = TextAnchor.LowerLeft;
+            // Panel tombol bawah-kiri (menu bangun dan perintah): bingkai, judul, kartu ikon, tooltip; lihat PanelBangun.
+            _bangun = PanelBangun.Pasang(UiAkar);
+            PanelTombol = _bangun.Panel;
 
             Dunia.Pesan += TampilkanPesan;
         }
@@ -309,55 +289,50 @@ namespace AsSiyadah
             for (int i = 0; i < _aksi.Count; i++)
             {
                 if (i >= _tombol.Count) _tombol.Add(BuatTombol(i));
-                _teksTombol[i].text = _aksi[i].Teks;
                 _tombol[i].interactable = _aksi[i].Aktif;
-                if (_tombol[i].targetGraphic is Image gambar)
-                    gambar.color = _aksi[i].Kelompok == "" ? WarnaTombol : WarnaTombolKhas;
+                _bangun.Isi(_tombol[i], _aksi[i]);
             }
+            _bangun.Susun(_aksi.Count, LebarKanvas(), JudulPanel());
+        }
+
+        private float LebarKanvas()
+        {
+            if (UiAkar != null && UiAkar.rect.width > 100f) return UiAkar.rect.width;
+            float w = Screen.width, h = Screen.height;
+            if (w <= 0f || h <= 0f) return UiBantu.LebarAcuan;
+            return w / Mathf.Min(w / UiBantu.LebarAcuan, h / UiBantu.TinggiAcuan);
+        }
+
+        /// <summary>Judul bilah panel tombol menurut isi pilihan: warga = menu bangun, bangunan = perintah bangunan.</summary>
+        private string JudulPanel()
+        {
+            bool adaWarga = false;
+            Bangunan bangunan = null;
+            foreach (var e in _terpilih)
+            {
+                if (e is Bangunan b) bangunan = b;
+                else if (e.Jenis == "warga") adaWarga = true;
+            }
+            if (adaWarga) return "Menu bangun // perintah";
+            if (bangunan != null && Data.Bangunan.CobaAmbil(bangunan.Jenis, out var d)) return d.Nama + " // perintah";
+            return "Perintah";
         }
 
         private Button BuatTombol(int indeks)
         {
-            var go = new GameObject("Tombol" + indeks, typeof(RectTransform));
-            go.transform.SetParent(PanelTombol, false);
-            var gambar = go.AddComponent<Image>();
-            gambar.color = WarnaTombol;
-            var b = go.AddComponent<Button>();
-            b.targetGraphic = gambar;
-            var warna = b.colors;
-            warna.highlightedColor = new Color(0.8f, 0.9f, 1f);
-            warna.pressedColor = new Color(0.6f, 0.7f, 0.85f);
-            warna.disabledColor = new Color(0.5f, 0.5f, 0.5f, 0.6f);
-            b.colors = warna;
-            b.navigation = new Navigation { mode = Navigation.Mode.None };
-            var teksGo = new GameObject("Teks", typeof(RectTransform));
-            teksGo.transform.SetParent(go.transform, false);
-            var t = teksGo.AddComponent<Text>();
-            t.font = UiBantu.FontBawaan;
-            t.fontSize = 15;
-            t.resizeTextForBestFit = true;   // nama bangunan khas yang panjang tetap muat di tombol 130x56
-            t.resizeTextMinSize = 10;
-            t.resizeTextMaxSize = 15;
-            t.alignment = TextAnchor.MiddleCenter;
-            t.color = Color.white;
-            t.raycastTarget = false;
-            t.horizontalOverflow = HorizontalWrapMode.Wrap;
-            var rt = t.rectTransform;
-            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
-            rt.offsetMin = new Vector2(4, 2); rt.offsetMax = new Vector2(-4, -2);
-            b.onClick.AddListener(() =>
+            var b = _bangun.BuatKartu(() =>
             {
                 if (indeks < _aksi.Count && _aksi[indeks].Panggil != null) _aksi[indeks].Panggil();
-            });
-            var info = go.AddComponent<InfoTombol>();
+            }, out var nama);
+            var info = b.gameObject.AddComponent<InfoTombol>();
             info.Utama = this;
             info.Indeks = indeks;
-            _teksTombol.Add(t);
+            _teksTombol.Add(nama);
             return b;
         }
 
         internal string InfoAksi(int indeks) => indeks < _aksi.Count ? _aksi[indeks].Info : "";
-        internal void TampilkanInfoTombol(string teks) { if (_tooltip != null) _tooltip.text = teks ?? ""; }
+        internal void TampilkanInfoTombol(string teks) { if (_bangun != null) _bangun.TampilkanInfo(teks ?? ""); }
 
         private sealed class InfoTombol : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
         {

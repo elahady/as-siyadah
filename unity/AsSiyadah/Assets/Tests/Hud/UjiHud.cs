@@ -335,8 +335,8 @@ namespace AsSiyadah.Tests
             Assert.IsFalse(_barisBahan.enabled, "BarisBahan milik ekonomi disembunyikan");
             Assert.AreEqual(_hud.Bilah, _barisStatus.rectTransform.parent, "BarisStatus masuk bilah");
             Assert.AreEqual(_hud.Bilah, _p.Utama.Info.rectTransform.parent, "InfoBantuan masuk bilah");
-            Assert.AreEqual(13, _p.Utama.Info.fontSize);
-            Assert.AreEqual(new Color(1.0f, 0.9f, 0.55f), _barisStatus.color);
+            Assert.AreEqual(14, _p.Utama.Info.fontSize, "petunjuk tombol: huruf 14 redup (gaya futuristik)");
+            Assert.AreEqual(Hud.WarnaStatus, _barisStatus.color);
             // Status dan PeringatanNuklir turun mengikuti tinggi bilah.
             float bawah = _hud.TepiBawahBilah;
             Assert.AreEqual(-bawah, _p.Utama.Status.rectTransform.anchoredPosition.y, 0.01f);
@@ -502,7 +502,7 @@ namespace AsSiyadah.Tests
             _hud.Susun(new Vector2(420, 900));   // bilah 222 lebar (isi 202): tujuh chip tak muat satu baris
             Assert.Less(chipPop.anchoredPosition.y, chipPangan.anchoredPosition.y - 5f, "sempit: baris membungkus ke bawah");
             Assert.Greater(_hud.TepiBawahBilah, tinggiLebar + 20f, "bilah bertambah tinggi");
-            float lebarBilah = 420f - 8f - 190f;
+            float lebarBilah = Mathf.Max(200f, 420f + _hud.Bilah.offsetMax.x - 8f);   // tiga tombol kanan atas (Peta, Suara, Menu) menyisakan lebih dari 190
             foreach (Transform anak in _hud.Bilah)
             {
                 if (!anak.name.StartsWith("Chip_")) continue;

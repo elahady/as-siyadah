@@ -15,17 +15,8 @@ namespace AsSiyadah.Inti
         public const float LebarAcuan = 1600f;
         public const float TinggiAcuan = 900f;
 
-        private static Font _font;
-
-        /// <summary>Huruf bawaan Unity (dipakai untuk uGUI Text).</summary>
-        public static Font FontBawaan
-        {
-            get
-            {
-                if (_font == null) _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-                return _font;
-            }
-        }
+        /// <summary>Huruf bawaan game untuk uGUI Text: Rajdhani Medium (gaya futuristik; cadangan: huruf bawaan Unity bila berkas hilang).</summary>
+        public static Font FontBawaan => AsSiyadah.Tampilan.GayaFuturistik.Huruf(AsSiyadah.Tampilan.GayaFuturistik.Bobot.Sedang);
 
         /// <summary>Skala kanvas terhadap piksel layar (satuan kanvas * skala = piksel).</summary>
         public static float SkalaKanvas => Mathf.Min(Screen.width / LebarAcuan, Screen.height / TinggiAcuan);

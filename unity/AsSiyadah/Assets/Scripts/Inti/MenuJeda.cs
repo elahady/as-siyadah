@@ -1,3 +1,4 @@
+using AsSiyadah.Tampilan;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -5,8 +6,11 @@ using UnityEngine.UI;
 namespace AsSiyadah.Inti
 {
     /// <summary>
-    /// Menu jeda yang ada di semua layar (peta kampanye dan pertempuran): tombol kecil "Menu" di kanan atas, tombol Esc
-    /// atau F10. Isinya Lanjut, Layar penuh/Jendela, dan Keluar dari game. Pertempuran dijeda (Time.timeScale = 0) selama
+    /// Menu jeda yang ada di semua layar (peta kampanye dan pertempuran): tombol Esc atau F10, dan tombol kecil "Menu" di kanan atas
+    /// (disembunyikan saat HUD pertempuran dipasang, karena HUD punya tombol Menu sendiri: lihat <see cref="TahanTombolKecil"/>).
+    /// Gaya futuristik (<see cref="GayaFuturistik"/>): panel kaca bersudut dipotong, judul "JEDA" bergaris amber, tombol Lanjut (cyan),
+    /// Layar penuh (grafit), Keluar dari game (merah); masuk dengan fade dan skala singkat (waktu tak berskala).
+    /// Isinya Lanjut, Layar penuh/Jendela, dan Keluar dari game. Pertempuran dijeda (Time.timeScale = 0) selama
     /// menu terbuka. Esc hanya membuka menu bila tidak ada pilihan unit/bangunan yang akan dibatalkan Esc itu
     /// (urutan eksekusi paling awal supaya keadaan pilihan dibaca sebelum Pilihan memprosesnya).
     /// Hidup di antara adegan (dipasang oleh <see cref="Layar.Pasang"/>); tidak dibuat di mode batch (uji, build server).
@@ -16,11 +20,41 @@ namespace AsSiyadah.Inti
     {
         private static MenuJeda _instans;
 
+        private const float LamaMasuk = 0.18f;
+        private const float SkalaAwal = 0.94f;
+        private static int _penahanTombol;
+
         private GameObject _panel;
+        private GameObject _tombolKecil;
+        private CanvasGroup _grup;
+        private RectTransform _kotak;
+        private float _masuk = 1f;
         private Text _teksLayar;
         private float _skalaWaktuSebelum = 1f;
 
         public static bool Terbuka => _instans != null && _instans._panel != null && _instans._panel.activeSelf;
+
+        /// <summary>true bila tombol "Menu" kecil milik menu jeda sedang tampil (tidak ditahan HUD).</summary>
+        public static bool TombolKecilTampil => _instans != null && _instans._tombolKecil != null && _instans._tombolKecil.activeSelf;
+
+        /// <summary>HUD pertempuran memanggil ini saat dipasang: tombol Menu kecil disembunyikan (satu tombol Menu saja).</summary>
+        public static void TahanTombolKecil()
+        {
+            _penahanTombol++;
+            if (_instans != null) _instans.SelaraskanTombolKecil();
+        }
+
+        /// <summary>Pasangan <see cref="TahanTombolKecil"/> saat HUD dibongkar.</summary>
+        public static void LepasTombolKecil()
+        {
+            _penahanTombol = Mathf.Max(0, _penahanTombol - 1);
+            if (_instans != null) _instans.SelaraskanTombolKecil();
+        }
+
+        private void SelaraskanTombolKecil()
+        {
+            if (_tombolKecil != null) _tombolKecil.SetActive(_penahanTombol == 0);
+        }
 
         /// <summary>Buat menu jeda sekali (aman dipanggil berulang).</summary>
         public static MenuJeda Buat()
@@ -49,6 +83,8 @@ namespace AsSiyadah.Inti
             if (Terbuka) return;
             _skalaWaktuSebelum = Time.timeScale > 0f ? Time.timeScale : 1f;
             Time.timeScale = 0f;
+            _masuk = 0f;
+            TerapkanMasuk();
             _panel.SetActive(true);
             SegarkanTeksLayar();
         }
@@ -65,11 +101,13 @@ namespace AsSiyadah.Inti
             var akar = UiBantu.BuatKanvas(transform, out var kanvas);
             kanvas.sortingOrder = 500;   // di atas HUD dan peta kampanye
 
-            // Tombol kecil di kanan atas, di bawah bilah sumber daya.
-            var tombolMenu = BuatTombol(akar, "TombolMenu", "Menu", new Vector2(84f, 30f), Buka);
-            UiBantu.Jangkar((RectTransform)tombolMenu.transform, Vector2.one, Vector2.one, Vector2.one, new Vector2(-8f, -58f), new Vector2(84f, 30f));
+            // Tombol kecil di kanan atas, di bawah bilah sumber daya (hanya di layar tanpa HUD pertempuran, mis. peta kampanye).
+            var tombolMenu = GayaFuturistik.Tombol(akar, "Menu", GayaFuturistik.JenisTombol.Grafit, new Vector2(84f, 34f), Buka, "TombolMenu", 17);
+            UiBantu.Jangkar((RectTransform)tombolMenu.transform, Vector2.one, Vector2.one, Vector2.one, new Vector2(-8f, -58f), new Vector2(84f, 34f));
+            _tombolKecil = tombolMenu.gameObject;
+            SelaraskanTombolKecil();
 
-            // Panel jeda: lapisan gelap penuh layar + kotak tengah.
+            // Panel jeda: lapisan gelap penuh layar + kotak kaca di tengah.
             _panel = new GameObject("PanelJeda", typeof(RectTransform));
             var prt = (RectTransform)_panel.transform;
             prt.SetParent(akar, false);
@@ -77,66 +115,67 @@ namespace AsSiyadah.Inti
             prt.anchorMax = Vector2.one;
             prt.offsetMin = prt.offsetMax = Vector2.zero;
             var gelap = _panel.AddComponent<Image>();
-            gelap.color = new Color(0f, 0f, 0f, 0.6f);   // menangkap klik supaya tidak tembus ke permainan
+            gelap.color = new Color(0.01f, 0.03f, 0.07f, 0.72f);   // menangkap klik supaya tidak tembus ke permainan
+            _grup = _panel.AddComponent<CanvasGroup>();
 
-            var kotak = new GameObject("Kotak", typeof(RectTransform));
-            var krt = (RectTransform)kotak.transform;
-            krt.SetParent(prt, false);
-            UiBantu.Jangkar(krt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(360f, 330f));
-            kotak.AddComponent<Image>().color = new Color(0.09f, 0.11f, 0.15f, 0.97f);
+            _kotak = GayaFuturistik.BuatPanel(prt, "Kotak", new Vector2(460f, 420f), GayaFuturistik.JenisPanel.Kaca, true);
+            var krt = _kotak;
 
-            var judul = UiBantu.Label(krt, "Judul", 30);
-            judul.alignment = TextAnchor.MiddleCenter;
-            judul.text = "Jeda";
-            UiBantu.Jangkar(judul.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -22f), new Vector2(320f, 44f));
+            var judul = GayaFuturistik.Judul(krt, "Jeda", 48);
+            UiBantu.Jangkar(judul.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -26f), new Vector2(360f, 58f));
 
-            var lanjut = BuatTombol(krt, "Lanjut", "Lanjut", new Vector2(280f, 54f), Tutup);
-            UiBantu.Jangkar((RectTransform)lanjut.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -84f), new Vector2(280f, 54f));
+            var sub = GayaFuturistik.Label(krt, "Subjudul", 13, GayaFuturistik.Bobot.Sedang, GayaFuturistik.Redup, TextAnchor.MiddleCenter);
+            sub.text = "PERMAINAN DIJEDA";
+            UiBantu.Jangkar(sub.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -96f), new Vector2(360f, 20f));
 
-            var layar = BuatTombol(krt, "Layar", "", new Vector2(280f, 54f), () => { Layar.Bolakbalik(); Invoke(nameof(SegarkanTeksLayar), 0.3f); });
-            UiBantu.Jangkar((RectTransform)layar.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -154f), new Vector2(280f, 54f));
+            var lanjut = GayaFuturistik.Tombol(krt, "LANJUT", GayaFuturistik.JenisTombol.Utama, new Vector2(340f, 58f), Tutup, "Lanjut", 26);
+            UiBantu.Jangkar((RectTransform)lanjut.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -130f), new Vector2(340f, 58f));
+
+            var layar = GayaFuturistik.Tombol(krt, "", GayaFuturistik.JenisTombol.Grafit, new Vector2(340f, 58f), () => { Layar.Bolakbalik(); StartCoroutine(SegarkanTeksLayarNanti()); }, "Layar", 24);
+            UiBantu.Jangkar((RectTransform)layar.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -206f), new Vector2(340f, 58f));
             _teksLayar = layar.GetComponentInChildren<Text>();
 
-            var keluar = BuatTombol(krt, "Keluar", "Keluar dari game", new Vector2(280f, 54f), Keluar);
-            keluar.GetComponent<Image>().color = new Color(0.55f, 0.16f, 0.14f, 1f);
-            UiBantu.Jangkar((RectTransform)keluar.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -240f), new Vector2(280f, 54f));
+            var keluar = GayaFuturistik.Tombol(krt, "KELUAR DARI GAME", GayaFuturistik.JenisTombol.Bahaya, new Vector2(340f, 58f), Keluar, "Keluar", 26);
+            UiBantu.Jangkar((RectTransform)keluar.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -282f), new Vector2(340f, 58f));
 
-            var petunjuk = UiBantu.Label(krt, "Petunjuk", 14);
-            petunjuk.alignment = TextAnchor.MiddleCenter;
-            petunjuk.color = new Color(1f, 1f, 1f, 0.55f);
-            petunjuk.text = "Esc atau F10 membuka dan menutup menu ini";
-            UiBantu.Jangkar(petunjuk.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(340f, 24f));
+            var tombol = GayaFuturistik.Label(krt, "Petunjuk", 22, GayaFuturistik.Bobot.SemiTebal, new Color(0.62f, 0.78f, 0.86f), TextAnchor.MiddleCenter);
+            tombol.text = "Esc / F10";
+            UiBantu.Jangkar(tombol.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 34f), new Vector2(340f, 28f));
+            var petunjuk = GayaFuturistik.Label(krt, "PetunjukKecil", 12, GayaFuturistik.Bobot.Sedang, GayaFuturistik.Redup, TextAnchor.MiddleCenter);
+            petunjuk.text = "TEKAN ESC ATAU F10 UNTUK MEMBUKA DAN MENUTUP MENU INI";
+            UiBantu.Jangkar(petunjuk.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(400f, 18f));
 
             _panel.SetActive(false);
         }
 
-        private static Button BuatTombol(RectTransform induk, string nama, string teks, Vector2 ukuran, UnityEngine.Events.UnityAction klik)
+        /// <summary>Keadaan visual masuk menurut <c>_masuk</c> (0..1): fade dan skala dari 0,94 ke 1 dengan perlambatan di akhir.</summary>
+        private void TerapkanMasuk()
         {
-            var go = new GameObject(nama, typeof(RectTransform));
-            var rt = (RectTransform)go.transform;
-            rt.SetParent(induk, false);
-            rt.sizeDelta = ukuran;
-            var gambar = go.AddComponent<Image>();
-            gambar.color = new Color(0.2f, 0.27f, 0.38f, 1f);
-            var tombol = go.AddComponent<Button>();
-            tombol.targetGraphic = gambar;
-            tombol.onClick.AddListener(klik);
-            var label = UiBantu.Label(rt, "Teks", ukuran.y > 40f ? 22 : 16);
-            label.alignment = TextAnchor.MiddleCenter;
-            label.text = teks;
-            label.rectTransform.anchorMin = Vector2.zero;
-            label.rectTransform.anchorMax = Vector2.one;
-            label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero;
-            return tombol;
+            float t = Mathf.Clamp01(_masuk);
+            float e = 1f - (1f - t) * (1f - t);
+            if (_grup != null) _grup.alpha = e;
+            if (_kotak != null) _kotak.localScale = Vector3.one * Mathf.Lerp(SkalaAwal, 1f, e);
+        }
+
+        // Waktu nyata: Invoke memakai waktu berskala dan tidak jalan saat menu menjeda permainan.
+        private System.Collections.IEnumerator SegarkanTeksLayarNanti()
+        {
+            yield return new WaitForSecondsRealtime(0.3f);
+            SegarkanTeksLayar();
         }
 
         private void SegarkanTeksLayar()
         {
-            if (_teksLayar != null) _teksLayar.text = Layar.Penuh ? "Ganti ke jendela" : "Ganti ke layar penuh";
+            if (_teksLayar != null) _teksLayar.text = Layar.Penuh ? "GANTI KE JENDELA" : "GANTI KE LAYAR PENUH";
         }
 
         private void Update()
         {
+            if (_masuk < 1f && Terbuka)
+            {
+                _masuk = Mathf.Min(1f, _masuk + Time.unscaledDeltaTime / LamaMasuk);   // Time.timeScale = 0 selama menu terbuka
+                TerapkanMasuk();
+            }
             var papan = Keyboard.current;
             if (papan == null) return;
             bool esc = papan.escapeKey.wasPressedThisFrame;
