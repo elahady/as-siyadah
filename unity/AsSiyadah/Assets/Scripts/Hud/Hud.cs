@@ -38,6 +38,11 @@ namespace AsSiyadah.Tampilan
             { "minyak", new Color(0.12f, 0.12f, 0.18f) }, { "uranium", new Color(0.45f, 1.0f, 0.25f) },
         };
 
+        /// <summary>Warna baris status (bangunan khas, riset, nuklir) di bilah atas: amber terang.</summary>
+        public static readonly Color WarnaStatus = new Color(1f, 0.76f, 0.29f);
+        /// <summary>Warna baris petunjuk tombol di bilah atas: redup halus.</summary>
+        public static readonly Color WarnaBantuan = new Color(0.52f, 0.63f, 0.71f);
+
         public static Color WarnaBahan(string bahan) => _warnaBahan.TryGetValue(bahan, out var c) ? c : Color.white;
 
         /// <summary>Dipanggil saat tombol "Peta" ditekan kedua kali (konfirmasi). Bawaan: <c>Sesi.KeKampanye</c> (waktu dilanjutkan lalu memuat peta kampanye). Diganti oleh uji.</summary>
@@ -54,6 +59,8 @@ namespace AsSiyadah.Tampilan
         public RectTransform Minimap { get; private set; }
         public Button TombolPeta { get; private set; }
         public Button TombolSuara { get; private set; }
+        /// <summary>Tombol "Menu" bilah atas: membuka menu jeda (satu-satunya tombol Menu di pertempuran).</summary>
+        public Button TombolMenu { get; private set; }
         public Text TeksTerpilih { get; private set; }
         /// <summary>Jarak (satuan kanvas) dari tepi atas ke dasar bilah + 10: tempat label Status.</summary>
         public float TepiBawahBilah { get; private set; }
@@ -66,7 +73,8 @@ namespace AsSiyadah.Tampilan
         {
             public RectTransform Rt;
             public Text Label;
-            public GrafikIkon Ikon;
+            public Text Nama;
+            public Image Ikon;
             public float LebarMin;
         }
 
@@ -76,6 +84,8 @@ namespace AsSiyadah.Tampilan
         private RectTransform _akar;
         private Text _barisStatus, _bantuan, _lama, _status, _peringatan;
         private GrafikMinimap _gambarMinimap;
+        private RectTransform _bingkaiMinimap, _atasMinimap;
+        private Image _pemisah;
         private Image _putih;
         private float _kilatSisa, _kilatLama = 1f;
         private float _yakin;
@@ -116,6 +126,7 @@ namespace AsSiyadah.Tampilan
             _akar.offsetMin = Vector2.zero;
             _akar.offsetMax = Vector2.zero;
 
+            MenuJeda.TahanTombolKecil();   // satu tombol Menu: milik bilah HUD ini
             BuatBilah();
             BuatTombol();
             BuatMinimap();
@@ -130,6 +141,7 @@ namespace AsSiyadah.Tampilan
 
         private void OnDestroy()
         {
+            MenuJeda.LepasTombolKecil();
             if (Dunia != null)
             {
                 if (Dunia.DaftarTim != null && Dunia.DaftarTim.Length > Tim.Pemain) Dunia.Pemain.Berubah -= Segarkan;
@@ -173,20 +185,22 @@ namespace AsSiyadah.Tampilan
             latar.raycastTarget = false;   // MOUSE_FILTER_IGNORE di Godot
 
             foreach (var bahan in Data.Bahan)
-                BuatChip(bahan, 48f, Kapital(bahan));
-            _pop = BuatChip("pop", 64f, "Penduduk / batas penduduk");
+                BuatChip(bahan, 48f, Kapital(bahan), Kapital(bahan));
+            _pop = BuatChip("pop", 64f, "Penduduk / batas penduduk", "Penduduk");
 
-            TeksTerpilih = UiBantu.Label(Bilah, "Terpilih", 16);
-            TeksTerpilih.alignment = TextAnchor.UpperRight;
-            TeksTerpilih.color = new Color(0.75f, 0.95f, 0.8f);
+            var pemisah = Anak("Pemisah", Bilah);
+            _pemisah = pemisah.gameObject.AddComponent<Image>();
+            _pemisah.color = GayaFuturistik.DenganAlfa(GayaFuturistik.Cyan, 0.35f);
+            _pemisah.raycastTarget = false;
+
+            TeksTerpilih = GayaFuturistik.Label(Bilah, "Terpilih", 18, GayaFuturistik.Bobot.SemiTebal, GayaFuturistik.Teks, TextAnchor.MiddleLeft);
             TeksTerpilih.horizontalOverflow = HorizontalWrapMode.Wrap;
-            TeksTerpilih.GetComponent<Outline>().enabled = false;   // label Godot tanpa garis tepi
             TeksTerpilih.raycastTarget = false;
         }
 
         private static string Kapital(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s.Substring(1);
 
-        private Chip BuatChip(string jenis, float lebarMin, string petunjuk)
+        private Chip BuatChip(string jenis, float lebarMin, string petunjuk, string caption)
         {
             var rt = Anak("Chip_" + jenis, Bilah);
             var area = rt.gameObject.AddComponent<Image>();   // transparan; hanya untuk menerima penunjuk (tooltip)
@@ -197,18 +211,22 @@ namespace AsSiyadah.Tampilan
             p.Teks = petunjuk;
 
             var ikonRt = Anak("Ikon", rt);
-            Taruh(ikonRt, 0, 0, 20, 20);
-            var ikon = ikonRt.gameObject.AddComponent<GrafikIkon>();
+            Taruh(ikonRt, 0, 2, 28, 28);
+            var ikon = ikonRt.gameObject.AddComponent<Image>();
             ikon.raycastTarget = false;
-            ikon.Atur(jenis);
+            ikon.preserveAspect = true;
+            if (jenis == "pop")
+            {
+                ikon.sprite = GayaFuturistik.IkonPenduduk();
+                ikon.color = new Color(0.45f, 0.82f, 1f);
+            }
+            else ikon.sprite = GayaFuturistik.IkonBahan(jenis);
 
-            var label = UiBantu.Label(rt, "Angka", 17);
-            label.alignment = TextAnchor.UpperLeft;
-            label.horizontalOverflow = HorizontalWrapMode.Overflow;
-            var garis = label.GetComponent<Outline>();
-            garis.effectDistance = new Vector2(0.75f, -0.75f);   // outline_size 3 (separuh dari 6 milik UiBantu)
+            var nama = GayaFuturistik.Label(rt, "Nama", 12, GayaFuturistik.Bobot.Sedang, GayaFuturistik.Redup);
+            nama.text = caption.ToUpperInvariant();
+            var label = GayaFuturistik.Label(rt, "Angka", 21, GayaFuturistik.Bobot.SemiTebal, Color.white);
 
-            var c = new Chip { Rt = rt, Label = label, Ikon = ikon, LebarMin = lebarMin };
+            var c = new Chip { Rt = rt, Label = label, Nama = nama, Ikon = ikon, LebarMin = lebarMin };
             _chip[jenis] = c;
             _urutChip.Add(c);
             return c;
@@ -218,28 +236,16 @@ namespace AsSiyadah.Tampilan
         {
             TombolPeta = BuatTombolHud("TombolPeta", "Peta", "Kembali ke peta kampanye. Pertempuran ini ditinggalkan dan daerahnya tidak direbut.", KlikPeta);
             TombolSuara = BuatTombolHud("TombolSuara", "", "Suara dan musik nyala atau mati (tombol M)", KlikSuara);
+            TombolMenu = BuatTombolHud("TombolMenu", "Menu", "Menu jeda: lanjut, layar penuh, keluar dari game (Esc atau F10)", () => MenuJeda.Buat().Buka());
             SegarkanSuara();
         }
 
         private Button BuatTombolHud(string nama, string teks, string petunjuk, UnityEngine.Events.UnityAction klik)
         {
-            var rt = Anak(nama, _akar);
+            var b = GayaFuturistik.Tombol(_akar, teks, GayaFuturistik.JenisTombol.Grafit, new Vector2(80f, 36f), klik, nama, 18);
+            var rt = (RectTransform)b.transform;
             rt.anchorMin = rt.anchorMax = new Vector2(1, 1);
             rt.pivot = new Vector2(1, 1);
-            var gambar = rt.gameObject.AddComponent<Image>();
-            var b = rt.gameObject.AddComponent<Button>();
-            b.targetGraphic = gambar;
-            var t = UiBantu.Label(rt, "Teks", 15);
-            t.GetComponent<Outline>().enabled = false;
-            t.alignment = TextAnchor.MiddleCenter;
-            t.text = teks;
-            var trt = t.rectTransform;
-            trt.anchorMin = Vector2.zero;
-            trt.anchorMax = Vector2.one;
-            trt.offsetMin = Vector2.zero;
-            trt.offsetMax = Vector2.zero;
-            GayaHud.TerapkanTombol(b);
-            b.onClick.AddListener(klik);
             var p = rt.gameObject.AddComponent<PetunjukHud>();
             p.Hud = this;
             p.Teks = petunjuk;
@@ -283,6 +289,50 @@ namespace AsSiyadah.Tampilan
             }
         }
 
+        /// <summary>
+        /// Bingkai minimap bergaya (persegi sudut dipotong, penanda tepi, tombol +/-): dipasang di sekeliling <see cref="Minimap"/> apa pun isinya
+        /// (arena atau Jatim) dan diselaraskan tiap segar. Area dalam netral: isi minimap digambar paket lain, bingkai hanya di tepi.
+        /// </summary>
+        private void SelarasBingkaiMinimap()
+        {
+            if (Minimap == null) return;
+            const float lapik = 10f;
+            if (_bingkaiMinimap == null)
+            {
+                _bingkaiMinimap = Anak("BingkaiMinimap", Minimap.parent);
+                GayaFuturistik.Panel(_bingkaiMinimap, GayaFuturistik.JenisPanel.Minimap, true);   // menelan klik di pinggirannya
+                _atasMinimap = Anak("PenandaMinimap", Minimap.parent);
+                // Penanda sudut tipis di atas isi minimap, dan tombol zoom kamera (+/-) di pojok kanan-bawah bingkai.
+                GayaFuturistik.PasangSudut(_atasMinimap, GayaFuturistik.Amber, 14f, 4f);
+                var plus = GayaFuturistik.Tombol(_atasMinimap, "+", GayaFuturistik.JenisTombol.Grafit, new Vector2(24f, 24f), () => { if (Kamera != null) Kamera.Zoom(-1); }, "ZoomMasuk", 17);
+                var minus = GayaFuturistik.Tombol(_atasMinimap, "-", GayaFuturistik.JenisTombol.Grafit, new Vector2(24f, 24f), () => { if (Kamera != null) Kamera.Zoom(1); }, "ZoomKeluar", 17);
+                PasangZoom((RectTransform)plus.transform, 0, "Dekatkan kamera (roda tetikus ke depan)");
+                PasangZoom((RectTransform)minus.transform, 1, "Jauhkan kamera (roda tetikus ke belakang)");
+                int idx = Minimap.GetSiblingIndex();
+                _bingkaiMinimap.SetSiblingIndex(idx);
+                _atasMinimap.SetSiblingIndex(Minimap.GetSiblingIndex() + 1);
+            }
+            foreach (var rt in new[] { _bingkaiMinimap, _atasMinimap })
+            {
+                rt.anchorMin = Minimap.anchorMin;
+                rt.anchorMax = Minimap.anchorMax;
+                rt.pivot = Minimap.pivot;
+                float pad = rt == _bingkaiMinimap ? lapik : 0f;
+                rt.offsetMin = Minimap.offsetMin - new Vector2(pad, pad);
+                rt.offsetMax = Minimap.offsetMax + new Vector2(pad, pad);
+            }
+        }
+
+        private void PasangZoom(RectTransform rt, int urut, string petunjuk)
+        {
+            rt.anchorMin = rt.anchorMax = new Vector2(1, 0);
+            rt.pivot = new Vector2(1, 0);
+            rt.anchoredPosition = new Vector2(-5f, 5f + urut * 28f);
+            var p = rt.gameObject.AddComponent<PetunjukHud>();
+            p.Hud = this;
+            p.Teks = petunjuk;
+        }
+
         private void BuatKilat()
         {
             var rt = Anak("KilatPutih", _akar);
@@ -301,12 +351,10 @@ namespace AsSiyadah.Tampilan
             _petunjukRt.anchorMin = _petunjukRt.anchorMax = Vector2.zero;
             _petunjukRt.pivot = new Vector2(0, 1);
             var latar = _petunjukRt.gameObject.AddComponent<Image>();
-            latar.sprite = GayaHud.Panel;
+            latar.sprite = GayaFuturistik.SpritePanel(GayaFuturistik.JenisPanel.Tooltip);
             latar.type = Image.Type.Sliced;
             latar.raycastTarget = false;
-            _petunjukTeks = UiBantu.Label(_petunjukRt, "Teks", 14);
-            _petunjukTeks.GetComponent<Outline>().enabled = false;
-            _petunjukTeks.alignment = TextAnchor.UpperLeft;
+            _petunjukTeks = GayaFuturistik.Label(_petunjukRt, "Teks", 15, GayaFuturistik.Bobot.Sedang, GayaFuturistik.Teks);
             _petunjukRt.gameObject.SetActive(false);
         }
 
@@ -458,12 +506,12 @@ namespace AsSiyadah.Tampilan
             _petunjukTampil = true;
             // Ukur dulu satu baris, bungkus pada 400 satuan.
             _petunjukTeks.horizontalOverflow = HorizontalWrapMode.Overflow;
-            _petunjukTeks.text = _petunjuk.Teks;
+            _petunjukTeks.text = GayaFuturistik.FormatTooltip(_petunjuk.Teks);
             float lebar = Mathf.Min(_petunjukTeks.preferredWidth, 400f);
             _petunjukTeks.horizontalOverflow = HorizontalWrapMode.Wrap;
-            Taruh(_petunjukTeks.rectTransform, 10, 6, lebar, 10);
+            Taruh(_petunjukTeks.rectTransform, 12, 8, lebar, 10);
             float tinggi = TinggiBungkus(_petunjukTeks, lebar);
-            var ukuran = new Vector2(lebar + 20, tinggi + 12);
+            var ukuran = new Vector2(lebar + 24, tinggi + 16);
             _petunjukRt.sizeDelta = ukuran;
             var layar = Mouse.current != null ? Mouse.current.position.ReadValue() : Vector2.zero;
             RectTransformUtility.ScreenPointToLocalPointInRectangle(_akar, layar, null, out var lokal);
@@ -530,6 +578,7 @@ namespace AsSiyadah.Tampilan
             Segarkan();
             SegarkanSuara();
             if (_gambarMinimap != null) _gambarMinimap.SetVerticesDirty();
+            SelarasBingkaiMinimap();
             InfoPilihan();
             TemaiTombol();
             Susun(UkuranKanvas());
@@ -622,9 +671,7 @@ namespace AsSiyadah.Tampilan
                     _barisStatus.horizontalOverflow = HorizontalWrapMode.Wrap;
                     _barisStatus.verticalOverflow = VerticalWrapMode.Overflow;
                     _barisStatus.alignment = TextAnchor.UpperLeft;
-                    _barisStatus.color = new Color(1.0f, 0.9f, 0.55f);
-                    var garis = _barisStatus.GetComponent<Outline>();
-                    if (garis != null) garis.enabled = false;
+                    GayaFuturistik.GayaiLabel(_barisStatus, GayaFuturistik.Bobot.SemiTebal, WarnaStatus, 17);
                     _barisStatus.raycastTarget = false;
                 }
             }
@@ -637,10 +684,7 @@ namespace AsSiyadah.Tampilan
                     _bantuan.horizontalOverflow = HorizontalWrapMode.Wrap;
                     _bantuan.verticalOverflow = VerticalWrapMode.Overflow;
                     _bantuan.alignment = TextAnchor.UpperLeft;
-                    _bantuan.fontSize = 13;
-                    _bantuan.color = new Color(0.72f, 0.78f, 0.82f);
-                    var garis = _bantuan.GetComponent<Outline>();
-                    if (garis != null) garis.enabled = false;
+                    GayaFuturistik.GayaiLabel(_bantuan, GayaFuturistik.Bobot.Sedang, WarnaBantuan, 14);
                     _bantuan.raycastTarget = false;
                 }
             }
@@ -716,26 +760,28 @@ namespace AsSiyadah.Tampilan
             if (Bilah == null) return;
             _kanvasTerakhir = kanvas;
 
-            // Tombol kanan atas (HBox, tumbuh ke kiri): Peta kiri, Suara kanan; tinggi 34; sela 6; tepi 8.
-            float lebarSuara = Mathf.Max(82f, TeksTombol(TombolSuara).preferredWidth + 16f);
-            float lebarPeta = Mathf.Max(80f, TeksTombol(TombolPeta).preferredWidth + 16f);
+            // Tombol kanan atas (tumbuh ke kiri): Menu paling kanan, lalu Suara, lalu Peta; tinggi 36; sela 6; tepi 8.
+            float lebarMenu = Mathf.Max(72f, TeksTombol(TombolMenu).preferredWidth + 24f);
+            float lebarSuara = Mathf.Max(100f, TeksTombol(TombolSuara).preferredWidth + 24f);
+            float lebarPeta = Mathf.Max(72f, TeksTombol(TombolPeta).preferredWidth + 24f);
             bool adaPeta = TombolPeta.gameObject.activeSelf;
-            AturTombol(TombolSuara, 8f, lebarSuara);
-            if (adaPeta) AturTombol(TombolPeta, 8f + lebarSuara + 6f, lebarPeta);
-            float jumlahTombol = lebarSuara + (adaPeta ? lebarPeta + 6f : 0f);
-            // Godot: sisakan 190 di kanan; bila tombol lebih lebar dari itu, bilah mengalah supaya tidak bertumpuk.
+            AturTombol(TombolMenu, 8f, lebarMenu);
+            AturTombol(TombolSuara, 8f + lebarMenu + 6f, lebarSuara);
+            if (adaPeta) AturTombol(TombolPeta, 8f + lebarMenu + 6f + lebarSuara + 6f, lebarPeta);
+            float jumlahTombol = lebarMenu + 6f + lebarSuara + (adaPeta ? lebarPeta + 6f : 0f);
+            // Sisakan 190 di kanan; bila tombol lebih lebar dari itu, bilah mengalah supaya tidak bertumpuk.
             float sisaKanan = Mathf.Max(190f, jumlahTombol + 16f);
 
             float lebarBilah = Mathf.Max(200f, kanvas.x - 8f - sisaKanan);
             float isi = lebarBilah - 20f;   // margin kiri-kanan 10
 
-            // Baris 1: bahan + penduduk, HFlow (sela datar 16, sela baris 2).
+            // Baris 1: bahan + penduduk, HFlow (sela datar 18, sela baris 2).
             float x = 0f, yb = 0f, tinggiBaris = 0f;
             foreach (var c in _urutChip)
             {
                 float lebarLabel = Mathf.Max(c.LebarMin, c.Label.preferredWidth);
-                float w = 24f + lebarLabel;
-                float h = Mathf.Max(20f, TinggiBaris(c.Label));
+                float w = 32f + lebarLabel;
+                float h = Mathf.Max(32f, TinggiBaris(c.Label) + 12f);
                 if (x > 0f && x + w > isi)
                 {
                     yb += tinggiBaris + 2f;
@@ -743,15 +789,30 @@ namespace AsSiyadah.Tampilan
                     tinggiBaris = 0f;
                 }
                 Taruh(c.Rt, 10f + x, 6f + yb, w, h);
-                Taruh(c.Label.rectTransform, 24f, 0f, lebarLabel, h);
-                x += w + 16f;
+                Taruh(c.Nama.rectTransform, 32f, 1f, lebarLabel, 13f);
+                Taruh(c.Label.rectTransform, 32f, 12f, lebarLabel, h - 12f);
+                Taruh(c.Ikon.rectTransform, 0f, (h - 28f) * 0.5f, 28f, 28f);
+                x += w + 18f;
                 tinggiBaris = Mathf.Max(tinggiBaris, h);
             }
             float tinggi1 = yb + tinggiBaris;
 
-            // Baris 2: BarisStatus (kiri) dan info pilihan (kanan), keduanya melebar sama rata, sela 4.
+            // Ringkasan pilihan: sebaris dengan bahan bila muat (setelah pemisah tegak), bila tidak turun ke baris 2.
+            float sisaBaris = isi - x;
+            bool sebaris = yb == 0f && sisaBaris >= 240f;
+            _pemisah.gameObject.SetActive(sebaris);
             float y2 = 6f + tinggi1 + 3f;
-            float lebarSatu = _barisStatus != null ? (isi - 4f) * 0.5f : isi;
+            float ht = 0f;
+            if (sebaris)
+            {
+                Taruh(_pemisah.rectTransform, 10f + x - 8f, 10f, 1.5f, tinggi1 - 8f);
+                ht = tinggi1;
+                TeksTerpilih.alignment = TextAnchor.MiddleLeft;
+                Taruh(TeksTerpilih.rectTransform, 10f + x + 6f, 6f, sisaBaris - 6f, tinggi1);
+            }
+
+            // Baris 2: BarisStatus (kiri) dan, bila tidak sebaris, info pilihan (kanan), melebar sama rata, sela 4.
+            float lebarSatu = (_barisStatus != null && !sebaris) ? (isi - 4f) * 0.5f : isi;
             lebarSatu = Mathf.Max(120f, lebarSatu);
             float hz = 0f;
             if (_barisStatus != null)
@@ -759,9 +820,14 @@ namespace AsSiyadah.Tampilan
                 hz = TinggiBungkus(_barisStatus, lebarSatu);
                 Taruh(_barisStatus.rectTransform, 10f, y2, lebarSatu, hz);
             }
-            float ht = TinggiBungkus(TeksTerpilih, lebarSatu);
-            Taruh(TeksTerpilih.rectTransform, 10f + (_barisStatus != null ? lebarSatu + 4f : 0f), y2, lebarSatu, ht);
-            float tinggi2 = Mathf.Max(hz, ht);
+            float tinggi2 = hz;
+            if (!sebaris)
+            {
+                TeksTerpilih.alignment = TextAnchor.MiddleLeft;
+                ht = TinggiBungkus(TeksTerpilih, lebarSatu);
+                Taruh(TeksTerpilih.rectTransform, 10f + (_barisStatus != null ? lebarSatu + 4f : 0f), y2, lebarSatu, ht);
+                tinggi2 = Mathf.Max(hz, ht);
+            }
 
             // Baris 3: bantuan.
             float bawahIsi = y2 + tinggi2;
@@ -772,7 +838,7 @@ namespace AsSiyadah.Tampilan
                 Taruh(_bantuan.rectTransform, 10f, y3, Mathf.Max(120f, isi), h3);
                 bawahIsi = y3 + h3;
             }
-            float tinggiBilah = bawahIsi + 6f;
+            float tinggiBilah = bawahIsi + 8f;
 
             Bilah.offsetMin = new Vector2(8f, -(8f + tinggiBilah));
             Bilah.offsetMax = new Vector2(-sisaKanan, -8f);
@@ -786,7 +852,7 @@ namespace AsSiyadah.Tampilan
             rt.anchorMin = rt.anchorMax = new Vector2(1, 1);
             rt.pivot = new Vector2(1, 1);
             rt.anchoredPosition = new Vector2(-jarakDariKanan, -8f);
-            rt.sizeDelta = new Vector2(lebar, 34f);
+            rt.sizeDelta = new Vector2(lebar, 36f);
         }
     }
 }
