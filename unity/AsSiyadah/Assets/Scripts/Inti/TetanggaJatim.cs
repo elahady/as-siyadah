@@ -1,11 +1,12 @@
+// DIBUAT OLEH alat/peta-jatim (buat_peta.py / tetangga.py), jangan disunting tangan.
+// Batas wilayah: geoBoundaries ADM2 (sumber BPS), lisensi CC BY 3.0 IGO. https://www.geoboundaries.org/
 using System.Collections.Generic;
 
 namespace AsSiyadah.Inti
 {
     /// <summary>
     /// Daftar tetangga 38 kabupaten/kota Jawa Timur: berbagi garis batas darat, ditambah jembatan Suramadu (bangkalan-surabaya).
-    /// DIBUAT OLEH alat/peta-jatim (jangan disunting tangan). Sementara: hasil awal, akan diperiksa dan dibuat ulang oleh agen geometri.
-    /// Sumber batas: geoBoundaries ADM2 (BPS), CC BY 3.0 IGO.
+    /// Hasil audit: deteksi geometri + tabel koreksi di alat/peta-jatim/tetangga.py. Graf simetris dan terhubung.
     /// </summary>
     public static class TetanggaJatim
     {
@@ -25,7 +26,7 @@ namespace AsSiyadah.Inti
             { "kota_kediri", new[] { "kediri" } },
             { "kota_madiun", new[] { "madiun", "magetan" } },
             { "kota_malang", new[] { "malang" } },
-            { "kota_mojokerto", new[] { "mojokerto", "sidoarjo" } },
+            { "kota_mojokerto", new[] { "mojokerto" } },
             { "kota_pasuruan", new[] { "pasuruan" } },
             { "kota_probolinggo", new[] { "probolinggo" } },
             { "lamongan", new[] { "bojonegoro", "gresik", "jombang", "mojokerto", "tuban" } },
@@ -42,7 +43,7 @@ namespace AsSiyadah.Inti
             { "ponorogo", new[] { "madiun", "magetan", "nganjuk", "pacitan", "trenggalek", "tulungagung" } },
             { "probolinggo", new[] { "bondowoso", "jember", "kota_probolinggo", "lumajang", "malang", "pasuruan", "situbondo" } },
             { "sampang", new[] { "bangkalan", "pamekasan" } },
-            { "sidoarjo", new[] { "gresik", "kota_mojokerto", "mojokerto", "pasuruan", "surabaya" } },
+            { "sidoarjo", new[] { "gresik", "mojokerto", "pasuruan", "surabaya" } },
             { "situbondo", new[] { "banyuwangi", "bondowoso", "probolinggo" } },
             { "sumenep", new[] { "pamekasan" } },
             { "surabaya", new[] { "bangkalan", "gresik", "sidoarjo" } },
