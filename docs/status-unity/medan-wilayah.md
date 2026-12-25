@@ -35,7 +35,7 @@ Cabang `unity-medan-wilayah`. Spesifikasi: `docs/RENCANA-MEDAN-JATIM.md` (0, 2.2
 ## Uji
 - EditMode `Tests/Inti/EditMode/UjiWilayah.cs` (6): `Lengkap`, segel 36 termasuk Lamongan, `BolehBangun`/`BolehBangunAlas` (laut, daerah lain), `HasilAkhir`.
 - PlayMode `Tests/Inti/UjiKepemilikanDaerah.cs` (16): rebut sekali; balai dilepas/milik pemain tidak merebut; bangunan berpindah (batas penduduk, HpMaks, daerah lain tetap); antrean latih dibatalkan; pasukan menyerah (tanpa `Mati`, tanpa korban, hanya daerah itu); gugur selama jeda; entitas terlambat; penyerang berhenti; bos kebal <36 / rentan 36; bos muncul sesudah terbuka; pesan segel dekat balai; menang 38 + layar akhir; kalah (bangunan rampasan dihitung); penghuni habis bukan kemenangan; membangun hanya di daerah milik; arena tidak memakai pemantau.
-- Hasil lengkap: lihat laporan akhir paket (cabang, hash, angka lulus).
+- Hasil penuh (25 Des 2026): EditMode 79/79; PlayMode 297 lulus, 0 gagal, 2 dilewati (tangkapan layar yang memang dilewati). Berkas: `C:/w/_hasil/wilayah-edit.xml`, `wilayah-play.xml`.
 
 ## Risiko untuk paket lain
 - **Paket C (penghuni):** `PemantauBalai` bergantung pada `Entitas.Daerah` terisi (`BuatBangunan/BuatUnit(..., daerah)`) dan `Tim.Musuh`. Tidur daerah harus memakai `Dunia.Lepas` (diabaikan), bukan `Kena`. Balai bos harus dibuat lewat `Dunia.BuatBangunan` (event `EntitasDitambah`) supaya disegel; bila memakai cara lain, setel `Kebal` sendiri. Daerah yang direbut saat tidur: rekamannya harus ikut berpindah (urusan C); entitas yang dibangunkan sesudahnya akan dialihkan/dibubarkan oleh `PemantauBalai` di langkah berikutnya.
