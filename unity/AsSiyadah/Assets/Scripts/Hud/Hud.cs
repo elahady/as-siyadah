@@ -250,7 +250,7 @@ namespace AsSiyadah.Tampilan
         /// Titik sambung medan Jatim (KOSONG di P0): paket kamera/minimap membuat minimap berbentuk Jatim di sini (isi <see cref="Minimap"/>).
         /// Sampai itu ada, medan Jatim tanpa minimap (minimap arena 100 x 100 tidak berarti di sana).
         /// </summary>
-        private void BuatMinimapJatim() { }
+        private void BuatMinimapJatim() => Minimap = MinimapJatim.Buat(_akar, this).Area;
 
         private void BuatMinimap()
         {
