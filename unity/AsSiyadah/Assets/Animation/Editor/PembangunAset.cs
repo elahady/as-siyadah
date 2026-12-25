@@ -88,6 +88,13 @@ namespace AsSiyadah.Tampilan
         /// <summary>Warga model ringan (satu renderer, ±4,8 ribu segitiga): Prefabs/Warga/WargaRingan.prefab.</summary>
         public static string BangunWargaRingan() { return Jalankan(JalurWargaRingan); }
 
+        /// <summary>Titik masuk mode batch untuk prajurit (penuh dan ringan); hasilnya harus identik dengan aset yang sudah ada.</summary>
+        public static void BangunPrajuritBatch()
+        {
+            Debug.Log("[PembangunAset] Prajurit penuh:\n" + Bangun());
+            Debug.Log("[PembangunAset] Prajurit ringan:\n" + BangunRingan());
+        }
+
         /// <summary>Titik masuk mode batch: `Unity -batchmode -nographics -quit -executeMethod AsSiyadah.Tampilan.PembangunAset.BangunWargaBatch`.</summary>
         public static void BangunWargaBatch()
         {
