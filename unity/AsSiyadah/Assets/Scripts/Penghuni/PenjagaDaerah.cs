@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using AsSiyadah.Inti;
 using UnityEngine;
@@ -57,6 +57,8 @@ namespace AsSiyadah.Penghuni
         private Action<string> _saatDirebut;
         private TempurModul _tempur;
         private float _tungguPemicu, _tungguJaga;
+        private bool _kameraAda;
+        private Vector3 _kameraPos;
 
         private static List<Rect> _rintanganAwal;
 
@@ -331,7 +333,12 @@ namespace AsSiyadah.Penghuni
             foreach (var b in Dunia.DaftarBangunan)
                 if (b.Hidup && b.Tim == pemain && _pemicu.Count < MaksPemicu + 8) _pemicu.Add(b.Posisi);
             var kamera = Dunia.Kamera;
-            if (kamera != null && kamera.Jarak <= 160f) _pemicu.Add(kamera.transform.position);
+            _kameraAda = kamera != null && kamera.Jarak <= 160f;
+            if (_kameraAda)
+            {
+                _kameraPos = kamera.transform.position;
+                _pemicu.Add(_kameraPos);
+            }
 
             // 1. Perbarui "terakhir dekat", siagakan daerah aktif yang dimasuki pemain.
             for (int k = 0; k < _daftar.Count; k++)
@@ -348,17 +355,23 @@ namespace AsSiyadah.Penghuni
                 if (r.Bubar || r.Status == StatusDaerah.Tidur) continue;
                 if (waktu - r.TerakhirDekat > TidurSetelah && !r.Siaga(waktu)) Redam(r.Kunci);
             }
-            // 3. Bangunkan yang dekat, terdekat dulu; bila penuh, redam lebih awal daerah aktif yang tak dekat lagi.
+            // 3. Bangunkan yang dekat (yang dilihat kamera lebih dulu, lalu terdekat). Bila penuh, redam lebih awal daerah aktif yang
+            //    tak dekat lagi; untuk daerah yang dilihat kamera, boleh juga mengorbankan daerah aktif yang hanya dekat unit pemain
+            //    dan tak dilihat kamera (mis. tetangga Lamongan), supaya layar tidak berisi daerah kosong.
             while (true)
             {
                 RekamDaerah calon = null;
-                float terbaik = RekamDaerah.JarakBangun;
+                float terbaik = float.MaxValue;
+                bool calonKamera = false;
                 for (int k = 0; k < _daftar.Count; k++)
                 {
                     var r = _daftar[k];
                     if (r.Bubar || r.Status != StatusDaerah.Tidur) continue;
                     float d = JarakTerdekat(r);
-                    if (d <= terbaik) { terbaik = d; calon = r; }
+                    if (d > RekamDaerah.JarakBangun) continue;
+                    bool kam = DekatKamera(r);
+                    float skor = d + (kam ? 0f : 1000f);
+                    if (skor < terbaik) { terbaik = skor; calon = r; calonKamera = kam; }
                 }
                 if (calon == null) break;
                 if (JumlahAktif >= BatasAktif)
@@ -372,6 +385,17 @@ namespace AsSiyadah.Penghuni
                         if (JarakTerdekat(r) <= RekamDaerah.JarakBangun) continue;
                         if (r.TerakhirDekat < tertua) { tertua = r.TerakhirDekat; korban = r; }
                     }
+                    if (korban == null && calonKamera)
+                    {
+                        float terjauh = -1f;
+                        for (int k = 0; k < _daftar.Count; k++)
+                        {
+                            var r = _daftar[k];
+                            if (r.Bubar || r.Status == StatusDaerah.Tidur || r.Siaga(waktu) || DekatKamera(r)) continue;
+                            float d = Geo.JarakDatar(r.Pusat, _kameraPos);
+                            if (d > terjauh) { terjauh = d; korban = r; }
+                        }
+                    }
                     if (korban == null) break;
                     Redam(korban.Kunci);
                 }
@@ -379,6 +403,7 @@ namespace AsSiyadah.Penghuni
             }
         }
 
+        private bool DekatKamera(RekamDaerah r) => _kameraAda && r.JarakPerkiraan(_kameraPos) <= RekamDaerah.JarakBangun;
         private float JarakTerdekat(RekamDaerah r)
         {
             float terbaik = float.MaxValue;
@@ -463,3 +488,4 @@ namespace AsSiyadah.Penghuni
         }
     }
 }
+

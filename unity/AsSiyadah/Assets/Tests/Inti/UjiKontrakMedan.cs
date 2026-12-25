@@ -363,7 +363,7 @@ namespace AsSiyadah.Tests
             int warga = 0;
             foreach (var u in d.DaftarUnit) if (u.Jenis == "warga" && u.Tim == d.Pemain) warga++;
             Assert.AreEqual(5, warga);
-            Assert.AreEqual(0, d.Musuh.Pop, "belum ada penghuni di P0");
+            Assert.IsNotNull(d.AmbilModul("penjaga"), "paket C: penjaga daerah terpasang (penghuni tetangga Lamongan boleh sudah terbangun)");
             Assert.AreEqual(Medan.Batas.xMin - 60f, _p.Kamera.BatasGeser.xMin, 1e-3f, "kamera dibatasi peta + 60 m");
             Assert.AreEqual(Medan.Batas.yMax + 60f, _p.Kamera.BatasGeser.yMax, 1e-3f);
             Assert.AreEqual(180f, _p.Kamera.Yaw, 0.01f);

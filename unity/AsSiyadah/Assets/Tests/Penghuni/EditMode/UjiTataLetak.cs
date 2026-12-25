@@ -235,7 +235,7 @@ namespace AsSiyadah.Tests
             var h = TataLetak.Susun("banyuwangi", 6);
             var ke = (Medan.Pusat("lamongan") - h.Pusat); ke.y = 0f; ke.Normalize();
             var menara = h.Bangunan.FindAll(p => p.Jenis == "menara");
-            Assert.AreEqual(6, menara.Count);
+            Assert.AreEqual(ResepTingkat.Ambil("banyuwangi", 6).Menara, menara.Count, "6 menara + 1 dari ciri khas amuk");
             float dot = 0f;
             foreach (var m in menara) { var d = m.Titik - h.Pusat; d.y = 0f; if (d.sqrMagnitude > 1f) dot += Vector3.Dot(d.normalized, ke); }
             Assert.Greater(dot, 0f, "menara condong menghadap Lamongan");
