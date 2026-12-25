@@ -66,6 +66,26 @@ namespace AsSiyadah.Tampilan
 
         public static bool Ada(string jenis) => Cari(jenis) != null;
 
+        /// <summary>Tinggi model manusia dari Blender pada skala 1 (kontrak: 1,80 m, kaki di y = 0).</summary>
+        public const float TinggiManusia = 1.8f;
+
+        /// <summary>Jarak papan nama di atas puncak kepala.</summary>
+        public const float JarakNamaDiAtasKepala = 0.4f;
+
+        /// <summary>Tinggi papan nama model prosedural pahlawan (puncak peci ±2,12 m pada skala 1,22).</summary>
+        public const float TinggiNamaProsedural = 2.6f;
+
+        /// <summary>
+        /// Tinggi (dari kaki unit) tempat papan nama melayang untuk jenis ini: model Blender = tinggi kepala
+        /// (<see cref="TinggiManusia"/> kali skala jenis dari <c>ModelUnit</c>) ditambah <see cref="JarakNamaDiAtasKepala"/>;
+        /// tanpa prefab dipakai tinggi model prosedural.
+        /// </summary>
+        public static float TinggiPapanNama(string jenis)
+        {
+            if (!Ada(jenis)) return TinggiNamaProsedural;
+            return TinggiManusia * AsSiyadah.Model.ModelUnit.SkalaJenis(jenis) + JarakNamaDiAtasKepala;
+        }
+
         /// <summary>Bersihkan cache (mis. setelah memasang prefab baru saat jalan).</summary>
         public static void Lupakan() => _cache.Clear();
 
