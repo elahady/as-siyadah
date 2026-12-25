@@ -16,6 +16,7 @@ namespace AsSiyadah.Kampanye
     /// dan bergaris putih tebal. Label: nama di dalam daerah bila muat; kota kecil (enklaf) diberi penanda titik dan namanya ditaruh di
     /// sampingnya. Label ditata serakus: yang terpilih dan yang besar dulu, yang bertumpuk dengan label lebih penting disembunyikan.
     /// </summary>
+    [RequireComponent(typeof(CanvasRenderer))]
     public sealed class GambarPeta : MaskableGraphic, IPointerClickHandler
     {
         public static readonly Color WarnaLatar = new Color(0.1f, 0.2f, 0.32f);
@@ -41,6 +42,8 @@ namespace AsSiyadah.Kampanye
 
         protected override void Awake()
         {
+            // Pada Unity 6000.7 CanvasRenderer tidak ikut ditambahkan otomatis untuk Graphic buatan sendiri; tanpa dia peta tidak tergambar.
+            if (GetComponent<CanvasRenderer>() == null) gameObject.AddComponent<CanvasRenderer>();
             base.Awake();
             raycastTarget = true;
         }
@@ -264,8 +267,8 @@ namespace AsSiyadah.Kampanye
             {
                 if (!KotaKecil(k, skala)) continue;
                 var c = KeLokal(GeometriPeta.Pusat(k), skala, geser, ukuran);
-                Lingkaran(vh, c, 5f, k == DaerahPilihan ? Color.white : WarnaBatas);
-                Lingkaran(vh, c, 3.4f, WarnaIsian(k, k == DaerahPilihan));
+                Lingkaran(vh, c, 5.6f, k == DaerahPilihan ? Color.white : WarnaBatas);
+                Lingkaran(vh, c, 3.8f, WarnaIsian(k, k == DaerahPilihan));
             }
         }
 
