@@ -23,11 +23,12 @@ namespace AsSiyadah.Tests
         private float _fixedLama;
 
         /// <param name="modeUji">true: 20 prajurit tanpa modul; false: pertempuran penuh dengan semua modul yang ditemukan.</param>
-        public static HarnaPertempuran Mulai(bool modeUji, string daerahLawan = "tuban", string[] dikuasai = null)
+        public static HarnaPertempuran Mulai(bool modeUji, string daerahLawan = "tuban", string[] dikuasai = null, ModeMedan mode = ModeMedan.Arena)
         {
             Sesi.Setel();
             Sesi.ModeUji = modeUji;
             Sesi.DaerahLawan = daerahLawan;
+            Sesi.Mode = mode;
             if (dikuasai != null) Sesi.Dikuasai = new List<string>(dikuasai);
             var h = new HarnaPertempuran { _captureLama = Time.captureFramerate, _fixedLama = Time.fixedDeltaTime };
             Time.captureFramerate = 60;

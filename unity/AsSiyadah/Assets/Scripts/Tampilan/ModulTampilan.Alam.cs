@@ -47,8 +47,22 @@ namespace AsSiyadah.Tampilan
             return go;
         }
 
+        /// <summary>
+        /// Titik sambung medan Jatim (KOSONG di P0): paket tampilan medan mengganti tanah/gunung/pohon arena dengan alam Jatim
+        /// (tanah dan laut dibuat Peta). Visual Peta Jatim TIDAK dibuang di sini seperti pada arena.
+        /// </summary>
+        private void GantiAlamJatim()
+        {
+            if (_kamera != null && _kamera.Kamera != null) _kamera.Kamera.backgroundColor = new Color(0.72f, 0.83f, 0.93f);
+        }
+
         private void GantiAlam()
         {
+            if (Dunia.Medan)
+            {
+                GantiAlamJatim();
+                return;
+            }
             var peta = Dunia.Peta;
             var pohon = new List<Vector2>();
             var batu = new List<Rect>();

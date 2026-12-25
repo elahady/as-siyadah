@@ -39,8 +39,28 @@ namespace AsSiyadah.Tampilan
             _peta.Remove(id);
             _wujud.Remove(w);
             if (e is Bangunan b) b.Rampung -= BangunanRampung;
+            // Dilepas (menyerah): tanpa mayat, ledakan, atau puing; model ikut hilang bersama GameObject entitas.
+            if (e.Dilepas) return;
             if (e is Unit u) Mayat(u, w);
             else Runtuh((Bangunan)e);
+        }
+
+        /// <summary>
+        /// Tim entitas berganti (Dunia.AlihkanKepemilikan): buang model lama dan pasang model baru berwarna pemilik baru
+        /// (<c>WarnaTampil ?? Tim.Warna</c>). Tanpa efek, mayat, atau suara.
+        /// </summary>
+        private void Beralih(Entitas e, Tim lama)
+        {
+            if (e == null || !_peta.TryGetValue(e.GetHashCode(), out var w)) return;
+            _peta.Remove(e.GetHashCode());
+            _wujud.Remove(w);
+            if (e is Bangunan b) b.Rampung -= BangunanRampung;
+            if (w.Akar != null) { w.Akar.SetActive(false); Destroy(w.Akar); }
+            if (w.Perancah != null) Destroy(w.Perancah);
+            if (w.Kebul != null) Destroy(w.Kebul.gameObject);
+            _hiasUlang = true;
+            try { Hias(e); }
+            finally { _hiasUlang = false; }
         }
 
         private GameObject Tempatkan(GameObject go, Vector3 pos, float yaw)
@@ -57,7 +77,7 @@ namespace AsSiyadah.Tampilan
             float yaw = u.transform.eulerAngles.y;
             if (w.Prefab)
             {
-                var m = ModelPrefab.Buat(u.Jenis, u.Tim.Warna);
+                var m = ModelPrefab.Buat(u.Jenis, u.WarnaPakai);
                 if (m == null) return;
                 Tempatkan(m, pos, yaw);
                 Pancar("mati_unit", pos);
@@ -66,7 +86,7 @@ namespace AsSiyadah.Tampilan
                 StartCoroutine(Tenggelamkan(m, 4.5f, -0.8f, 1.2f));
                 return;
             }
-            var mayat = ModelUnit.Buat(u.Jenis, u.Tim.Warna);
+            var mayat = ModelUnit.Buat(u.Jenis, u.WarnaPakai);
             Tempatkan(mayat, pos, yaw);
             if (w.Manusia)
             {
@@ -138,7 +158,7 @@ namespace AsSiyadah.Tampilan
             var puing = new GameObject("Puing");
             puing.transform.SetParent(AkarEfek, false);
             puing.transform.position = pos;
-            var model = ModelBangunan.Buat(b.Jenis, b.Tim.Warna);
+            var model = ModelBangunan.Buat(b.Jenis, b.WarnaPakai);
             model.transform.SetParent(puing.transform, false);
             Pancar("runtuh", pos);
             float luas = b.Ukuran;
@@ -155,7 +175,7 @@ namespace AsSiyadah.Tampilan
             {
                 var p = new Vector3(acak.RandfRange(-0.45f, 0.45f), 0f, acak.RandfRange(-0.45f, 0.45f)) * luas;
                 var ukuran = new Vector3(acak.RandfRange(0.3f, 0.9f), acak.RandfRange(0.15f, 0.5f), acak.RandfRange(0.3f, 0.9f));
-                var warna = new Color(0.45f, 0.4f, 0.35f).Campur(b.Tim.Warna, acak.Randf() * 0.3f);
+                var warna = new Color(0.45f, 0.4f, 0.35f).Campur(b.WarnaPakai, acak.Randf() * 0.3f);
                 var rot = new Vector3(acak.Randf() * 0.3f, acak.Randf() * Mathf.PI * 2f, acak.Randf() * 0.3f);
                 sisa.Kotak(p, ukuran, warna, rot);
             }

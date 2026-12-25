@@ -40,12 +40,88 @@ namespace AsSiyadah.Inti
         /// <summary>Dipancarkan setelah navmesh selesai dipanggang ulang (unit yang terjebak di dalam rintangan baru dipindahkan sendiri).</summary>
         public event Action NavmeshBerubah;
 
+        /// <summary>
+        /// Bentuk medan. Bawaan Arena (100 x 100 m, perilaku lama persis). Harus diatur SEBELUM <c>Awake</c>: pakai pabrik
+        /// <see cref="Buat"/> (membuat objek nonaktif, mengatur, baru mengaktifkan).
+        /// </summary>
+        public ModeMedan Bentuk = ModeMedan.Arena;
+
+        /// <summary>Voksel dan ubin NavMesh medan Jatim (kasar: P0 hanya tanah datar; paket A menyetelnya setelah spike S1).</summary>
+        public const float VoksJatim = 0.5f;
+        public const int UbinJatim = 256;
+        /// <summary>Cadangan untuk paket A (pembaruan per-tile): pinggiran di sekitar kotak rintangan yang berubah. Belum dipakai P0.</summary>
+        public const float PinggirPembaruan = 3f;
+
         private NavMeshData _data;
         private NavMeshDataInstance _instans;
         private bool _perluPanggang;
         private bool _sudahPanggang;
+        private int _batch;
+        private bool _adaKotor;
+        private Rect _kotor;
         private readonly List<NavMeshBuildSource> _sumber = new List<NavMeshBuildSource>();
         private Transform _visual;
+
+        /// <summary>
+        /// Pabrik: buat Peta sebagai anak <paramref name="induk"/>. Objek dibuat NONAKTIF, <see cref="Bentuk"/> diatur, baru diaktifkan,
+        /// supaya <c>Awake</c> (yang membangun tanah dan memanggang) sudah melihat bentuknya.
+        /// </summary>
+        public static Peta Buat(Transform induk, ModeMedan mode)
+        {
+            var go = new GameObject("Peta");
+            go.SetActive(false);
+            go.transform.SetParent(induk, false);
+            var peta = go.AddComponent<Peta>();
+            peta.Bentuk = mode;
+            go.SetActive(true);
+            return peta;
+        }
+
+        /// <summary>Batas geser kamera (sumbu X, Z; Rect.y = Z): arena ±50 persis lama, Jatim = batas peta + margin 60 m.</summary>
+        public Rect BatasKamera => Bentuk == ModeMedan.Jatim
+            ? Geo.Tumbuh(Medan.Batas, 60f)
+            : new Rect(-Setengah, -Setengah, Setengah * 2f, Setengah * 2f);
+
+        /// <summary>
+        /// Apakah alas bangunan (kotak XZ) boleh didirikan <paramref name="tim"/>: di dalam medan dan tidak menabrak rintangan.
+        /// Arena: dalam ±50 m. Jatim (P0): dalam batas peta, kelima titik (empat sudut dan pusat) di daratan. Syarat milik daerah
+        /// ("pusat alas di daerah milik pemain") ditambahkan paket kepemilikan/medan; parameter <paramref name="tim"/> disiapkan untuk itu.
+        /// Sumber daya dan unit tidak diperiksa di sini (urusan modul markas).
+        /// </summary>
+        public bool AlasBebas(Rect alas, Tim tim)
+        {
+            if (Bentuk == ModeMedan.Jatim)
+            {
+                if (alas.xMin < Medan.Batas.xMin || alas.yMin < Medan.Batas.yMin || alas.xMax > Medan.Batas.xMax || alas.yMax > Medan.Batas.yMax)
+                    return false;
+                if (!Medan.Daratan(Geo.DariXz(alas.center)) || !Medan.Daratan(Geo.DariXz(alas.min)) || !Medan.Daratan(Geo.DariXz(alas.max))
+                    || !Medan.Daratan(Geo.DariXz(new Vector2(alas.xMin, alas.yMax))) || !Medan.Daratan(Geo.DariXz(new Vector2(alas.xMax, alas.yMin))))
+                    return false;
+            }
+            else
+            {
+                float s = Setengah;
+                if (!(alas.x >= -s && alas.y >= -s && alas.x + alas.width <= s && alas.y + alas.height <= s)) return false;
+            }
+            for (int i = 0; i < Rintangan.Count; i++)
+                if (Geo.Bersilang(Rintangan[i], alas)) return false;
+            return true;
+        }
+
+        /// <summary>
+        /// Mulai kelompok perubahan rintangan: selama ada kelompok terbuka, perubahan tidak memicu panggang di akhir bingkai.
+        /// Boleh bersarang; setiap <see cref="MulaiBatch"/> harus dipasangkan <see cref="AkhiriBatch"/>. Panggang eksplisit
+        /// (<see cref="PanggangSekarang"/>) tetap berjalan.
+        /// </summary>
+        public void MulaiBatch() => _batch++;
+
+        /// <summary>Akhiri satu kelompok; bila yang terakhir dan ada perubahan, navmesh dipanggang sekali di akhir bingkai.</summary>
+        public void AkhiriBatch()
+        {
+            if (_batch > 0) _batch--;
+        }
+
+        public bool DalamBatch => _batch > 0;
 
         private void Awake()
         {
@@ -54,6 +130,12 @@ namespace AsSiyadah.Inti
             NavMesh.avoidancePredictionTime = 0.6f;
             _visual = new GameObject("Visual").transform;
             _visual.SetParent(transform, false);
+            if (Bentuk == ModeMedan.Jatim)
+            {
+                BuatTanahJatim();
+                PanggangSekarang();
+                return;
+            }
             BuatTanah();
             // Tembok panjang bercelah, supaya terlihat unit mencari jalan.
             BuatBatu(new Rect(-22, -4, 18, 3));
@@ -74,21 +156,28 @@ namespace AsSiyadah.Inti
         public void TambahRintangan(Rect r)
         {
             Rintangan.Add(r);
-            MintaPanggang();
+            MintaPanggang(r);
         }
 
         public void HapusRintangan(Rect r)
         {
             Rintangan.Remove(r);
-            MintaPanggang();
+            MintaPanggang(r);
         }
 
-        /// <summary>Panggang sekali di akhir bingkai walau banyak bangunan berubah.</summary>
-        private void MintaPanggang() => _perluPanggang = true;
+        /// <summary>Panggang sekali di akhir bingkai walau banyak bangunan berubah. Mencatat daerah yang kotor (dipakai pembaruan sebagian Jatim).</summary>
+        private void MintaPanggang(Rect berubah)
+        {
+            _perluPanggang = true;
+            if (!_adaKotor) _kotor = berubah;
+            else _kotor = Rect.MinMaxRect(Mathf.Min(_kotor.xMin, berubah.xMin), Mathf.Min(_kotor.yMin, berubah.yMin),
+                Mathf.Max(_kotor.xMax, berubah.xMax), Mathf.Max(_kotor.yMax, berubah.yMax));
+            _adaKotor = true;
+        }
 
         private void LateUpdate()
         {
-            if (_perluPanggang) PanggangSekarang();
+            if (_perluPanggang && _batch == 0) PanggangSekarang();
         }
 
         /// <summary>Titik terdekat yang bisa diinjak unit (padanan map_get_closest_point).</summary>
@@ -104,7 +193,8 @@ namespace AsSiyadah.Inti
             get
             {
                 if (!_sudahPanggang) return false;
-                var p = new Vector3(10, 0, 10);
+                // Jatim P0: tanah datar menutup seluruh batas medan, titik uji = asal dunia.
+                var p = Bentuk == ModeMedan.Jatim ? Vector3.zero : new Vector3(10, 0, 10);
                 return NavMesh.SamplePosition(p, out var kena, 1f, NavMesh.AllAreas) && Geo.JarakDatar(kena.position, p) < 1f;
             }
         }
@@ -115,6 +205,14 @@ namespace AsSiyadah.Inti
         {
             Primitif.Tambah(_visual, Primitif.Bidang, Vector3.zero, new Vector3(Setengah * 2f / 10f, 1f, Setengah * 2f / 10f),
                 new Color(0.42f, 0.55f, 0.27f), "Tanah", bayangan: false);
+        }
+
+        /// <summary>Jatim P0: satu bidang tanah seluas batas medan (paket A menggantinya dengan mesh daratan asli dari GeometriPeta).</summary>
+        private void BuatTanahJatim()
+        {
+            var b = Medan.Batas;
+            Primitif.Tambah(_visual, Primitif.Bidang, new Vector3(b.center.x, 0f, b.center.y),
+                new Vector3(b.width / 10f, 1f, b.height / 10f), new Color(0.42f, 0.55f, 0.27f), "Tanah", bayangan: false);
         }
 
         private void BuatBatu(Rect r)
@@ -159,7 +257,13 @@ namespace AsSiyadah.Inti
         /// <summary>Memanggang navmesh dari daftar rintangan sekarang juga (sinkron). Dipanggil otomatis di akhir bingkai bila rintangan berubah.</summary>
         public void PanggangSekarang()
         {
+            if (Bentuk == ModeMedan.Jatim)
+            {
+                PanggangJatim();
+                return;
+            }
             _perluPanggang = false;
+            _adaKotor = false;
             var pengaturan = NavMesh.GetSettingsByID(0);
             pengaturan.agentRadius = RadiusJalan;
             pengaturan.agentHeight = 2f;
@@ -193,6 +297,63 @@ namespace AsSiyadah.Inti
             var batas = new Bounds(Vector3.zero, new Vector3(Setengah * 2f + 10f, 20f, Setengah * 2f + 10f));
 
             if (_data == null)
+            {
+                _data = NavMeshBuilder.BuildNavMeshData(pengaturan, _sumber, batas, Vector3.zero, Quaternion.identity);
+                _instans = NavMesh.AddNavMeshData(_data);
+            }
+            else
+            {
+                NavMeshBuilder.UpdateNavMeshData(_data, pengaturan, _sumber, batas);
+            }
+            _sudahPanggang = true;
+            NavmeshBerubah?.Invoke();
+        }
+
+        /// <summary>
+        /// Panggang medan Jatim (versi awal P0, sinkron): tanah datar seluas <see cref="Medan.Batas"/> + semua rintangan.
+        /// Selalu seluruh batas (pembaruan berbatas kecil menghapus tile di luarnya: terbukti uji); tanpa perubahan 
+        /// tidak melakukan apa-apa. Paket A menggantinya dengan mesh daratan, async, dan indeks spasial.
+        /// </summary>
+        private void PanggangJatim()
+        {
+            _perluPanggang = false;
+            var batasMedan = Medan.Batas;
+            bool penuh = _data == null;
+            if (!penuh && !_adaKotor) return;
+
+            var pengaturan = NavMesh.GetSettingsByID(0);
+            pengaturan.agentRadius = RadiusJalan;
+            pengaturan.agentHeight = 2f;
+            pengaturan.overrideVoxelSize = true;
+            pengaturan.voxelSize = VoksJatim;
+            pengaturan.overrideTileSize = true;
+            pengaturan.tileSize = UbinJatim;
+            pengaturan.minRegionArea = 0.5f;
+
+            // Catatan S1: UpdateNavMeshData dengan batas lebih kecil MENGGANTI isi (tile di luar batas ikut hilang), jadi selalu seluruh peta.
+            Rect daerah = Geo.Tumbuh(batasMedan, 5f);
+            _adaKotor = false;
+
+            _sumber.Clear();
+            _sumber.Add(new NavMeshBuildSource
+            {
+                shape = NavMeshBuildSourceShape.Box,
+                transform = Matrix4x4.TRS(new Vector3(batasMedan.center.x, -0.5f, batasMedan.center.y), Quaternion.identity, Vector3.one),
+                size = new Vector3(batasMedan.width, 1f, batasMedan.height),
+                area = 0,
+            });
+            foreach (var r in Rintangan)
+            {
+                _sumber.Add(new NavMeshBuildSource
+                {
+                    shape = NavMeshBuildSourceShape.ModifierBox,
+                    transform = Matrix4x4.TRS(new Vector3(r.center.x, TinggiRintangan * 0.5f - 1f, r.center.y), Quaternion.identity, Vector3.one),
+                    size = new Vector3(r.width + 2f * PembesaranBakar, TinggiRintangan, r.height + 2f * PembesaranBakar),
+                    area = 1,
+                });
+            }
+            var batas = new Bounds(new Vector3(daerah.center.x, 0f, daerah.center.y), new Vector3(daerah.width, 20f, daerah.height));
+            if (penuh)
             {
                 _data = NavMeshBuilder.BuildNavMeshData(pengaturan, _sumber, batas, Vector3.zero, Quaternion.identity);
                 _instans = NavMesh.AddNavMeshData(_data);

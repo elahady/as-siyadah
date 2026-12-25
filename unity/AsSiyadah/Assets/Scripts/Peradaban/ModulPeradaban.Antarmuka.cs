@@ -191,6 +191,9 @@ namespace AsSiyadah.Peradaban
             foreach (var r in _rudal)   // rudal yang masih di udara dibatalkan
                 if (r.Tanda != null) Destroy(r.Tanda);
             _rudal.Clear();
+            // Medan Jatim: tidak ada layar kampanye. Merebut daerah diurus Wilayah (paket kepemilikan), dan akhir permainan
+            // ditangani Tempur.TampilkanAkhir; tak ada "Kembali ke peta".
+            if (Dunia.Medan) return;
             if (pemainMenang)
             {
                 ProgresKampanye.Rebut(Sesi.DaerahLawan);

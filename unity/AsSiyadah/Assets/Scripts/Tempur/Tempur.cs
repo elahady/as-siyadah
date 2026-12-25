@@ -358,6 +358,11 @@ namespace AsSiyadah.Tempur
 
         private void CekAkhir(Entitas e)
         {
+            // Dilepas = menyerah (Dunia.Lepas), bukan gugur: tidak menghitung dan tidak mengakhiri pertempuran.
+            if (e.Dilepas) return;
+            // Medan Jatim: penghuni AI satu tim bersama dan bertahan saja; hanya pemain yang bisa kalah
+            // (menang = 38 daerah dikuasai, diputuskan paket kepemilikan lewat Dunia.Akhiri(true)).
+            if (Dunia.Medan && e.Tim != Dunia.Pemain) return;
             var t = e.Tim;
             foreach (var u in Dunia.DaftarUnit) if (u.Tim == t) return;
             foreach (var b in Dunia.DaftarBangunan) if (b.Tim == t) return;
@@ -367,7 +372,8 @@ namespace AsSiyadah.Tempur
         private void TampilkanAkhir(bool menang)
         {
             // Ada peta kampanye: modul peradaban yang mengurus tengah layar.
-            bool kampanye = SceneUtility.GetBuildIndexByScenePath("Assets/Scenes/Kampanye.unity") >= 0;
+            // Medan Jatim: tak ada tombol "Kembali ke peta" (layar kampanye dipensiunkan); varian teks "Jawa Timur dikuasai" menyusul (paket kepemilikan).
+            bool kampanye = !Dunia.Medan && SceneUtility.GetBuildIndexByScenePath("Assets/Scenes/Kampanye.unity") >= 0;
             LayarAkhir.Buat(Ui, menang, kampanye);
         }
     }
