@@ -102,8 +102,9 @@ namespace AsSiyadah.Markas
             var alas = new Rect(p.x - ukuran * 0.5f, p.z - ukuran * 0.5f, ukuran, ukuran);
             if (Dunia.Medan)
             {
-                // Medan Jatim: daratan, dalam batas, tanpa rintangan (Peta.AlasBebas; syarat milik daerah menyusul).
+                // Medan Jatim: daratan, dalam batas, tanpa rintangan (Peta.AlasBebas) dan hanya di daerah milik tim (Wilayah.BolehBangunAlas).
                 if (!Dunia.Peta.AlasBebas(alas, pemilik)) return false;
+                if (Dunia.Wilayah != null && !Dunia.Wilayah.BolehBangunAlas(pemilik, alas)) return false;
             }
             else
             {
