@@ -102,6 +102,14 @@ Lalu **lihat di game sungguhan** (bukan hanya Blender): buat skrip SceneTree sem
 - **Blender 4.5: `--render` dengan jalur relatif tidak menulis PNG** (tanpa galat); pakai jalur absolut.
 - **Menguji klip di FBX hasil impor Blender 4.5** butuh `animation_data.action_slot = aksi.slots[0]` dan nama klip berawalan `Rangka|Rangka|`; tanpa slot, semua bingkai tampak sama.
 - **Sudut 45° "tubuh kedua"** adalah bawaan metode (foto samping menempel di sisi badan yang datar); `--tajam 24` di `warga.py` (bawaan 8) menyempitkan zona campur tetapi tidak menghilangkannya.
+- **Klip `Mati` bawaan menenggelamkan badan (ditemukan serentak oleh 6 karakter, 25 Desember 2026; `prajurit.py` masih memakai klip lama).** Dua penyebab, keduanya harus diperbaiki: (1) roboh ke depan = putar -90 derajat pada kaki sehingga dada (+Y) jadi bawah; `turun` akhir -0,2 membenamkan badan, perlu ±+0,16 (kira-kira tebal dada); (2) lengan diayun maju +30/+40 derajat, pada badan telungkup itu berarti ke bawah dan tangan menembus lantai (599 titik di bawah -0,1 m pada Warga). Perbaikan di semua `<jenis>.py` baru: `MATI_TURUN = 0.16` dan ayunan lengan -30/-40. **Ukur, jangan hanya lihat**: titik terendah mesh pada bingkai 26 sesudah impor FBX harus ≈ 0 (sebelum: -0,3 sampai -0,7).
+- **Potongan warna tim di penutup kepala bulat:** kotak datar melayang atau terkubur (penghalusan menggelembungkan puncak ±1 cm di atas voxel). Tiga pemecahan muncul terpisah: jaring yang dijatuhkan ke permukaan akhir dengan `BVHTree.ray_cast` lalu Solidify (`penombak.py`), jaring profil + Shrinkwrap `NEAREST_SURFACEPOINT` (`medis.py`), elipsoid pipih dari vertex mesh (`laskar.py`). Dasar bersama: **tinggi diambil dari mesh yang sudah dihaluskan, bukan dari voxel**; bobot potongan disalin dari titik badan terdekat (KDTree), bukan satu tulang (kalau tidak melayang saat animasi). Jendela pencarian harus di luar kepala/kerudung/sanggul. Bila tak ada bidang atas datar (rambut, ikat kepala pita), dua pelat miring di puncak bahu dipakai (Gajah Mada, Ranggalawe, Kebo Kicak, Nyai Ageng Pinatih).
+- **Bobot otomatis Blender gagal pada badan tebal atau berzirah** (Gajah Mada, Penembak Jitu, Angling Dharma, Ranggalawe): skrip beralih ke bobot cadangan (benar). Dua catatan: grup `Akar` memang kosong, jadi `kosong=['Akar']` jangan dianggap kegagalan (di `kebo_kicak.py` pemeriksaan sudah mengabaikan `Akar`); pada badan lebar `Panggul` bisa tetap kosong, naikkan jari-jari `PENGARUH` (Ranggalawe: Panggul/Perut 0,32, Dada 0,34, Kepala 0,18).
+- **Kain panjang, rok, jubah menjembatani kaki:** visual hull tidak bisa memisahkannya (Gajah Mada, Ranggalawe, Nyai Ageng Pinatih, Angling Dharma). Bobot cadangan mencegah robek, tetapi Jalan memelarkan kain jadi bentuk "V". Ayunan paha dikecilkan (Nyai: 34 ke 24 derajat; pada 34 badan melayang 9,5 cm). Rok sungguhan butuh mesh dan tulang terpisah: keputusan pemilik.
+- **Benda tipis menjorok (pedang di punggung, keris, sarung, tombak)** menjadi tonjolan, sirip, atau batang melar (Joko Tingkir, Pendekar, Gajah Mada, Ranggalawe). Tidak ditambal; rencana: dibuat terpisah di tahap senjata. Bila sarung/tas menjorok di tampak samping, potong siluet samping pada kedalaman badan (Ranggalawe, Kebo Kicak) dan **hitung `pusat` dari baris tungkai bawah**, bukan baris yang memuat benda asimetris (menggeser pusat 6,5 sampai 10 cm).
+- **Kaki dan lantai:** pembukaan morfologis 45 px (Warga) memotong ujung sepatu pada banyak lembar. Pakai 15–21 px bersama filter luminans di baris lantai (gelap = sepatu; sepatu terang di atas bayangan: pisahkan dengan kehangatan R-B > 7 sampai 14).
+- **Mengukur titik sendi:** gambar kisi meter di atas **lembar asli**, bukan di atas `depan.png`/`samping.png` (latar yang diisi memanjang membuat lengan dan kaki tampak jauh lebih lebar); bisa juga membaca lebar siluet per ketinggian dari `siluet.npz`.
+- **Karakter bertubuh besar** (Kebo Kicak): perlebar kotak voxel (x ±0,70), perlebar zona lengan (0,14) dan batasi kedalaman bahu/tanduk dari tampak samping; irisan siluet murni membuat bahu setebal kepala.
 - **Impor Godot membuat berkas `.import`** untuk gambar; jangan sampai ikut di folder dokumentasi (`.gdignore` sudah ada).
 - Di PowerShell/Bash kendala pengutipan: tulis skrip panjang ke berkas dengan alat tulis, jangan lewat *heredoc* bertingkat; path Windows di string Python biasa memicu `\U`, pakai string mentah (`r"..."`).
 
@@ -123,7 +131,20 @@ Lalu **lihat di game sungguhan** (bukan hanya Blender): buat skrip SceneTree sem
 |---|---|---|---|---|
 | Prajurit | `referensi-prajurit-modern.jpg` | `prajurit.py` | GLB + FBX (penuh dan ringan), prefab Unity | di game |
 | Warga | `referensi-warga.png` | `warga.py` | FBX penuh (13,6 ribu segitiga) dan ringan (4,8 ribu) | [status-unity/warga.md](status-unity/warga.md); belum ada prefab |
-| Teknisi | `referensi-teknisi.png` | `teknisi.py` | FBX penuh (13,6 ribu segitiga) | [status-unity/teknisi.md](status-unity/teknisi.md); belum ada prefab, belum ada versi ringan |
+| Teknisi | `referensi-teknisi.png` | `teknisi.py` | FBX penuh dan ringan | [status-unity/teknisi.md](status-unity/teknisi.md); belum ada prefab |
+| Laskar | `docs/referensi-karakter/referensi-laskar.jpeg` | `laskar.py` | FBX penuh dan ringan | [laskar.md](status-unity/laskar.md) |
+| Penombak | `referensi-penombak.jpeg` | `penombak.py` | idem | [penombak.md](status-unity/penombak.md) |
+| Pendekar | `referensi-pendekar.jpeg` | `pendekar.py` | idem | [pendekar.md](status-unity/pendekar.md) |
+| Penembak Jitu | `referensi-penembak-jitu.jpeg` | `penembak_jitu.py` | idem | [penembak-jitu.md](status-unity/penembak-jitu.md); warna tim di puncak topi tidak bersih dari depan |
+| Medis | `referensi-medis.jpeg` | `medis.py` | idem | [medis.md](status-unity/medis.md) |
+| Gajah Mada | `referensi-gajah-mada.jpeg` | `gajah_mada.py` | idem | [gajah-mada.md](status-unity/gajah-mada.md); rok menyatukan kaki, keris jadi tonjolan |
+| Joko Tingkir | `referensi-joko-tingkir.jpeg` | `joko_tingkir.py` | idem | [joko-tingkir.md](status-unity/joko-tingkir.md); pedang punggung melar |
+| Ranggalawe | `referensi-ranggalawe.jpeg` | `ranggalawe.py` | idem | [ranggalawe.md](status-unity/ranggalawe.md); rok baja menyatukan kaki, sirip sarung |
+| Nyai Ageng Pinatih | `referensi-nyai-ageng-pinatih.jpeg` | `nyai_ageng_pinatih.py` | idem | [nyai-ageng-pinatih.md](status-unity/nyai-ageng-pinatih.md); kain panjang, ayunan paha 24 derajat |
+| Angling Dharma | `referensi-angling-dharma.jpeg` | `angling_dharma.py` | idem | [angling-dharma.md](status-unity/angling-dharma.md); jubah menyatu dengan badan |
+| Kebo Kicak | `referensi-kebo-kicak.jpeg` | `kebo_kicak.py` | idem | [kebo-kicak.md](status-unity/kebo-kicak.md); bahu dan tanduk dibatasi kedalamannya |
+
+Sebelas karakter terakhir dibuat 25 Desember 2026 oleh agen paralel (satu per karakter, berkas terpisah, tanpa git; induk yang meng-commit). Ada **banyak salinan skrip** (`<jenis>.py` dan `siapkan_acuan_<jenis>.py`); penyatuan ke satu skrip umum dengan berkas konfigurasi per karakter (bagian 8) makin mendesak. Kendaraan (Jip, Tank, Meriam) belum dikerjakan.
 
 ## 8. Belum ada / rencana perbaikan metode
 

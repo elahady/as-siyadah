@@ -32,3 +32,7 @@ Cacat (sama seperti prajurit): "wajah dan badan kedua" pada sudut ±45° karena 
 - Baris lantai (kisi) menghalangi banjir (garis kisi bergradien) sehingga celah antar kaki ikut jadi "badan": untuk baris lantai (>= 1230) latar = piksel terang >= 175 tanpa syarat tepi.
 - `ImageDraw.floodfill` Pillow 13 diam-diam tidak mengisi pada gambar besar ini (tidak mengubah apa pun, tanpa galat); `siapkan_acuan_teknisi.py` memakai pengisian per baris sendiri (`komponen`), tanpa scipy/cv2.
 - Blender 4.5: `--render` dengan jalur relatif tidak menulis PNG (tanpa galat); pakai jalur absolut.
+
+## Pembaruan klip Mati (25 Desember 2026)
+
+Klip `Mati` lama menenggelamkan badan (turun -0,2 m dan lengan diayun ke bawah menembus lantai). Diperbaiki di `teknisi.py` (MATI_TURUN 0,16 dan lengan -30/-40); FBX penuh dan ringan dibangun ulang (versi ringan Teknisi baru dibuat sekarang: `teknisi-ringan.fbx`). Titik terendah mesh pada bingkai 26 kini -0,018 m (sebelumnya -0,33). Rincian di `docs/METODE-MODEL-KARAKTER.md` bagian 6.

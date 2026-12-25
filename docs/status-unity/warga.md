@@ -48,3 +48,7 @@ C:\Users\roziq\tools\blender\blender.exe -b --factory-startup -P seni/blender/wa
 - Prefab, `Animator controller`, material `Seragam`/`WARNA_TIM`, dan `WarnaTim` untuk Warga di Unity (`PembangunAset.cs` baru mengenal prajurit); `.meta` FBX dibuat Unity saat Editor dibuka.
 - Dilihat di kamera game nyata dan diuji pertempuran; pemilik belum menilai hasilnya.
 - Varian laki-laki dan perempuan (pertanyaan terbuka di DESKRIPSI-KARAKTER.md).
+
+## Pembaruan klip Mati (25 Desember 2026)
+
+Klip `Mati` lama menenggelamkan badan (turun -0,2 m dan lengan diayun ke bawah menembus lantai). Diperbaiki di `warga.py` (MATI_TURUN 0,16 dan lengan -30/-40); FBX penuh dan ringan dibangun ulang. Titik terendah mesh pada bingkai 26 sesudah impor FBX kini sekitar 0 (sebelumnya -0,31). Rincian di `docs/METODE-MODEL-KARAKTER.md` bagian 6.

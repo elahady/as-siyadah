@@ -540,11 +540,15 @@ for fr, (putar_b, sentak, bungkuk, tekuk) in {1: (0, 0, 0, 0), 5: (-12, 0, 4, 14
                "Panggul": [("geser", (0, -0.01 * sentak / 6.0, 0))]})
 
 aksi_baru("Mati")
-for fr, (sudut, turun, lutut) in {1: (0, 0, 0), 6: (-8, -0.04, 25), 14: (-60, -0.12, 40), 22: (-90, -0.2, 8),
-                                  26: (-90, -0.2, 0)}.items():
+# Roboh ke depan memutar badan -90 derajat pada kaki: bagian depan (+Y, dada setebal ±0,15 m) jadi bawah. Nilai lama -0,2
+# menenggelamkan badan ke lantai (diperbaiki 25 Des 2026, ditemukan serentak oleh beberapa karakter); turun akhir harus
+# kira-kira setebal dada di depan supaya badan rebah DI ATAS tanah. Lengan diayun ke BELAKANG (-30/-40; bukan +30/+40):
+# pada badan telungkup, ayunan maju berarti ke bawah dan tangan menembus lantai (terukur: 599 titik di bawah -0,1 m).
+for fr, (sudut, turun, lutut) in {1: (0, 0, 0), 6: (-8, -0.02, 25), 14: (-60, 0.04, 40), 22: (-90, 0.16, 8),
+                                  26: (-90, 0.16, 0)}.items():
     kunci(fr, {"Akar": [(X, sudut), ("geser", (0, 0, turun))], "Paha_K": [(X, lutut)], "Paha_N": [(X, lutut * 0.6)],
-               "Betis_K": [(X, -lutut * 1.4)], "LenganAtas_K": [(X, 30 if fr > 5 else 0)],
-               "LenganAtas_N": [(X, 40 if fr > 5 else 0)], "Kepala": [(X, 20 if fr > 8 else 0)]})
+               "Betis_K": [(X, -lutut * 1.4)], "LenganAtas_K": [(X, -30 if fr > 5 else 0)],
+               "LenganAtas_N": [(X, -40 if fr > 5 else 0)], "Kepala": [(X, 20 if fr > 8 else 0)]})
 
 bpy.ops.object.mode_set(mode="OBJECT")
 ad = arm.animation_data

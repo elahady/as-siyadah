@@ -540,11 +540,16 @@ for fr, (putar_b, sentak, bungkuk, tekuk) in {1: (0, 0, 0, 0), 5: (-12, 0, 4, 14
                "Panggul": [("geser", (0, -0.01 * sentak / 6.0, 0))]})
 
 aksi_baru("Mati")
-for fr, (sudut, turun, lutut) in {1: (0, 0, 0), 6: (-8, -0.04, 25), 14: (-60, -0.12, 40), 22: (-90, -0.2, 8),
-                                  26: (-90, -0.2, 0)}.items():
+# Roboh ke depan = putar -90 derajat pada kaki: dada (+Y) jadi bawah, ransel jadi atas. Dua perbaikan (25 Des 2026, ditemukan
+# serentak oleh beberapa karakter dan diukur di FBX): (1) MATI_TURUN mengangkat badan kira-kira setebal dada supaya tidak
+# tenggelam; (2) lengan diayun ke BELAKANG (negatif): pada badan telungkup ayunan maju berarti ke bawah dan tangan menembus
+# lantai. Ukur dengan titik terendah mesh pada bingkai 26 (harus ~0, bukan -0,3 sampai -0,7 seperti klip lama).
+MATI_TURUN = 0.16
+for fr, (sudut, turun, lutut) in {1: (0, 0, 0), 6: (-8, -0.02, 25), 14: (-60, MATI_TURUN * 0.25, 40), 22: (-90, MATI_TURUN, 8),
+                                  26: (-90, MATI_TURUN, 0)}.items():
     kunci(fr, {"Akar": [(X, sudut), ("geser", (0, 0, turun))], "Paha_K": [(X, lutut)], "Paha_N": [(X, lutut * 0.6)],
-               "Betis_K": [(X, -lutut * 1.4)], "LenganAtas_K": [(X, 30 if fr > 5 else 0)],
-               "LenganAtas_N": [(X, 40 if fr > 5 else 0)], "Kepala": [(X, 20 if fr > 8 else 0)]})
+               "Betis_K": [(X, -lutut * 1.4)], "LenganAtas_K": [(X, -30 if fr > 5 else 0)],
+               "LenganAtas_N": [(X, -40 if fr > 5 else 0)], "Kepala": [(X, 20 if fr > 8 else 0)]})
 
 bpy.ops.object.mode_set(mode="OBJECT")
 ad = arm.animation_data
