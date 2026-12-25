@@ -15,6 +15,8 @@ Tahap 0 sampai 10 (bagian pertama kampanye) sudah di `main` dan lulus semua uji,
 
 **25 Desember 2026 (PC rumah): kode Godot sudah seluruhnya dipindah ke Unity.** Semua cabang `unity-*` sudah di `main`; uji penuh EditMode 40/40 dan PlayMode 216/217 (1 sengaja dilewati), konsol 0 error. Yang belum: dimainkan dengan tangan (klik, layar penuh, audio nyata), tangkapan layar 3440x1440 dan 1000x640, penilaian grafis oleh pemilik, lalu memindahkan Godot ke `godot-prototipe/`. Rincian dan langkah berikutnya: `docs/PINDAH-UNITY.md`. PC ini: Smart App Control Windows sudah dimatikan (wajib, kalau tidak kompilasi Unity gagal).
 
+**Build .exe (25 Desember 2026):** `unity build --target StandaloneWindows64 --output C:/Project/as-siyadah/unity/AsSiyadah/Build/AsSiyadah.exe` (folder `Build/` di-gitignore; tanpa `--log-file` bila Editor terbuka). Jalan 25 detik tanpa pengecualian di log pemain. Build pertama gagal karena `Scripts/Model/Editor/LembarModelEditor.cs` berada di assembly runtime (kini dibungkus `#if UNITY_EDITOR`); shader `AsSiyadah/VertexColorLit` dan tiga shader URP sudah masuk Always Included Shaders. Catatan: Enter Play Mode Options mematikan domain reload, jadi state statis bertahan antarsesi Play di Editor (konsol penuh `MissingComponentException ... CanvasRenderer ... PetaDaerah` saat Play di Kampanye; belum diselidiki, belum tampak di build).
+
 PC kantor: RTX 3050, i5-12400F, RAM 48 GB, Windows 10 64-bit, Godot 4.8 (winget). Di rumah RTX 3060.
 
 ## Arah cerita
