@@ -14,7 +14,7 @@ namespace AsSiyadah.Tampilan
     /// <code>var hud = new GameObject("Hud").AddComponent&lt;Hud&gt;(); hud.Pasang(Dunia, Ui, Dunia.Kamera, this);</code>
     ///
     /// <para><b>Label modul lain yang ditata ulang (dicari menurut NAMA GameObject di bawah akar UI)</b>:
-    /// <c>BarisZaman</c> (peradaban) masuk ke baris info bilah; <c>InfoBantuan</c> (Utama) masuk ke bagian bawah bilah (huruf 13);
+    /// <c>BarisStatus</c> (peradaban) masuk ke baris info bilah; <c>InfoBantuan</c> (Utama) masuk ke bagian bawah bilah (huruf 13);
     /// <c>BarisBahan</c> (ekonomi) disembunyikan (digantikan bilah ini); <c>Status</c> (Utama) dan <c>PeringatanNuklir</c> (peradaban)
     /// diturunkan mengikuti tinggi bilah (Status = bawah bilah + 10, PeringatanNuklir = Status + 36). Label yang belum ada dicari lagi
     /// tiap 0,12 detik, jadi urutan pembuatan tidak penting. Peringatan/Status dipaksa berjangkar atas (y) bila belum.</para>
@@ -74,7 +74,7 @@ namespace AsSiyadah.Tampilan
         private readonly List<Chip> _urutChip = new List<Chip>();
         private Chip _pop;
         private RectTransform _akar;
-        private Text _zaman, _bantuan, _lama, _status, _peringatan;
+        private Text _barisStatus, _bantuan, _lama, _status, _peringatan;
         private GrafikMinimap _gambarMinimap;
         private Image _putih;
         private float _kilatSisa, _kilatLama = 1f;
@@ -601,19 +601,19 @@ namespace AsSiyadah.Tampilan
 
         private void Pindai()
         {
-            if (_zaman == null)
+            if (_barisStatus == null)
             {
-                _zaman = Cari("BarisZaman");
-                if (_zaman != null)
+                _barisStatus = Cari("BarisStatus");
+                if (_barisStatus != null)
                 {
-                    _zaman.rectTransform.SetParent(Bilah, false);
-                    _zaman.horizontalOverflow = HorizontalWrapMode.Wrap;
-                    _zaman.verticalOverflow = VerticalWrapMode.Overflow;
-                    _zaman.alignment = TextAnchor.UpperLeft;
-                    _zaman.color = new Color(1.0f, 0.9f, 0.55f);
-                    var garis = _zaman.GetComponent<Outline>();
+                    _barisStatus.rectTransform.SetParent(Bilah, false);
+                    _barisStatus.horizontalOverflow = HorizontalWrapMode.Wrap;
+                    _barisStatus.verticalOverflow = VerticalWrapMode.Overflow;
+                    _barisStatus.alignment = TextAnchor.UpperLeft;
+                    _barisStatus.color = new Color(1.0f, 0.9f, 0.55f);
+                    var garis = _barisStatus.GetComponent<Outline>();
                     if (garis != null) garis.enabled = false;
-                    _zaman.raycastTarget = false;
+                    _barisStatus.raycastTarget = false;
                 }
             }
             if (_bantuan == null)
@@ -737,18 +737,18 @@ namespace AsSiyadah.Tampilan
             }
             float tinggi1 = yb + tinggiBaris;
 
-            // Baris 2: BarisZaman (kiri) dan info pilihan (kanan), keduanya melebar sama rata, sela 4.
+            // Baris 2: BarisStatus (kiri) dan info pilihan (kanan), keduanya melebar sama rata, sela 4.
             float y2 = 6f + tinggi1 + 3f;
-            float lebarSatu = _zaman != null ? (isi - 4f) * 0.5f : isi;
+            float lebarSatu = _barisStatus != null ? (isi - 4f) * 0.5f : isi;
             lebarSatu = Mathf.Max(120f, lebarSatu);
             float hz = 0f;
-            if (_zaman != null)
+            if (_barisStatus != null)
             {
-                hz = TinggiBungkus(_zaman, lebarSatu);
-                Taruh(_zaman.rectTransform, 10f, y2, lebarSatu, hz);
+                hz = TinggiBungkus(_barisStatus, lebarSatu);
+                Taruh(_barisStatus.rectTransform, 10f, y2, lebarSatu, hz);
             }
             float ht = TinggiBungkus(TeksTerpilih, lebarSatu);
-            Taruh(TeksTerpilih.rectTransform, 10f + (_zaman != null ? lebarSatu + 4f : 0f), y2, lebarSatu, ht);
+            Taruh(TeksTerpilih.rectTransform, 10f + (_barisStatus != null ? lebarSatu + 4f : 0f), y2, lebarSatu, ht);
             float tinggi2 = Mathf.Max(hz, ht);
 
             // Baris 3: bantuan.

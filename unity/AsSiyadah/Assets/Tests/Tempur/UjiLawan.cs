@@ -126,7 +126,7 @@ namespace AsSiyadah.Tests
                 foreach (var b in Dunia.DaftarBangunan) if (b.Tim == t && b.Jenis == jenis && b.Selesai()) ada = true;
                 Assert.IsTrue(ada, "lawan membangun " + jenis);
             }
-            Assert.GreaterOrEqual(t.Zaman, 2, "lawan naik zaman (" + t.Zaman + ")");
+            Assert.IsTrue(AturanBangun.PunyaBangunan(Dunia, t, "alun_alun", false), "lawan mendirikan bangunan khas pertama (Alun-Alun) pada jadwalnya");
             Assert.GreaterOrEqual(pertama, 180.0, "gelombang pertama pada " + pertama + " s");
             Assert.Greater(diserang, 0.0, "pemain diserang pada " + diserang + " s");
             CollectionAssert.AreEqual(new[] { false }, hasil, "pemain yang diam akhirnya kalah (" + _lawan.Waktu + " s)");
@@ -142,7 +142,7 @@ namespace AsSiyadah.Tests
             foreach (var kv in jenis) sb.Append(kv.Key).Append('=').Append(kv.Value).Append(' ');
             var stok = new System.Text.StringBuilder();
             foreach (var kv in t.Stok) stok.Append(kv.Key).Append('=').Append(kv.Value).Append(' ');
-            Debug.Log($"[UjiLawan] [{_lawan.Waktu:F0} s] gelombang {_lawan.Gelombang}, zaman {t.Zaman}, lawan {sb}| stok {stok}");
+            Debug.Log($"[UjiLawan] [{_lawan.Waktu:F0} s] gelombang {_lawan.Gelombang}, tahap {_lawan.Tahap}, lawan {sb}| stok {stok}");
         }
 
         [UnityTest, Timeout(300000)]
@@ -202,21 +202,19 @@ namespace AsSiyadah.Tests
         }
 
         [UnityTest, Timeout(300000)]
-        public IEnumerator Cadangan_NaikZamanBayarSendiriTanpaPeradaban()
+        public IEnumerator Cadangan_BangunanKhasPertamaDidirikanSendiriTanpaPeradaban()
         {
             yield return Mulai();
             var t = Dunia.Musuh;
-            var pesan = new List<string>();
-            Dunia.Pesan += p => pesan.Add(p);
-            _lawan.Waktu = 230.0;   // ambang zaman 2 untuk tingkat 1 = 225
+            _lawan.Waktu = 230.0;   // ambang landmark 1 untuk tingkat 1 = 225
             yield return Tunggu(2.5f);
-            Assert.AreEqual(1, t.Zaman, "bahan belum cukup (300 pangan 150 emas): menabung");
+            Assert.IsFalse(AturanBangun.PunyaBangunan(Dunia, t, "alun_alun", false), "bahan belum cukup (400 pangan 200 emas): menabung");
             t.Stok["pangan"] = 1000;
             t.Stok["emas"] = 1000;
             yield return Tunggu(2.5f);
-            Assert.AreEqual(2, t.Zaman, "naik zaman 2 setelah bayar");
-            Assert.IsTrue(pesan.Contains("Lamongan naik ke zaman 2!") || pesan.Exists(p => p.EndsWith("naik ke zaman 2!")), "pesan naik zaman: " + string.Join(" | ", pesan));
+            Assert.IsTrue(AturanBangun.PunyaBangunan(Dunia, t, "alun_alun", false), "Alun-Alun didirikan setelah bahan cukup");
             Assert.Less(t.Stok["pangan"], 1000, "biaya dibayar");
+            Assert.AreEqual(0, AturanBangun.JumlahLandmarkJadi(Dunia, t), "baru kerangka: belum rampung");
         }
 
         [UnityTest, Timeout(300000)]
@@ -234,6 +232,30 @@ namespace AsSiyadah.Tests
             Assert.AreEqual(3, pekerja, "tiga warga ditugaskan membangun");
             yield return Tunggu(45f);
             Assert.IsTrue(barak.Selesai(), "barak rampung dibangun warga (" + barak.Kemajuan + ")");
+        }
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator Cadangan_PasukanDanBangunanBerat_BukaBertahapMenurutWaktuBukanZaman()
+        {
+            // Tidak ada zaman, tetapi lawan tidak boleh langsung membanjiri penembak, menara, bengkel, dan tank sejak menit pertama:
+            // semuanya dibuka bertahap oleh ambang waktu yang sama dengan jadwal landmark (tingkat 1: 225, 560, 900 detik).
+            yield return Mulai();
+            var t = Dunia.Musuh;
+            foreach (var bahan in Data.Bahan) t.Stok[bahan] = 6000;
+            _lawan.Waktu = 100.0;
+            Assert.AreEqual(0, _lawan.Tahap);
+            yield return Tunggu(70f);
+            Assert.IsTrue(AturanBangun.PunyaBangunan(Dunia, t, "barak", true), "barak rampung");
+            Assert.AreEqual(0, Musuh(u => u.Jenis == "penembak").Count, "tahap 0: belum ada penembak");
+            Assert.AreEqual(0, Musuh(u => u.Jenis == "tank" || u.Jenis == "meriam").Count, "tahap 0: belum ada tank atau meriam");
+            Assert.IsFalse(AturanBangun.PunyaBangunan(Dunia, t, "bengkel", false), "tahap 0: belum membangun bengkel");
+            Assert.IsFalse(AturanBangun.PunyaBangunan(Dunia, t, "menara", false), "tahap 0: belum membangun menara");
+
+            _lawan.Waktu = 700.0;   // tahap 2
+            Assert.AreEqual(2, _lawan.Tahap);
+            yield return Tunggu(12f);
+            Assert.IsTrue(AturanBangun.PunyaBangunan(Dunia, t, "bengkel", false) || AturanBangun.PunyaBangunan(Dunia, t, "menara", false),
+                "tahap 2: bengkel atau menara mulai dibangun (barak sudah rampung)");
         }
 
         // ------------------------------------------------------------ modul tiruan lewat antarmuka kontrak
@@ -328,24 +350,37 @@ namespace AsSiyadah.Tests
         }
 
         [UnityTest, Timeout(300000)]
-        public IEnumerator Peradaban_NaikZamanLandmarkDanRiset()
+        public IEnumerator Peradaban_JadwalLandmarkBerurutanDanRiset()
         {
             yield return Mulai();
             var p = (PeradabanTiruan)_h.PasangTiruan("peradaban");
-            _lawan.Waktu = 230.0;   // lewat ambang zaman 2 (225)
+            _lawan.Waktu = 230.0;   // lewat ambang landmark 1 (225 untuk tingkat 1)
             yield return Tunggu(1.5f);
-            Assert.IsTrue(p.NaikZamanDipanggil.Count >= 1 && p.NaikZamanDipanggil[0] == 1, "IPeradaban.NaikZaman dipanggil");
-            Assert.AreEqual(0, p.RisetDipanggil.Count, "gagal naik zaman: menabung, tidak meriset");
+            Assert.IsTrue(p.BangunDipanggil.Count >= 1 && p.BangunDipanggil[0] == "alun_alun", "IPeradaban.BangunLandmark(alun_alun) dipanggil: ekonomi dulu");
+            Assert.AreEqual(0, p.RisetDipanggil.Count, "gagal membangun: menabung, tidak meriset");
 
-            p.NaikZamanBerhasil = true;
+            p.BangunBerhasil = true;
             yield return Tunggu(1.5f);
             Assert.GreaterOrEqual(p.RisetDipanggil.Count, 1, "berhasil: meriset");
             Assert.AreEqual("irigasi", p.RisetDipanggil[0], "riset pertama menurut urutan Data.Riset");
+            var diminta = new List<string>(p.BangunDipanggil);
 
-            int sebelum = p.NaikZamanDipanggil.Count;
-            p.LandmarkAda = true;   // landmark sudah dibangun: tidak memanggil NaikZaman lagi
+            // Landmark berikutnya hanya pada ambangnya (tingkat 1: 560 dan 900), berurutan: militer lalu reaktor.
             yield return Tunggu(2.5f);
-            Assert.AreEqual(sebelum, p.NaikZamanDipanggil.Count);
+            Assert.AreEqual(diminta.Count, p.BangunDipanggil.Count, "belum ambang berikutnya: tidak membangun lagi");
+            _lawan.Waktu = 570.0;
+            yield return Tunggu(1.5f);
+            Assert.AreEqual("pabrik_baja", p.BangunDipanggil[p.BangunDipanggil.Count - 1], "landmark kedua: Pabrik Baja");
+            _lawan.Waktu = 910.0;
+            yield return Tunggu(1.5f);
+            Assert.AreEqual("reaktor", p.BangunDipanggil[p.BangunDipanggil.Count - 1], "landmark ketiga: Reaktor");
+            int akhir = p.BangunDipanggil.Count;
+            _lawan.Waktu = 2000.0;
+            yield return Tunggu(2.5f);
+            Assert.AreEqual(akhir, p.BangunDipanggil.Count, "jadwal habis: tiga landmark saja");
+            var tanpaUlang = new List<string>();
+            foreach (var jenis in p.BangunDipanggil) if (!tanpaUlang.Contains(jenis)) tanpaUlang.Add(jenis);
+            CollectionAssert.AreEqual(new[] { "alun_alun", "pabrik_baja", "reaktor" }, tanpaUlang, "urutan jadwal");
         }
 
         [UnityTest, Timeout(300000)]

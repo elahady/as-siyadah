@@ -9,10 +9,10 @@ using UnityEngine.UI;
 
 namespace AsSiyadah.Peradaban
 {
-    /// <summary>Bagian antarmuka pemain: tombol di balai kota dan landmark, mode penempatan, baris HUD, akhir pertempuran.</summary>
+    /// <summary>Bagian antarmuka pemain: tombol riset dan rudal di balai kota dan landmark, mode penempatan rudal, baris status HUD, akhir pertempuran.</summary>
     public sealed partial class ModulPeradaban
     {
-        /// <summary>"" (tidak ada), nama landmark yang sedang ditempatkan, atau "nuklir".</summary>
+        /// <summary>"" (tidak ada) atau "nuklir" (menentukan titik jatuh rudal). Bangunan khas ditaruh lewat menu bangun markas, bukan di sini.</summary>
         public string ModeTempat
         {
             get => _modeTempat;
@@ -23,8 +23,8 @@ namespace AsSiyadah.Peradaban
             }
         }
 
-        /// <summary>Baris zaman di kiri atas (GameObject bernama "BarisZaman"; HUD menatanya ulang berdasarkan nama).</summary>
-        public Text BarisZaman => _label;
+        /// <summary>Baris status di kiri atas: jumlah bangunan khas, riset berjalan, status rudal (GameObject bernama "BarisStatus"; HUD menatanya ulang berdasarkan nama).</summary>
+        public Text BarisStatus => _label;
         /// <summary>Peringatan rudal di tengah atas (GameObject bernama "PeringatanNuklir").</summary>
         public Text PeringatanNuklir => _peringatan;
 
@@ -39,7 +39,7 @@ namespace AsSiyadah.Peradaban
 
         private void BuatHud()
         {
-            _label = UiBantu.Label(Ui, "BarisZaman", 18);
+            _label = UiBantu.Label(Ui, "BarisStatus", 18);
             UiBantu.Jangkar(_label.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -66), new Vector2(1400, 30));
             _peringatan = UiBantu.Label(Ui, "PeringatanNuklir", 28);
             _peringatan.color = new Color(1f, 0.25f, 0.2f);
@@ -95,14 +95,14 @@ namespace AsSiyadah.Peradaban
             SegarkanHud();
         }
 
-        /// <summary>Perbarui baris zaman dan peringatan nuklir sekarang (biasanya otomatis 10 kali per detik).</summary>
+        /// <summary>Perbarui baris status dan peringatan nuklir sekarang (biasanya otomatis 10 kali per detik).</summary>
         public void SegarkanHud()
         {
             if (Dunia == null || _label == null) return;
             var t = Dunia.Pemain;
             var s = _teks;
             s.Clear();
-            s.Append(Data.Zaman[t.Zaman - 1]).Append(" (").Append(t.Zaman).Append('/').Append(Data.Zaman.Length).Append(')');
+            s.Append("Bangunan khas ").Append(JumlahLandmarkJadi(t)).Append('/').Append(Data.DaftarLandmark.Count);
             if (_risetJalan.TryGetValue(t.Id, out var r))
             {
                 var d = Data.Riset[r.Nama];
@@ -125,29 +125,18 @@ namespace AsSiyadah.Peradaban
 
         // ------------------------------------------------------------------ tombol dan penempatan
 
-        /// <summary>Penyedia tombol bawah layar (padanan _aksi): satu balai kota atau landmark milik pemain yang terpilih.</summary>
+        /// <summary>Penyedia tombol bawah layar (padanan _aksi): riset dan rudal untuk satu balai kota atau landmark milik pemain yang terpilih.</summary>
         public void IsiAksi(IReadOnlyList<Entitas> terpilih, List<Aksi> hasil)
         {
             if (terpilih.Count != 1 || !(terpilih[0] is Bangunan b) || Dunia.Berakhir) return;
             var t = Dunia.Pemain;
             if (b.Tim != t || !b.Selesai() || !TempatBisaRiset(b)) return;
 
-            if (t.Zaman < Data.Zaman.Length && !LandmarkDibangun(t))
-            {
-                foreach (var jenis in PilihanLandmark(t))
-                {
-                    var d = Data.Bangunan[jenis];
-                    var biaya = BiayaBangun(t, jenis);
-                    string kunci = jenis;
-                    hasil.Add(new Aksi("Naik zaman:\n" + d.Nama, () => ModeTempat = kunci, t.BisaBayar(biaya),
-                        d.Nama + "\nMenuju " + Data.Zaman[d.NaikKe - 1] + ". " + TeksHadiah(d.Bonus, d.Hasil) + "\nBiaya: " + TeksBiaya(biaya)));
-                }
-            }
             foreach (var kv in Data.Riset)
             {
                 string nama = kv.Key;
                 var d = kv.Value;
-                if (t.Teknologi.Contains(nama) || t.Zaman < d.Zaman || SedangMeriset(t) == nama) continue;
+                if (t.Teknologi.Contains(nama) || SedangMeriset(t) == nama) continue;
                 var biaya = BiayaRiset(t, nama);
                 hasil.Add(new Aksi("Riset:\n" + d.Nama, () => Riset(t, nama), BisaRiset(t, nama) && t.BisaBayar(biaya),
                     d.Nama + "\n" + TeksHadiah(d.Bonus, d.Hasil) + "\nBiaya: " + TeksBiaya(biaya) + ", " + (int)d.Waktu + " detik"));
@@ -162,22 +151,13 @@ namespace AsSiyadah.Peradaban
 
         public void BatalkanTempat() => ModeTempat = "";
 
-        /// <summary>Klik kiri di mode penempatan: dirikan landmark atau luncurkan rudal di titik itu.</summary>
+        /// <summary>Klik kiri di mode penempatan: luncurkan rudal di titik itu.</summary>
         public void Tempatkan(Vector3 titik)
         {
             if (_modeTempat == "") return;
             if (_modeTempat == "nuklir")
             {
                 LuncurkanNuklir(Dunia.Pemain, titik);
-                ModeTempat = "";
-            }
-            else if (!TempatKosong(_modeTempat, titik))
-            {
-                Dunia.KirimPesan("Tempat itu terhalang.");
-            }
-            else
-            {
-                if (!DirikanLandmark(Dunia.Pemain, _modeTempat, titik)) Dunia.KirimPesan("Landmark belum bisa didirikan.");
                 ModeTempat = "";
             }
         }

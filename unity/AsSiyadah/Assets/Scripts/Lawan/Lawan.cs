@@ -10,7 +10,7 @@ namespace AsSiyadah.Lawan
     /// <summary>
     /// Tahap 5: lawan komputer (padanan skrip/modul/lawan.gd). Mengumpulkan, membangun, melatih, meriset, lalu menyerang bergelombang.
     /// Memakai modul ekonomi/markas/tempur/peradaban lewat antarmuka kontrak (<c>Dunia.AmbilModul("nama") as IX</c>) bila ada;
-    /// bila tidak, punya cadangan sendiri (pasokan, bangun, latih, naik zaman, jalan biasa).
+    /// bila tidak, punya cadangan sendiri (pasokan, bangun, latih, bangunan khas, jalan biasa).
     /// Angka dan urutan keputusan persis Godot; satu keputusan per <see cref="Selang"/> detik.
     /// </summary>
     [UrutanModul(40)]
@@ -34,27 +34,55 @@ namespace AsSiyadah.Lawan
         };
 
         /// <summary>
-        /// Detik permainan sebelum lawan boleh naik ke zaman <paramref name="tujuan"/>: 240 - 15 T, 600 - 40 T, 960 - 60 T.
-        /// Tetap positif sampai tingkat 7 (135, 320, 540 detik). Zaman lain: tak terhingga.
+        /// Jadwal bangunan khas (landmark) lawan, menurut prioritas: ekonomi dulu (Alun-Alun Kadipaten, kumpul +15%), lalu militer
+        /// (Pabrik Baja, serang +15%), lalu Reaktor Nusantara (uranium, jalur rudal nuklir). Yang ke-n didirikan begitu
+        /// <see cref="AmbangLandmark"/>(n) terlewati dan tidak ada bangunan khas yang sedang dibangun. Landmark lain tidak dipakai lawan.
         /// </summary>
-        public static double AmbangZaman(int tujuan, int tingkat)
+        public static readonly string[] JadwalLandmark = { "alun_alun", "pabrik_baja", "reaktor" };
+
+        /// <summary>
+        /// Detik permainan sebelum lawan mendirikan bangunan khas ke-<paramref name="ke"/> (1..3): 240 - 15 T, 600 - 40 T, 960 - 60 T.
+        /// Angkanya sama dengan ambang naik zaman versi empat zaman, supaya kurva kesulitan serupa.
+        /// Tetap positif sampai tingkat 7 (135, 320, 540 detik). Nomor lain: tak terhingga.
+        /// </summary>
+        public static double AmbangLandmark(int ke, int tingkat)
         {
-            switch (tujuan)
+            switch (ke)
             {
-                case 2: return 240.0 - 15.0 * tingkat;
-                case 3: return 600.0 - 40.0 * tingkat;
-                case 4: return 960.0 - 60.0 * tingkat;
+                case 1: return 240.0 - 15.0 * tingkat;
+                case 2: return 600.0 - 40.0 * tingkat;
+                case 3: return 960.0 - 60.0 * tingkat;
                 default: return double.PositiveInfinity;
             }
         }
 
-        /// <summary>Naik zaman bila tidak ada modul peradaban: zaman tujuan -> biaya.</summary>
-        private static readonly Dictionary<int, Dictionary<string, int>> BiayaZaman = new Dictionary<int, Dictionary<string, int>>
+        /// <summary>
+        /// Tahap lawan menurut waktu: berapa ambang landmark yang sudah terlewati (0..3). Pengganti zaman versi lama untuk
+        /// membuka jenis pasukan dan bahan lawan secara bertahap: penembak dan menara dari tahap 1, bengkel dan minyak dari 2,
+        /// uranium dari 3. Murni fungsi waktu dan tingkat, jadi deterministik.
+        /// </summary>
+        public static int TahapWaktu(double waktu, int tingkat)
         {
-            { 2, new Dictionary<string, int> { { "pangan", 300 }, { "emas", 150 } } },
-            { 3, new Dictionary<string, int> { { "pangan", 500 }, { "emas", 300 } } },
-        };
+            int tahap = 0;
+            for (int ke = 1; ke <= JadwalLandmark.Length; ke++)
+                if (waktu >= AmbangLandmark(ke, tingkat)) tahap = ke;
+            return tahap;
+        }
 
+        /// <summary>Tahap minimal sebelum lawan meriset tiap riset (menjaga kurva lama: riset berat tidak datang terlalu dini). Tidak ada di tabel = tahap 0.</summary>
+        public static int TahapRiset(string riset)
+        {
+            switch (riset)
+            {
+                case "baja": case "beton": case "medis": return 1;
+                case "kilang": case "prefab": return 2;
+                case "nuklir": return 3;
+                default: return 0;
+            }
+        }
+
+        /// <summary>Tahap lawan sekarang (lihat <see cref="TahapWaktu"/>).</summary>
+        public int Tahap => TahapWaktu(Waktu, Tingkat);
         /// <summary>Jam modul (detik, mulai 0 saat dipasang). Boleh diatur uji untuk melompati waktu (seperti lawan.waktu di Godot).</summary>
         public double Waktu;
         public int Tingkat;
@@ -68,7 +96,7 @@ namespace AsSiyadah.Lawan
         private readonly Dictionary<string, double> _sisaBahan = new Dictionary<string, double>(); // pecahan pasokan belum genap 1
         private readonly Dictionary<Bangunan, double> _latihLagi = new Dictionary<Bangunan, double>(); // waktu boleh melatih lagi
         private readonly List<Antrean> _antre = new List<Antrean>();  // cadangan tanpa markas
-        private bool _menabung;             // bahan disimpan untuk naik zaman
+        private bool _menabung;             // bahan disimpan untuk bangunan khas berikutnya
         private double _tunggu;
 
         private sealed class Antrean
@@ -137,7 +165,7 @@ namespace AsSiyadah.Lawan
             Pasokan();
             AturWarga();
             UrusBangunan();
-            NaikZaman();
+            BangunKhas();
             Meriset();
             Nuklir();
             Latih();
@@ -230,7 +258,7 @@ namespace AsSiyadah.Lawan
                 double total = PasokanCadangan * Warga().Count * Pihak.Kali(KunciPengubah.Kumpul) * Selang;
                 foreach (var (bahan, bobot) in Bobot)
                     TambahPecahan(bahan, total * bobot / 10.5);
-                if (Pihak.Zaman >= 3) TambahPecahan("minyak", total * 0.15);
+                if (Tahap >= 2) TambahPecahan("minyak", total * 0.15);
             }
         }
 
@@ -239,14 +267,15 @@ namespace AsSiyadah.Lawan
             if (!EkonomiNyata()) return;
             var ekonomi = ModulEkonomi;
             var t = Pihak;
-            // Daftar bahan beserta bobotnya menurut zaman (urutan Godot: pangan, kayu, emas, batu, minyak, uranium).
-            int n = Bobot.Length + (t.Zaman >= 3 ? 1 : 0) + (t.Zaman >= 4 ? 1 : 0);
+            // Daftar bahan beserta bobotnya menurut tahap waktu (urutan Godot: pangan, kayu, emas, batu, minyak, uranium).
+            int tahap = Tahap;
+            int n = Bobot.Length + (tahap >= 2 ? 1 : 0) + (tahap >= 3 ? 1 : 0);
             var bahan = new string[n];
             var bobot = new double[n];
             for (int i = 0; i < Bobot.Length; i++) { bahan[i] = Bobot[i].bahan; bobot[i] = Bobot[i].bobot; }
             int k = Bobot.Length;
-            if (t.Zaman >= 3) { bahan[k] = "minyak"; bobot[k++] = 2.0; }
-            if (t.Zaman >= 4) { bahan[k] = "uranium"; bobot[k] = 1.0; }
+            if (tahap >= 2) { bahan[k] = "minyak"; bobot[k++] = 2.0; }
+            if (tahap >= 3) { bahan[k] = "uranium"; bobot[k] = 1.0; }
 
             var jumlah = new Dictionary<string, int>();
             var menganggur = new List<Unit>();
@@ -335,9 +364,9 @@ namespace AsSiyadah.Lawan
                 Dirikan("rumah");
             else if (BangunanMilik("barak").Count < (Tingkat >= 3 && Waktu > 240.0 ? 2 : 1) && Waktu > 40.0)
                 Dirikan("barak");
-            else if (t.Zaman >= Data.Bangunan["bengkel"].Zaman && BangunanMilik("bengkel").Count == 0)
+            else if (Tahap >= 2 && BangunanMilik("bengkel").Count == 0 && AturanBangun.Boleh(Dunia, t, "bengkel"))
                 Dirikan("bengkel");
-            else if (t.Zaman >= Data.Bangunan["menara"].Zaman && Tingkat >= 1 && !Sedang("menara")
+            else if (Tahap >= 1 && Tingkat >= 1 && !Sedang("menara") && AturanBangun.Boleh(Dunia, t, "menara")
                      && BangunanMilik("menara").Count < Math.Min(4, 1 + Tingkat / 2))
                 Dirikan("menara");
         }
@@ -426,42 +455,38 @@ namespace AsSiyadah.Lawan
             return true;
         }
 
-        // ---------------------------------------------------------------- zaman dan riset
+        // ---------------------------------------------------------------- bangunan khas dan riset
 
-        /// <summary>Dengan modul peradaban: dirikan landmark. Tanpa itu: bayar lalu langsung naik.</summary>
-        private void NaikZaman()
+        private int _urutKhas;   // berapa bangunan khas jadwal yang sudah dimulai
+
+        /// <summary>
+        /// Pengganti naik zaman: dirikan bangunan khas berikutnya dari <see cref="JadwalLandmark"/> begitu ambangnya terlewati
+        /// dan tak ada bangunan khas yang sedang dibangun. Dengan modul peradaban lewat <see cref="IPeradaban.BangunLandmark"/>;
+        /// tanpa itu lewat <see cref="Dirikan"/> sendiri. Bahan belum cukup: <c>_menabung</c> (pasukan baru ditahan seperti dulu).
+        /// </summary>
+        private void BangunKhas()
         {
             var t = Pihak;
             _menabung = false;
-            int tujuan = t.Zaman + 1;
-            double ambang = AmbangZaman(tujuan, Tingkat);
-            if (Waktu < ambang) return;
+            if (_urutKhas >= JadwalLandmark.Length) return;
+            if (Waktu < AmbangLandmark(_urutKhas + 1, Tingkat)) return;
+            if (BangunanMilik().Exists(b => Data.Bangunan[b.Jenis].Landmark && !b.Selesai())) return;
+            string jenis = JadwalLandmark[_urutKhas];
+            if (!AturanBangun.Boleh(Dunia, t, jenis)) { _urutKhas++; return; }   // sudah punya (mis. dibangun lewat jalur lain)
             var peradaban = ModulPeradaban;
-            if (peradaban != null)
-            {
-                if (!peradaban.LandmarkDibangun(t))
-                    _menabung = !peradaban.NaikZaman(t);
-            }
-            else if (BiayaZaman.TryGetValue(tujuan, out var biaya))
-            {
-                if (t.Bayar(biaya))
-                {
-                    t.Zaman = tujuan;
-                    t.PancarkanBerubah();
-                    Dunia.KirimPesan($"{t.Nama} naik ke zaman {tujuan}!");
-                }
-                else _menabung = true;
-            }
+            bool mulai = peradaban != null ? peradaban.BangunLandmark(t, jenis) : Dirikan(jenis) != null;
+            if (mulai) _urutKhas++;
+            else _menabung = true;
         }
 
         private void Meriset()
         {
             var peradaban = ModulPeradaban;
             if (_menabung || Tingkat == 0 || Waktu < 150.0 || peradaban == null) return;
+            int tahap = Tahap;
             foreach (var nama in Data.Riset.Kunci)
-                if (peradaban.Riset(Pihak, nama)) return;
+                if (TahapRiset(nama) <= tahap && peradaban.Riset(Pihak, nama)) return;
         }
-
         /// <summary>Rudal hanya dipakai lawan yang berat, dan tidak ke dekat bangunannya sendiri.</summary>
         private void Nuklir()
         {
@@ -496,7 +521,7 @@ namespace AsSiyadah.Lawan
                 else if (b.Jenis == "barak" && Pasukan().Count < UkuranGelombang() + 4)
                 {
                     jenis = "prajurit";
-                    if (t.Zaman >= Data.Unit["penembak"].Zaman && Random.value < 0.45f)
+                    if (Tahap >= 1 && Random.value < 0.45f)
                         jenis = "penembak";
                 }
                 else if (b.Jenis == "bengkel" && Pasukan().Count < UkuranGelombang() + 4)

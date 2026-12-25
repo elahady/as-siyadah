@@ -213,15 +213,17 @@ namespace AsSiyadah.Tests
         // ------------------------------------------------------------ peradaban asli
 
         [UnityTest, Timeout(600000)]
-        public IEnumerator PeradabanAsli_LawanNaikZamanLewatLandmark()
+        public IEnumerator PeradabanAsli_LawanMendirikanLandmarkPertamaDanBonusBerlaku()
         {
             yield return MulaiInti("tuban", null, "peradaban");
             Assert.IsNotNull(Dunia.AmbilModul("peradaban") as IPeradaban, "peradaban asli terpasang");
             var t = Dunia.Musuh;
             foreach (var bahan in new[] { "pangan", "kayu", "emas", "batu" }) t.Tambah(bahan, 5000);
-            _lawan.Waktu = 230.0;   // ambang zaman 2 untuk tingkat 1 = 225
-            yield return TungguSampai(() => t.Zaman >= 2, 150f);
-            Assert.GreaterOrEqual(t.Zaman, 2, "lawan naik zaman lewat landmark peradaban asli (zaman " + t.Zaman + ")");
+            float kumpulAwal = t.Kali(KunciPengubah.Kumpul);
+            _lawan.Waktu = 230.0;   // ambang landmark 1 untuk tingkat 1 = 225
+            yield return TungguSampai(() => AturanBangun.JumlahLandmarkJadi(Dunia, t) >= 1, 150f);
+            Assert.IsTrue(AturanBangun.PunyaBangunan(Dunia, t, "alun_alun", true), "lawan mendirikan Alun-Alun lewat peradaban asli, rampung");
+            Assert.AreEqual(kumpulAwal * 1.15f, t.Kali(KunciPengubah.Kumpul), 1e-4f, "bonus kumpul +15% berlaku begitu rampung");
         }
 
         // ------------------------------------------------------------ pertempuran utuh
@@ -262,7 +264,7 @@ namespace AsSiyadah.Tests
                         if (e.Tim == Dunia.Pemain && e.Hp < e.HpMaks) { diserang = lawan.Waktu; break; }
                 }
             }
-            Debug.Log($"[UjiGabungan] pertempuran utuh: {lawan.Waktu:F0} detik permainan dalam {jam.Elapsed.TotalSeconds:F0} detik nyata, zaman lawan {Dunia.Musuh.Zaman}");
+            Debug.Log($"[UjiGabungan] pertempuran utuh: {lawan.Waktu:F0} detik permainan dalam {jam.Elapsed.TotalSeconds:F0} detik nyata, bangunan khas lawan {AturanBangun.JumlahLandmarkJadi(Dunia, Dunia.Musuh)}");
             var t = Dunia.Musuh;
             Assert.Greater(Musuh(u => u.Jenis == "warga").Count, 5, "lawan menambah warga");
             foreach (var jenis in new[] { "rumah", "barak" })
@@ -271,7 +273,7 @@ namespace AsSiyadah.Tests
                 foreach (var b in Dunia.DaftarBangunan) if (b.Tim == t && b.Jenis == jenis && b.Selesai()) ada = true;
                 Assert.IsTrue(ada, "lawan membangun " + jenis);
             }
-            Assert.GreaterOrEqual(t.Zaman, 2, "lawan naik zaman (" + t.Zaman + ")");
+            Assert.IsTrue(AturanBangun.PunyaBangunan(Dunia, t, "alun_alun", false), "lawan mendirikan bangunan khas pertama (Alun-Alun) pada jadwalnya");
             Assert.GreaterOrEqual(pertama, 180.0, "gelombang pertama pada " + pertama + " s");
             Assert.Greater(diserang, 0.0, "pemain diserang pada " + diserang + " s");
             CollectionAssert.AreEqual(new[] { false }, hasil, "pemain yang diam akhirnya kalah (" + lawan.Waktu + " s)");

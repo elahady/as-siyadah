@@ -37,6 +37,8 @@ namespace AsSiyadah.Inti
         public string Teks;
         public bool Aktif = true;
         public string Info = "";
+        /// <summary>Penanda kelompok menu ("" = biasa; "Bangunan khas" = landmark). Panel menampilkan kelompok khas dengan warna lain.</summary>
+        public string Kelompok = "";
         public Action Panggil;
 
         public Aksi(string teks, Action panggil, bool aktif = true, string info = "")

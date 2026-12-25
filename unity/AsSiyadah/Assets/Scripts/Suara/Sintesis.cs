@@ -39,7 +39,7 @@ namespace AsSiyadah.Suara
             "pukul", "tembak", "meriam", "kena_unit", "kena_bangunan",
             "mati_unit", "runtuh", "ledak", "bangun", "tebang",
             "tambang", "petik", "selesai_bangun", "latih", "klik",
-            "pilih", "perintah", "peringatan", "pesan", "zaman",
+            "pilih", "perintah", "peringatan", "pesan", "khas",
             "menang", "kalah", "sirene", "nuklir_ledak",
         };
 
@@ -66,7 +66,7 @@ namespace AsSiyadah.Suara
                 case "perintah": return Perintah();
                 case "peringatan": return Peringatan();
                 case "pesan": return Pesan();
-                case "zaman": return Zaman();
+                case "khas": return Khas();
                 case "menang": return Menang();
                 case "kalah": return Kalah();
                 case "sirene": return Sirene();
@@ -375,7 +375,7 @@ namespace AsSiyadah.Suara
             return Bungkus("pesan", s);
         }
 
-        public static Gelombang Zaman()
+        public static Gelombang Khas()
         {
             float[] s = Kosong(2.6);
             int[] nada = { 0, 4, 7, 12, 16 };
@@ -384,7 +384,7 @@ namespace AsSiyadah.Suara
                 Lonceng(s, Semiton(nada[i], 392.0), i * 0.18, 1.6, 0.3);
             }
             Nada(s, 98, 98, 2.2, 0.25, 0.0, 1.6);
-            return Bungkus("zaman", s);
+            return Bungkus("khas", s);
         }
 
         public static Gelombang Menang()

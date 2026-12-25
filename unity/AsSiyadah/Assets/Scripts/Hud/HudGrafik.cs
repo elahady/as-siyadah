@@ -97,6 +97,12 @@ namespace AsSiyadah.Tampilan
     {
         public string Jenis = "";
 
+        protected override void Awake()
+        {
+            // Unity 6000.7: RequireComponent saja tidak menambahkan CanvasRenderer ke Graphic buatan sendiri (lihat GambarPeta.Awake); tanpa dia tidak tergambar.
+            if (GetComponent<CanvasRenderer>() == null) gameObject.AddComponent<CanvasRenderer>();
+            base.Awake();
+        }
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear();
@@ -162,6 +168,12 @@ namespace AsSiyadah.Tampilan
         public readonly List<Rect> Medan = new List<Rect>();
         private readonly List<Vector2> _sudut = new List<Vector2>(4);
 
+        protected override void Awake()
+        {
+            // Unity 6000.7: RequireComponent saja tidak menambahkan CanvasRenderer ke Graphic buatan sendiri (lihat GambarPeta.Awake); tanpa dia tidak tergambar.
+            if (GetComponent<CanvasRenderer>() == null) gameObject.AddComponent<CanvasRenderer>();
+            base.Awake();
+        }
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear();

@@ -42,7 +42,9 @@ namespace AsSiyadah.Tests
             Assert.IsTrue(Data.Bangunan["menara"].PunyaSerang);
             Assert.IsFalse(Data.Bangunan["rumah"].PunyaSerang);
             Assert.IsTrue(Data.Bangunan["reaktor"].Landmark);
-            Assert.AreEqual(4, Data.Bangunan["reaktor"].NaikKe);
+            Assert.AreEqual("barak", Data.Bangunan["bengkel"].Prasyarat);
+            Assert.AreEqual("barak", Data.Bangunan["menara"].Prasyarat);
+            Assert.AreEqual(6, Data.DaftarLandmark.Count);
             Assert.AreEqual(0.5f, Data.Bangunan["reaktor"].Hasil["uranium"]);
             Assert.AreEqual(1.15f, Data.Bangunan["alun_alun"].Bonus["kumpul"]);
             Assert.AreEqual(8, Data.Riset.Jumlah);
@@ -57,7 +59,60 @@ namespace AsSiyadah.Tests
             Assert.IsFalse(Data.Daerah["tuban"].PunyaSyarat);
             Assert.AreEqual(2000, Data.Daerah["bojonegoro"].Minyak);
             CollectionAssert.AreEqual(new[] { "pangan", "kayu", "emas", "batu", "minyak", "uranium" }, Data.Bahan);
-            Assert.AreEqual(4, Data.Zaman.Length);
+        }
+
+        [Test]
+        public void TidakAdaZamanDiApiPublik()
+        {
+            // Satu zaman saja (docs/KEPUTUSAN-DESAIN.md bagian 1): tidak ada anggota publik bernama zaman, NaikKe, atau NaikZaman.
+            var ditemukan = new List<string>();
+            const System.Reflection.BindingFlags semua = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic
+                | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.DeclaredOnly;
+            foreach (var tipe in typeof(Data).Assembly.GetTypes())
+            {
+                if (!(tipe.IsPublic || tipe.IsNestedPublic)) continue;
+                if (Berisi(tipe.Name)) ditemukan.Add(tipe.FullName);
+                foreach (var m in tipe.GetMembers(semua))
+                {
+                    bool publik = m is System.Reflection.FieldInfo f ? f.IsPublic
+                        : m is System.Reflection.MethodBase mb ? mb.IsPublic || mb.IsFamily
+                        : m is System.Reflection.PropertyInfo p ? (p.GetMethod?.IsPublic ?? false) || (p.SetMethod?.IsPublic ?? false)
+                        : m is System.Reflection.EventInfo e ? e.AddMethod.IsPublic
+                        : false;
+                    if (publik && Berisi(m.Name)) ditemukan.Add(tipe.FullName + "." + m.Name);
+                }
+            }
+            CollectionAssert.IsEmpty(ditemukan, "anggota publik yang masih menyebut zaman: " + string.Join(", ", ditemukan));
+        }
+
+        private static bool Berisi(string nama) => nama.IndexOf("Zaman", StringComparison.OrdinalIgnoreCase) >= 0 || nama == "NaikKe";
+
+        [Test]
+        public void DataSatuZaman_SemuaJenisTerbukaDanPembatasnyaBahanDanBangunanAsal()
+        {
+            foreach (var kv in Data.Unit)
+            {
+                var d = kv.Value;
+                if (d.Pahlawan) { Assert.AreEqual("", d.Asal, kv.Key + ": pahlawan tidak dilatih"); continue; }
+                Assert.IsTrue(Data.Bangunan.Ada(d.Asal), kv.Key + ": bangunan asal " + d.Asal + " ada");
+                Assert.IsFalse(Data.Bangunan[d.Asal].Landmark, kv.Key + ": dilatih di bangunan biasa");
+            }
+            Assert.AreEqual("barak", Data.Unit["penembak"].Asal);
+            Assert.AreEqual("bengkel", Data.Unit["tank"].Asal);
+            Assert.IsTrue(Data.Unit["tank"].Biaya.ContainsKey("minyak"), "tank dibatasi minyak");
+            Assert.IsTrue(Data.Nuklir.Biaya.ContainsKey("uranium"), "rudal nuklir dibatasi uranium");
+            foreach (var kv in Data.Bangunan)
+            {
+                var d = kv.Value;
+                if (d.Prasyarat != "")
+                {
+                    Assert.IsTrue(Data.Bangunan.Ada(d.Prasyarat), kv.Key + ": prasyarat ada");
+                    Assert.IsFalse(Data.Bangunan[d.Prasyarat].Landmark, kv.Key + ": prasyarat bangunan biasa");
+                    Assert.AreNotEqual(kv.Key, d.Prasyarat);
+                }
+                if (d.Landmark) Assert.IsTrue(d.Bonus.Count > 0 || d.Hasil.Count > 0, kv.Key + ": landmark punya bonus atau hasil");
+            }
+            CollectionAssert.AreEqual(new[] { "alun_alun", "padepokan", "pelabuhan_industri", "pabrik_baja", "reaktor", "benteng_angkasa" }, Data.DaftarLandmark);
         }
 
         [Test]

@@ -20,7 +20,7 @@ namespace AsSiyadah.Tests
     {
         private PermainanUji _p;
         private Hud _hud;
-        private Text _barisBahan, _barisZaman, _peringatan;
+        private Text _barisBahan, _barisStatus, _peringatan;
         private float _volumeAwal;
 
         [SetUp]
@@ -35,7 +35,7 @@ namespace AsSiyadah.Tests
         }
 
         /// <summary>
-        /// Pertempuran penuh + HUD, lalu beberapa bingkai. Label modul lain (BarisBahan, BarisZaman, PeringatanNuklir) adalah label
+        /// Pertempuran penuh + HUD, lalu beberapa bingkai. Label modul lain (BarisBahan, BarisStatus, PeringatanNuklir) adalah label
         /// ASLI yang dibuat modul ekonomi dan peradaban saat Utama memasang semua modul; uji tidak boleh menambah label kembar
         /// bernama sama karena Hud mencari label menurut nama dan mengambil yang pertama.
         /// </summary>
@@ -44,7 +44,7 @@ namespace AsSiyadah.Tests
             _p = PermainanUji.Mulai(false);
             var ui = _p.Utama.UiAkar;
             _barisBahan = AmbilLabel(ui, "BarisBahan");
-            _barisZaman = AmbilLabel(ui, "BarisZaman");
+            _barisStatus = AmbilLabel(ui, "BarisStatus");
             _peringatan = AmbilLabel(ui, "PeringatanNuklir");
             _hud = HudModul(_p);
             yield return PermainanUji.Bingkai(3);
@@ -333,20 +333,57 @@ namespace AsSiyadah.Tests
         {
             yield return Mulai();
             Assert.IsFalse(_barisBahan.enabled, "BarisBahan milik ekonomi disembunyikan");
-            Assert.AreEqual(_hud.Bilah, _barisZaman.rectTransform.parent, "BarisZaman masuk bilah");
+            Assert.AreEqual(_hud.Bilah, _barisStatus.rectTransform.parent, "BarisStatus masuk bilah");
             Assert.AreEqual(_hud.Bilah, _p.Utama.Info.rectTransform.parent, "InfoBantuan masuk bilah");
             Assert.AreEqual(13, _p.Utama.Info.fontSize);
-            Assert.AreEqual(new Color(1.0f, 0.9f, 0.55f), _barisZaman.color);
+            Assert.AreEqual(new Color(1.0f, 0.9f, 0.55f), _barisStatus.color);
             // Status dan PeringatanNuklir turun mengikuti tinggi bilah.
             float bawah = _hud.TepiBawahBilah;
             Assert.AreEqual(-bawah, _p.Utama.Status.rectTransform.anchoredPosition.y, 0.01f);
             Assert.AreEqual(-(bawah + 36f), _peringatan.rectTransform.anchoredPosition.y, 0.01f);
-            // Bilah (bahan + zaman + info + bantuan) lebih tinggi daripada baris bahan saja.
+            // Bilah (bahan + status + info + bantuan) lebih tinggi daripada baris bahan saja.
             Assert.Greater(DalamHud(_hud.Bilah).height, 50f);
-            // Baris zaman dan info pilihan, dan bantuan: tersusun ke bawah tanpa bertumpuk.
-            float yZaman = _barisZaman.rectTransform.anchoredPosition.y;
+            // Baris status dan info pilihan, dan bantuan: tersusun ke bawah tanpa bertumpuk.
+            float yStatus = _barisStatus.rectTransform.anchoredPosition.y;
             float yBantuan = _p.Utama.Info.rectTransform.anchoredPosition.y;
-            Assert.Less(yBantuan, yZaman - _barisZaman.rectTransform.sizeDelta.y + 0.01f, "bantuan di bawah baris zaman");
+            Assert.Less(yBantuan, yStatus - _barisStatus.rectTransform.sizeDelta.y + 0.01f, "bantuan di bawah baris status");
+        }
+
+        [UnityTest]
+        public IEnumerator GrafikHudSelaluPunyaCanvasRenderer()
+        {
+            // Unity 6000.7: RequireComponent tidak cukup untuk Graphic buatan sendiri; GrafikIkon dan GrafikMinimap menambahkannya di Awake.
+            yield return Mulai();
+            int jumlah = 0;
+            foreach (var g in _hud.GetComponentsInChildren<MaskableGraphic>(true))
+            {
+                string nama = g.GetType().Name;
+                if (nama != "GrafikIkon" && nama != "GrafikMinimap") continue;
+                jumlah++;
+                Assert.IsNotNull(g.GetComponent<CanvasRenderer>(), nama + " di " + g.name + " punya CanvasRenderer");
+            }
+            foreach (var g in _p.Utama.UiAkar.GetComponentsInChildren<MaskableGraphic>(true))
+            {
+                string nama = g.GetType().Name;
+                if (nama != "GrafikIkon" && nama != "GrafikMinimap") continue;
+                jumlah++;
+                Assert.IsNotNull(g.GetComponent<CanvasRenderer>(), nama + " di " + g.name + " punya CanvasRenderer");
+            }
+            Assert.Greater(jumlah, 0, "ikon bahan atau minimap ditemukan");
+
+            // Komponen yang ditambahkan polos ke GameObject baru juga langsung punya CanvasRenderer (Awake yang menjamin).
+            foreach (var nama in new[] { "GrafikIkon", "GrafikMinimap" })
+            {
+                var tipe = typeof(Hud).Assembly.GetType("AsSiyadah.Tampilan." + nama);
+                Assert.IsNotNull(tipe, nama + " ada");
+                var go = new GameObject("Uji" + nama, typeof(RectTransform));
+                try
+                {
+                    go.AddComponent(tipe);
+                    Assert.IsNotNull(go.GetComponent<CanvasRenderer>(), nama + ": CanvasRenderer ditambahkan sendiri");
+                }
+                finally { Object.Destroy(go); }
+            }
         }
 
         [UnityTest]
@@ -355,12 +392,12 @@ namespace AsSiyadah.Tests
             _p = PermainanUji.Mulai(false);
             var go = new GameObject("Hud");
             _hud = go.AddComponent<Hud>();
-            _hud.Pasang(_p.Dunia, _p.Utama.UiAkar, _p.Kamera, null);   // belum ada BarisZaman/BarisBahan/PeringatanNuklir
+            _hud.Pasang(_p.Dunia, _p.Utama.UiAkar, _p.Kamera, null);   // belum ada BarisStatus/BarisBahan/PeringatanNuklir
             yield return PermainanUji.Bingkai(2);
-            _barisZaman = UiBantu.Label(_p.Utama.UiAkar, "BarisZaman");
-            _barisZaman.text = "Zaman 2";
+            _barisStatus = UiBantu.Label(_p.Utama.UiAkar, "BarisStatus");
+            _barisStatus.text = "Bangunan khas 2/6";
             _hud.Langkah(0.2f);
-            Assert.AreEqual(_hud.Bilah, _barisZaman.rectTransform.parent);
+            Assert.AreEqual(_hud.Bilah, _barisStatus.rectTransform.parent);
         }
 
         // ------------------------------------------------------------------ kilat putih

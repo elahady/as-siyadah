@@ -51,7 +51,7 @@ Tingkat sekarang sampai 7. Semua rumus dicek untuk T = 0..7 dan K = 0..6 (diuji 
 | Serangan pertama `max(180, (330 - 25T) * 0,95^K)` | 180 | lantai 180; sebelum lantai, 330 - 175 = 155 masih positif |
 | Selang gelombang `max(40, max(60, 130 - 10T) / (1 + 0,15K))` | 40 (nilai mentah 31,6) | lantai 60 mencegah negatif saat T >= 7; **lantai akhir 40 baru**, supaya koalisi besar tidak memadatkan gelombang (sebelumnya terendah 55 detik) |
 | Ukuran gelombang `min(25, 3 + T/2 + 2G + K)` | 12 + 2G | dibatasi 25, selalu >= 3 |
-| Ambang zaman 2/3/4: `240 - 15T`, `600 - 40T`, `960 - 60T` | 135 / 320 / 540 detik | positif sampai T = 7 dan tetap berurutan (zaman 2 < 3 < 4) |
+| Ambang landmark ke-1/2/3 (`Lawan.AmbangLandmark`, dulu ambang naik zaman 2/3/4): `240 - 15T`, `600 - 40T`, `960 - 60T` | 135 / 320 / 540 detik | positif sampai T = 7 dan tetap berurutan (1 < 2 < 3); juga ambang tahap AI (lihat satu-zaman.md) |
 | Kelonggaran bahan `min(3,5, 0,3T + 0,4K)` per detik (pangan, kayu, emas) | 3,5 (mentah 4,5) | **batas 3,5 baru**: nilai tertinggi lama (T = 5, K = 4) 3,1, jadi daerah lama tidak berubah |
 | Bantuan sekutu `min(12, 2K)` unit, tank mulai K >= 3 | 12 unit | maks 12 sudah ada |
 | Target warga `min(16, 8 + 2T)`, menara `min(4, 1 + T/2)` | 16, 4 | sudah berbatas |

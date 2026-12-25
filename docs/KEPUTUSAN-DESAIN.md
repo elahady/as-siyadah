@@ -11,7 +11,10 @@ Dicatat 25 Desember 2026, hasil diskusi dengan pemilik. Yang ada di sini mengala
 
 Alasan: tema "peradaban lama yang tidak pernah runtuh" bentrok dengan mekanik mulai dari nol lalu naik zaman. Satu zaman juga membuat pertandingan tidak menghabiskan seluruh isi game dalam sekali main.
 
-**Akibat ke kode:** `ZAMAN`, kunci `zaman` di unit dan bangunan, `naik_ke` di landmark, dan modul naik zaman di `peradaban` (Godot dan porting Unity) perlu dilepas dari syarat zaman. Belum dikerjakan.
+**Akibat ke kode:** `ZAMAN`, kunci `zaman` di unit dan bangunan, `naik_ke` di landmark, dan modul naik zaman di `peradaban` perlu dilepas dari syarat zaman.
+
+- **Unity: selesai (25 Desember 2026, cabang `unity-satu-zaman`).** Zaman dilepas dari data, markas, peradaban, lawan, HUD, dan suara. Pembatas kini bahan, bangunan asal, penduduk, dan prasyarat bangunan (bengkel dan menara butuh barak rampung); landmark jadi bangunan khas satu per tim dengan bonus tetap; AI lawan memakai ambang waktu lama sebagai jadwal landmark dan tahap pasukan. Rincian, jadwal AI, dan risiko: [status-unity/satu-zaman.md](status-unity/satu-zaman.md).
+- **Godot: tidak diubah.** Prototipe di akar repo dibekukan sebagai acuan lama dan masih empat zaman.
 
 ## 2. Alasan pedang tetap berguna: gangguan elektronik
 

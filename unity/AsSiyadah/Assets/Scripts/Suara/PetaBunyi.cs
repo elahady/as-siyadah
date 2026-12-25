@@ -100,7 +100,7 @@ namespace AsSiyadah.Suara
 
         /// <summary>
         /// Pesan dunia (<c>dunia.pesan</c>) -> bunyi antarmuka (<c>_pesan</c> Godot): "diserang" -> peringatan,
-        /// "memasuki" -> zaman, pesan lain -> pesan (kecuali yang memuat "nuklir", sudah dibunyikan sirene/ledak).
+        /// "mendirikan" (bangunan khas rampung) -> khas, pesan lain -> pesan (kecuali yang memuat "nuklir", sudah dibunyikan sirene/ledak).
         /// </summary>
         public static bool BunyiDariPesan(string teks, out string klip, out float db)
         {
@@ -116,9 +116,9 @@ namespace AsSiyadah.Suara
                 db = -6f;
                 return true;
             }
-            if (teks.Contains("memasuki"))
+            if (teks.Contains("mendirikan"))
             {
-                klip = "zaman";
+                klip = "khas";
                 db = -3f;
                 return true;
             }

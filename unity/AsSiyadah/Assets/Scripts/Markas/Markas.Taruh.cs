@@ -110,9 +110,17 @@ namespace AsSiyadah.Markas
             else if (ditekan)
             {
                 if (Dirikan(pemain, _mode, titik, WargaTerpilih()) == null)
-                    Dunia.KirimPesan(TempatBoleh(pemain, _mode, titik) ? "Bahan tidak cukup" : "Tempat terhalang");
+                    Dunia.KirimPesan(AlasanGagal(pemain, _mode, titik));
                 else if (!lagi) BatalTaruh();
             }
+        }
+
+        /// <summary>Pesan untuk pemain bila taruh gagal: aturan bangun, tempat terhalang, atau bahan kurang.</summary>
+        private string AlasanGagal(Tim pemilik, string jenis, Vector3 titik)
+        {
+            string aturan = AturanBangun.Alasan(Dunia, pemilik, jenis);
+            if (aturan != "") return aturan;
+            return TempatBoleh(pemilik, jenis, titik) ? "Bahan tidak cukup" : "Tempat terhalang";
         }
 
         private Vector3? TitikTanahDari(Vector2 layar)
@@ -244,7 +252,7 @@ namespace AsSiyadah.Markas
                 float ukuran = Data.Bangunan[_mode].Ukuran;
                 kotak.transform.localScale = new Vector3(ukuran, 2f, ukuran);
                 kotak.transform.position = _daftarPratinjau[i] + new Vector3(0f, 1f, 0f);
-                bool boleh = TempatBoleh(Dunia.Pemain, _mode, _daftarPratinjau[i]);
+                bool boleh = AturanBangun.Boleh(Dunia, Dunia.Pemain, _mode) && TempatBoleh(Dunia.Pemain, _mode, _daftarPratinjau[i]);
                 if (boleh)
                 {
                     foreach (var kv in _biayaPratinjau)

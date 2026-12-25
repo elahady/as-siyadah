@@ -9,7 +9,7 @@ using UnityEngine.AI;
 namespace AsSiyadah.Peradaban
 {
     /// <summary>
-    /// Zaman dan landmark, riset, teknologi daerah, bonus komoditas, pahlawan, dan rudal nuklir (padanan peradaban.gd).
+    /// Bangunan khas (landmark), riset, teknologi daerah, bonus komoditas, pahlawan, dan rudal nuklir (padanan peradaban.gd).
     /// Dipakai pemain (tombol di balai kota dan landmark) maupun lawan komputer lewat <see cref="IPeradaban"/>:
     /// <c>Dunia.AmbilModul("peradaban") as IPeradaban</c>. Urutan modul 50. Semua angka dan aturan sama dengan Godot.
     /// Tidak butuh modul lain: markas (<see cref="IMarkas"/>) dan tempur (<see cref="ITempur"/>) dipakai bila ada, bila tidak ada jalur cadangan seperti Godot.
@@ -52,6 +52,7 @@ namespace AsSiyadah.Peradaban
         private readonly List<Rudal> _rudal = new List<Rudal>();
         private readonly List<Bangunan> _proyek = new List<Bangunan>();        // landmark yang dibangun tanpa modul markas
         private readonly List<Bangunan> _landmarkJadi = new List<Bangunan>();
+        private readonly HashSet<(int, string)> _bonusDiberi = new HashSet<(int, string)>();   // (tim, jenis landmark) yang bonusnya sudah berlaku
         private readonly Dictionary<(int, string), double> _pecahan = new Dictionary<(int, string), double>();
         private readonly HashSet<int> _sudahAmuk = new HashSet<int>();
         private readonly Dictionary<int, float> _waktuPalapa = new Dictionary<int, float>();
@@ -93,24 +94,6 @@ namespace AsSiyadah.Peradaban
 
         // ------------------------------------------------------------------ antarmuka untuk modul lain
 
-        /// <summary>
-        /// Mulai mendirikan landmark untuk zaman berikutnya (pilihan acak, di dekat balai kota).
-        /// True bila pembangunan dimulai; zaman baru berlaku setelah landmark rampung.
-        /// </summary>
-        public bool NaikZaman(Tim tim)
-        {
-            if (tim.Zaman >= Data.Zaman.Length || LandmarkDibangun(tim)) return false;
-            var opsi = PilihanLandmark(tim);
-            Kocok(opsi);
-            foreach (var jenis in opsi)
-            {
-                if (!tim.BisaBayar(BiayaBangun(tim, jenis))) continue;
-                var titik = CariTempat(tim, jenis);
-                if (titik != null && DirikanLandmark(tim, jenis, titik.Value)) return true;
-            }
-            return false;
-        }
-
         /// <summary>Mulai riset; false bila belum waktunya, tidak mampu, atau masih meriset yang lain.</summary>
         public bool Riset(Tim tim, string nama)
         {
@@ -122,37 +105,25 @@ namespace AsSiyadah.Peradaban
         public bool BisaRiset(Tim tim, string nama)
         {
             return Data.Riset.Ada(nama) && !tim.Teknologi.Contains(nama)
-                && !_risetJalan.ContainsKey(tim.Id) && tim.Zaman >= Data.Riset[nama].Zaman
-                && AdaTempatRiset(tim);
+                && !_risetJalan.ContainsKey(tim.Id) && AdaTempatRiset(tim);
         }
 
         /// <summary>Nama riset yang sedang berjalan untuk tim itu, atau "".</summary>
         public string SedangMeriset(Tim tim) => _risetJalan.TryGetValue(tim.Id, out var r) ? r.Nama : "";
 
-        /// <summary>Landmark yang bisa dipilih untuk naik ke zaman berikutnya (daftar baru).</summary>
-        public List<string> PilihanLandmark(Tim tim)
-        {
-            var hasil = new List<string>();
-            foreach (var kunci in Data.Bangunan.Kunci)
-            {
-                var d = Data.Bangunan[kunci];
-                if (d.Landmark && d.NaikKe == tim.Zaman + 1) hasil.Add(kunci);
-            }
-            return hasil;
-        }
+        /// <summary>Tim punya bangunan khas jenis itu (yang masih dibangun ikut dihitung).</summary>
+        public bool PunyaLandmark(Tim tim, string jenis) => AturanBangun.PunyaBangunan(Dunia, tim, jenis, false);
 
-        /// <summary>Ada landmark milik tim itu untuk zaman berikutnya yang masih dibangun.</summary>
-        public bool LandmarkDibangun(Tim tim)
-        {
-            foreach (var b in Dunia.DaftarBangunan)
-                if (b.Tim == tim && b.Hidup && !b.Selesai() && Data.Bangunan[b.Jenis].NaikKe == tim.Zaman + 1)
-                    return true;
-            return false;
-        }
+        /// <summary>Banyaknya bangunan khas milik tim yang sudah rampung (0 sampai <c>Data.DaftarLandmark.Count</c>).</summary>
+        public int JumlahLandmarkJadi(Tim tim) => AturanBangun.JumlahLandmarkJadi(Dunia, tim);
 
+        /// <summary>
+        /// Dirikan bangunan khas di titik itu. False bila bukan landmark, tim sudah punya yang sama, atau bahan/tempat tidak cukup.
+        /// Bonusnya berlaku begitu rampung (<see cref="LandmarkRampung"/>); tidak ada hubungannya dengan zaman.
+        /// </summary>
         public bool DirikanLandmark(Tim tim, string jenis, Vector3 titik)
         {
-            if (!PilihanLandmark(tim).Contains(jenis) || LandmarkDibangun(tim)) return false;
+            if (!Data.Bangunan.Ada(jenis) || !Data.Bangunan[jenis].Landmark || !AturanBangun.Boleh(Dunia, tim, jenis)) return false;
             var warga = WargaTerdekat(tim, titik, 4);
             var markas = Dunia.AmbilModul("markas") as IMarkas;
             if (markas != null) return markas.Dirikan(tim, jenis, titik, warga) != null;
@@ -160,6 +131,15 @@ namespace AsSiyadah.Peradaban
             if (!tim.Bayar(BiayaBangun(tim, jenis))) return false;
             _proyek.Add(Dunia.BuatBangunan(jenis, tim, titik, false));
             return true;
+        }
+
+        /// <summary>Dirikan bangunan khas jenis itu di tempat kosong dekat balai kota (dipakai lawan komputer). False bila tak mampu atau tak ada tempat.</summary>
+        public bool BangunLandmark(Tim tim, string jenis)
+        {
+            if (!Data.Bangunan.Ada(jenis) || !Data.Bangunan[jenis].Landmark || !AturanBangun.Boleh(Dunia, tim, jenis)) return false;
+            if (!tim.BisaBayar(BiayaBangun(tim, jenis))) return false;
+            var titik = CariTempat(tim, jenis);
+            return titik != null && DirikanLandmark(tim, jenis, titik.Value);
         }
 
         public Dictionary<string, int> BiayaBangun(Tim tim, string jenis) =>
@@ -242,7 +222,7 @@ namespace AsSiyadah.Peradaban
 
         public bool BisaNuklir(Tim tim)
         {
-            return tim.Zaman >= 4 && tim.Teknologi.Contains("nuklir") && JedaNuklir(tim) <= 0f
+            return tim.Teknologi.Contains("nuklir") && JedaNuklir(tim) <= 0f
                 && tim.BisaBayar(Data.Nuklir.Biaya) && !Dunia.Berakhir;
         }
 
@@ -451,16 +431,18 @@ namespace AsSiyadah.Peradaban
             else b.Rampung += LandmarkRampung;
         }
 
+        /// <summary>
+        /// Bangunan khas rampung: bonusnya berlaku (sekali per tim per jenis; bangunan yang runtuh lalu didirikan lagi tidak melipatgandakannya).
+        /// Tidak ada naik zaman: hanya bonus dan pesan.
+        /// </summary>
         private void LandmarkRampung(Bangunan b)
         {
-            var d = Data.Bangunan[b.Jenis];
-            // Landmark kedua untuk zaman yang sama tidak memberi apa-apa.
-            if (_landmarkJadi.Contains(b) || d.NaikKe != b.Tim.Zaman + 1) return;
+            if (_landmarkJadi.Contains(b)) return;
             _landmarkJadi.Add(b);
-            b.Tim.Zaman = d.NaikKe;
-            BeriBonus(b.Tim, d.Bonus);
+            var d = Data.Bangunan[b.Jenis];
+            if (_bonusDiberi.Add((b.Tim.Id, b.Jenis))) BeriBonus(b.Tim, d.Bonus);
             b.Tim.PancarkanBerubah();
-            Dunia.KirimPesan(b.Tim.Nama + " memasuki " + Data.Zaman[b.Tim.Zaman - 1] + ".");
+            Dunia.KirimPesan(b.Tim.Nama + " mendirikan " + d.Nama + ".");
         }
 
         /// <summary>Seruduk Kebo Kicak: lebih cepat dan lebih tahan.</summary>

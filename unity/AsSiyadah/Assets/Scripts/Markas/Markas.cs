@@ -168,7 +168,7 @@ namespace AsSiyadah.Markas
 
         private Bangunan Taruh(Tim pemilik, string jenis, Vector3 titik)
         {
-            if (pemilik.Zaman < Data.Bangunan[jenis].Zaman || !TempatBoleh(pemilik, jenis, titik)) return null;
+            if (!AturanBangun.Boleh(Dunia, pemilik, jenis) || !TempatBoleh(pemilik, jenis, titik)) return null;
             if (!pemilik.Bayar(BiayaBangunan(pemilik, jenis))) return null;
             var b = Dunia.BuatBangunan(jenis, pemilik, Tempel(jenis, titik), false);
             _usir.Add(new Usiran { Alas = b.Alas(), Bingkai = 3 });
@@ -224,7 +224,7 @@ namespace AsSiyadah.Markas
             if (b == null || !b.Hidup || !b.Selesai()) return false;
             var d = Data.Unit[jenisUnit];
             var pemilik = b.Tim;
-            if (d.Asal != b.Jenis || pemilik.Zaman < d.Zaman || Antrean(b).Count >= AntreanMaks) return false;
+            if (d.Asal != b.Jenis || Antrean(b).Count >= AntreanMaks) return false;
             if (pemilik.Pop + PopAntrean(pemilik) + d.Pop > pemilik.PopBatas) return false;
             var biaya = BiayaLatih(pemilik, jenisUnit);
             if (!pemilik.Bayar(biaya)) return false;

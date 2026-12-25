@@ -16,6 +16,8 @@ namespace AsSiyadah
         public static readonly Color WarnaPemain = new Color(0.75f, 0.12f, 0.12f);
         private const int LebarPanelTombol = 130;
         private const int TinggiPanelTombol = 56;
+        private static readonly Color WarnaTombol = new Color(0.18f, 0.2f, 0.24f, 0.92f);
+        private static readonly Color WarnaTombolKhas = new Color(0.34f, 0.27f, 0.1f, 0.94f);   // kelompok "Bangunan khas"
 
         /// <summary>Pertempuran yang sedang berjalan (null di luar adegan Utama).</summary>
         public static Utama Saat { get; private set; }
@@ -221,6 +223,8 @@ namespace AsSiyadah
                 if (i >= _tombol.Count) _tombol.Add(BuatTombol(i));
                 _teksTombol[i].text = _aksi[i].Teks;
                 _tombol[i].interactable = _aksi[i].Aktif;
+                if (_tombol[i].targetGraphic is Image gambar)
+                    gambar.color = _aksi[i].Kelompok == "" ? WarnaTombol : WarnaTombolKhas;
             }
         }
 
@@ -229,7 +233,7 @@ namespace AsSiyadah
             var go = new GameObject("Tombol" + indeks, typeof(RectTransform));
             go.transform.SetParent(PanelTombol, false);
             var gambar = go.AddComponent<Image>();
-            gambar.color = new Color(0.18f, 0.2f, 0.24f, 0.92f);
+            gambar.color = WarnaTombol;
             var b = go.AddComponent<Button>();
             b.targetGraphic = gambar;
             var warna = b.colors;
@@ -243,6 +247,9 @@ namespace AsSiyadah
             var t = teksGo.AddComponent<Text>();
             t.font = UiBantu.FontBawaan;
             t.fontSize = 15;
+            t.resizeTextForBestFit = true;   // nama bangunan khas yang panjang tetap muat di tombol 130x56
+            t.resizeTextMinSize = 10;
+            t.resizeTextMaxSize = 15;
             t.alignment = TextAnchor.MiddleCenter;
             t.color = Color.white;
             t.raycastTarget = false;
