@@ -334,7 +334,7 @@ namespace AsSiyadah.Tests
         // ------------------------------------------------------------------ kerangka Jatim
 
         [UnityTest, Timeout(300000)]
-        public IEnumerator ModeJatimMembangunPetaDatarModulTanpaLawanDanBalaiDiLamongan()
+        public IEnumerator ModeJatimMembangunPetaModulTanpaLawanDanBalaiDiLamongan()
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
             _p = PermainanUji.Mulai(modeUji: false, ModeMedan.Jatim);
@@ -391,13 +391,14 @@ namespace AsSiyadah.Tests
         }
 
         [UnityTest, Timeout(300000)]
-        public IEnumerator JatimNavMeshDatarMenutupPetaDanPembaruanSebagianTidakMenghapusBagianLain()
+        public IEnumerator JatimNavMeshMenutupDaratanDanPembaruanSebagianTidakMenghapusBagianLain()
         {
             _p = PermainanUji.Mulai(modeUji: true, ModeMedan.Jatim);
             yield return null;
             var d = _p.Dunia;
-            var jauhTimur = Medan.DariPeta(new Vector2(1900f, 800f));
-            var jauhBarat = Medan.DariPeta(new Vector2(100f, 500f));
+            // Peta Jatim sungguhan (paket A): ujung barat (Pacitan) dan ujung timur (Banyuwangi) daratan.
+            var jauhTimur = Medan.Pusat("banyuwangi");
+            var jauhBarat = Medan.Pusat("pacitan");
             var path = new NavMeshPath();
             Assert.IsTrue(NavMesh.CalculatePath(jauhBarat, jauhTimur, NavMesh.AllAreas, path), "jalur lintas peta sebelum bangunan");
             Assert.AreEqual(NavMeshPathStatus.PathComplete, path.status);

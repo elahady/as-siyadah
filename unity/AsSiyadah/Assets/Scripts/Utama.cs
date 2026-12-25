@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using AsSiyadah.Inti;
 using UnityEngine;
@@ -39,6 +40,17 @@ namespace AsSiyadah
         /// <summary>Panel tombol bawah (GridLayout, tombol dari Dunia.PenyediaAksi).</summary>
         public RectTransform PanelTombol { get; private set; }
 
+        /// <summary>
+        /// Penanda adegan Jatim.unity (diatur PembuatAdegan): adegan itu memulai medan Jatim, memuatnya bertahap dengan layar muat
+        /// (bake NavMesh di utas latar). Utama yang dibuat lewat kode (uji) tidak punya penanda ini dan membangun Jatim sinkron
+        /// begitu <c>Sesi.Mode == Jatim</c>, jadi uji tidak perlu menunggu.
+        /// </summary>
+        [SerializeField] private bool _adeganJatim;
+
+        /// <summary>true selama medan Jatim sedang dimuat bertahap (layar muat tampil, dunia belum berisi).</summary>
+        public bool Memuat { get; private set; }
+
+        private LayarMuat _layarMuat;
         private readonly List<Modul> _modul = new List<Modul>();
         private readonly List<Button> _tombol = new List<Button>();
         private readonly List<Text> _teksTombol = new List<Text>();
@@ -54,6 +66,7 @@ namespace AsSiyadah
         private void Awake()
         {
             Saat = this;
+            if (_adeganJatim) Sesi.Mode = ModeMedan.Jatim;
             Bangun();
         }
 
@@ -121,6 +134,13 @@ namespace AsSiyadah
 
             BuatHud();
 
+            if (jatim && _adeganJatim && !Sesi.ModeUji)
+            {
+                StartCoroutine(BangunJatimBertahap());
+                return;
+            }
+            if (jatim) Peta.PanggangAwalSinkron();   // NavMesh Jatim siap sebelum ada unit atau bangunan
+
             if (Sesi.ModeUji)
             {
                 // Uji tahap 1: 20 unit, tanpa modul (pada Jatim: di sekitar Lamongan).
@@ -134,9 +154,32 @@ namespace AsSiyadah
         }
 
         /// <summary>
-        /// Awal permainan di medan Jatim (kerangka P0): kepemilikan wilayah, satu balai kota + 5 warga pemain di Lamongan, lalu semua
-        /// modul KECUALI <c>lawan</c> (AI penghuni hanya bertahan; paket C menambah penjaga daerah, paket A tanah dan NavMesh sungguhan).
-        /// Penghuni 37 daerah lain belum ada di P0.
+        /// Memuat medan Jatim bertahap (adegan Jatim.unity): layar muat, bake NavMesh asinkron dengan kemajuan, baru isi dunia
+        /// (<see cref="BangunJatim"/>). <see cref="Peta.Siap"/> sudah true saat <see cref="BangunJatim"/> berjalan.
+        /// </summary>
+        private IEnumerator BangunJatimBertahap()
+        {
+            Memuat = true;
+            _layarMuat = LayarMuat.Buat(transform);
+            _layarMuat.Atur(0f, "Membentuk daratan");
+            yield return null;
+            yield return Peta.PanggangAwal(p => _layarMuat.Atur(0.05f + p * 0.85f, "Memanggang jalur jalan"));
+            _layarMuat.Atur(0.92f, "Menata permukiman");
+            yield return null;
+            BangunJatim();
+            _layarMuat.Atur(1f, "Siap");
+            yield return null;
+            _layarMuat.Tutup();
+            _layarMuat = null;
+            Memuat = false;
+        }
+
+        /// <summary>
+        /// Awal permainan di medan Jatim: kepemilikan wilayah, satu balai kota + 5 warga pemain di Lamongan, lalu semua
+        /// modul KECUALI <c>lawan</c> (AI penghuni hanya bertahan). Dipanggil saat <see cref="Peta.Siap"/> sudah true (NavMesh Jatim
+        /// sudah dipanggang: bertahap di Jatim.unity, sinkron di uji). Penghuni 37 daerah lain = paket C: rintangan bangunan mereka
+        /// sebaiknya didaftarkan lewat <c>Peta.TambahRintangan</c> di dalam <c>Peta.MulaiBatch/AkhiriBatch</c> di sini; satu pembaruan
+        /// NavMesh inkremental (puluhan ms) menampung semuanya.
         /// </summary>
         private void BangunJatim()
         {
