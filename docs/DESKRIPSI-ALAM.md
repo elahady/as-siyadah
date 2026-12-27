@@ -67,6 +67,55 @@ Aturan: tampak **tegak lurus dari atas**, persegi 2048×2048, **seamless/tileabl
 
 *"Seamless tileable top-down ground texture, 8x8 meter patch, [isi], flat even lighting, no shadows, no large objects, photorealistic."*
 
+## Prompt gabungan (gambar terpisah)
+
+Untuk putaran pertama cukup satu variasi per objek; variasi lain menyusul.
+
+### A. Objek (5 gambar)
+
+```
+Generate 5 SEPARATE images, one object per image. Do not combine objects into one image or a collage. Create images 1 to 5 in order, without asking me for confirmation.
+
+RULES FOR ALL 5 IMAGES:
+- Game asset reference sheet, 16:9, two views of the same object side by side: orthographic FRONT view and 45-degree TOP view. Both views must show exactly the same object.
+- Plain white background, soft even overcast light, no hard shadows, no text, no people, no other objects.
+- Photorealistic, natural East Java landscape, muted natural colors.
+- Strong, clear silhouette readable from a distant game camera.
+- Foliage as distinct solid clumps, not thousands of separate leaves. No wire-thin parts.
+
+IMAGE 1, stone resource: a cluster of grey andesite volcanic boulders, angular and cracked, one large rock with 3 to 5 smaller ones stacked against it, flat lighter fracture faces, patches of dark moss near the base, gravel around it, small grass tufts in the gaps, one freshly quarried face, about 2.4 m wide and 1.3 m tall.
+
+IMAGE 2, teak tree: straight grey-brown furrowed trunk with at least 2 m visible, very large broad medium-green leaves, slightly open oval canopy 3 to 4 m wide, visible roots at the base, about 7 m tall.
+
+IMAGE 3, rain tree (trembesi): short thick trunk branching low, wide dense umbrella-shaped canopy about 4 m wide, about 6 m tall.
+
+IMAGE 4, coconut palm: slender curved ringed trunk, 8 to 10 thick fronds, a few coconuts, about 8 m tall.
+
+IMAGE 5, gold resource: dark brown-charcoal host rock with white quartz veins and irregular shiny warm-yellow gold veins and nuggets concentrated on the upper surfaces, a few gold flakes on the ground, no coins, no bars, no gem crystals, about 2.2 m wide and 1.2 m tall.
+```
+
+### B. Tekstur tanah (8 gambar)
+
+```
+Generate 8 SEPARATE images, one ground texture per image. Do not combine them into one image, grid or collage. Create images 1 to 8 in order, without asking me for confirmation.
+
+RULES FOR ALL 8 IMAGES:
+- Seamless tileable ground texture: left edge matches right edge, top matches bottom.
+- Square 1:1, viewed straight down, representing an 8 x 8 meter patch at the same scale in all images.
+- Flat even lighting, no shadows, no perspective, no text, no border.
+- No large objects or standout patches that would reveal repetition.
+- Photorealistic, East Java, natural muted colors with a consistent palette.
+
+IMAGE 1: lush short tropical grass, medium green (not neon), a little soil showing.
+IMAGE 2: dry grass, yellowish green with much light brown soil.
+IMAGE 3: compact reddish-brown soil with small gravel.
+IMAGE 4: rice paddy, young light-green rice plots with earthen dikes and a little water.
+IMAGE 5: fine grey-brown volcanic beach sand.
+IMAGE 6: dark grey mountain rock with cracks and volcanic ash.
+IMAGE 7: lighter compacted dirt road surface with faint wheel tracks.
+IMAGE 8: blue-green water with gentle ripples.
+```
+
 ## Setelah gambar jadi
 
 Simpan di `docs/referensi-alam/` dengan nama `batu-1.png`, `jati-1.png`, `emas-1.png`, `tanah-rumput-subur.png`, dan seterusnya. Tekstur terrain bisa langsung dipasang; objek 3D perlu dibuatkan metodenya dulu (metode yang ada sekarang khusus karakter manusia).
