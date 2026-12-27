@@ -1,54 +1,45 @@
 # Deskripsi bangunan: Balai Kota, Rumah, Tembok, Barak
 
-Disusun 27 Desember 2026 untuk pemilik, supaya gambar acuan bisa dibuat di pembuat gambar. "Headquarters" di game bernama **Balai Kota**. Ukuran alas mengikuti game (`Data.Bangunan`) dan **tidak boleh diubah**. Pembanding: warga setinggi 1,8 m.
+Disusun 27 Desember 2026 untuk pemilik, supaya gambar acuan bisa dibuat di pembuat gambar. Arah disetujui pemilik: **bangunan modern bernuansa budaya Jawa Timur** (badan beton, bata, baja, kaca; atap dan detail khas), tetap analog. "Headquarters" di game bernama **Balai Kota**. Ukuran alas mengikuti game (`Data.Bangunan`) dan **tidak boleh diubah**. Pembanding: warga setinggi 1,8 m.
 
-## Aturan umum (tempel di awal tiap permintaan)
+| Bangunan | Alas, tinggi | Berkas | Bagian modern | Nuansa budaya |
+|---|---|---|---|---|
+| Balai Kota | 6×6 m, ±7 m (tanpa bendera) | `balai-kota.png` | Kantor dua lantai beton, jendela kaca, tangga lebar | Atap joglo, pendopo depan bertiang jati, gapura bentar kecil |
+| Rumah | 3×3 m, ±3 m | `rumah.png` | Tembok bata dicat, jendela kaca nako, teras keramik, tandon air | Atap pelana genteng, lisplang berukir, pintu kayu, bangku bambu |
+| Tembok (satu ruas) | 2×2 m, lantai atas 2 m | `tembok.png` | Beton bertulang, pelat baja, lantai atas rata | Lapisan bata merah Majapahit, pilaster Surya Majapahit |
+| Barak | 5×5 m, ±3,5 m | `barak.png` | Hanggar latihan rangka baja, dinding bata dan beton, teralis | Atap limasan genteng gelap, gerbang bentar, tonggak silat, rak tombak dan perisai |
 
-- Satu bangunan di latar **putih polos**, tanpa orang, kendaraan, atau pohon.
-- **Empat gambar:** depan, samping kanan, belakang (ortografis, skala sama), dan satu tampak miring 45° dari atas-depan.
-- Cahaya lembut merata, tanpa bayangan keras.
-- Gaya **foto realistis**, arsitektur Jawa Timur masa kini versi alternatif, semua analog (tanpa antena, layar, panel surya).
-- Alas **persegi**, seluruh bangunan termasuk teras dan tangga muat di dalamnya.
-- **Warna tim:** satu bidang jelas di atap atau bubungan, ditambah bendera atau panji. Sisanya warna netral.
-- Hindari bagian setipis kawat (pagar jeruji halus, tali jemuran).
-- Resolusi lebar 2500 piksel atau lebih.
+Warna tim biru: bubungan atap (tembok: pita kain) ditambah bendera atau panji. Variasi rumah kedua menyusul bila perlu.
 
-Kalimat bahasa Inggris pembuka: *"Game building reference sheet: front, right side, back orthographic views plus one 45-degree top-front view, same scale, plain white background, photorealistic, East Javanese architecture, no people, no vehicles, no antennas, square footprint."*
+## Prompt (satu kali tempel, menghasilkan 4 gambar terpisah)
 
-## 1. Balai Kota (headquarters)
+Lampirkan `docs/referensi-karakter/referensi-warga.jpeg` sebagai contoh gaya.
 
-Alas **6×6 m**, tinggi ±7 m (belum termasuk bendera).
+```
+Generate 4 SEPARATE images, one building per image. Do not combine buildings into one image or a collage. Create image 1, then 2, 3 and 4, without asking me for confirmation.
 
-**Pendopo joglo** dua tingkat. Kaki bangunan dari batu andesit setinggi 0,5 m dengan tangga depan 3 anak. Serambi depan terbuka dengan **6 tiang kayu jati** berumpak batu dan berukir sederhana. Dinding bata plester krem, pintu ganda kayu jati tinggi, jendela berkisi kayu. Atap **joglo bersusun dari genteng tanah liat** dengan puncak tumpang curam, lis kayu berukir, bubungan berwarna tim. Dua lampu minyak di depan, satu tiang bendera di puncak.
+RULES FOR ALL 4 IMAGES:
+- 3D modeling reference sheet, 16:9, with the building name as the title.
+- Use the attached image only as a style reference for layout and rendering. Do not draw any person.
+- Four views of the same building: FRONT, RIGHT SIDE, BACK (orthographic, same scale) and a 45-degree TOP-FRONT view, each labeled.
+- All four views must show exactly the same design: same number of columns, doors and windows, same positions.
+- Plain white background, soft even light, no hard shadows, photorealistic.
+- Present-day East Javanese setting: modern construction with clear Javanese cultural character.
+- Fully analog world: no antennas, no screens, no solar panels, no air conditioner units, no electronic devices.
+- No people, no vehicles, no trees, no wire-thin parts.
+- Few, bold, chunky details that stay readable from a distant game camera.
+- Square footprint; everything, including porches, stairs and yards, fits inside it.
+- Team color is blue.
 
-*"A small Javanese joglo pendopo town hall, stone plinth with three front steps, open front veranda with six carved teak columns on stone bases, cream plastered walls, tall double teak doors, two-tier steep joglo roof with terracotta tiles, carved wooden eaves, 6x6 m footprint, 7 m tall."*
+IMAGE 1, title "BALAI KOTA": modern town hall, 6x6 m footprint, 7 m tall excluding the flag. Two-storey concrete government office with framed glass windows and wide front steps, topped by a two-tier Javanese joglo roof of terracotta tiles with a blue ridge, open front pendopo veranda with teak columns, a small split gateway (candi bentar) flanking the steps, one blue flag at the roof peak.
 
-## 2. Rumah
+IMAGE 2, title "RUMAH": modern village house, 3x3 m footprint, 3 m tall. Painted brick walls, glass louvre windows, wooden front door, small tiled porch with a bamboo bench, small water tank at the side, gabled terracotta tile roof with a blue ridge and carved wooden fascia boards, small blue pennant at the front corner.
 
-Alas **3×3 m**, tinggi ±3 m.
+IMAGE 3, title "TEMBOK": one modular defensive wall segment, 2x2 m footprint, walkable floor 2 m high. Reinforced concrete core with bolted steel plates, faced with large red Majapahit-style bricks, pilasters carved with the Surya Majapahit sun emblem, flat walkable top with 0.3 m low parapets on the front and back edges only, completely flat and plain left and right faces for seamless tiling, a thin blue cloth band on the front.
 
-**Rumah kampung** sederhana beratap pelana (limasan kecil) genteng tanah liat agak kusam. Dinding setengah bawah bata plester, setengah atas papan kayu atau anyaman bambu. Pintu kayu, dua jendela berdaun kayu, teras kecil dengan satu bangku, tempayan air di samping. Kesan: hangat dan dihuni. Minta **2 variasi** (atap dan dinding berbeda).
-
-*"A small East Javanese village house, gabled terracotta tile roof slightly weathered, lower walls plastered brick, upper walls woven bamboo, wooden door and shuttered windows, tiny porch with a bench, clay water jar, 3x3 m footprint, 3 m tall."*
-
-## 3. Tembok
-
-Satu ruas **2×2 m**, tinggi **2 m** sampai lantai atas.
-
-Ruas benteng **bata merah besar gaya Majapahit** (Trowulan) di atas pondasi batu andesit. Lantai atas **datar** karena pasukan berdiri di sana, dengan pagar rendah 0,3 m di sisi depan dan belakang saja. Sisi kiri dan kanan **rata dan polos** supaya ruas bisa disambung berderet tanpa celah. Sedikit lumut dan bata aus. Pita kain warna tim tipis menempel di dinding.
-
-*"A modular fortress wall segment, large red Majapahit-style bricks on an andesite stone base, flat walkable top with low parapets on front and back only, completely flat left and right faces for seamless tiling, slightly mossy and worn, 2x2 m footprint, 2 m tall."*
-
-Menyusul bila perlu: ruas sudut dan gerbang.
-
-## 4. Barak
-
-Alas **5×5 m**, tinggi ±3,5 m.
-
-**Barak latihan** memanjang beratap limasan genteng gelap, rangka kayu besar dengan dinding papan, bawahnya batu. Pintu lebar di tengah, jendela berjeruji kayu tebal. Halaman depan (masih di dalam alas) berisi **rak tombak dan perisai**, **tonggak latihan silat** dari kayu berlilit ijuk, karung pasir, dan peti perlengkapan. Panji warna tim di sudut depan. Kesan: disiplin dan militer, jelas beda dari rumah.
-
-*"A Javanese military barracks and training hall, long dark-tiled hip roof, heavy timber frame with plank walls on a stone base, wide central door, small front training yard with spear and shield racks, wooden silat training posts, sandbags and supply crates, 5x5 m footprint, 3.5 m tall."*
+IMAGE 4, title "BARAK": modern military barracks and training hall, 5x5 m footprint, 3.5 m tall, clearly different from a house. Steel-frame training hangar with brick and concrete walls, wide central door, barred windows, long dark-tiled limasan hip roof with a blue ridge, split gateway (candi bentar) at the front, small training yard with spear and shield racks, wooden silat training posts, sandbags and supply crates, blue banner at a front corner.
+```
 
 ## Setelah gambar jadi
 
-Simpan di `docs/referensi-bangunan/` dengan nama `balai-kota.png`, `rumah-1.png`, `tembok.png`, `barak.png`. Metode membuat model 3D bangunan belum ada; perlu dibakukan dulu dari gambar pertama.
+Simpan di `docs/referensi-bangunan/` dengan nama berkas di tabel. Periksa keempat tampak tiap gambar menunjukkan rancangan yang sama. Metode membuat model 3D bangunan belum ada; perlu dibakukan dulu dari gambar pertama.
