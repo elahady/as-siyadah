@@ -18,7 +18,7 @@ namespace AsSiyadah.Tampilan
             public Transform Badan, KakiK, KakiN, LenganK, LenganN, Karung, Laras, RodaK, RodaN;
             public string Gaya = "tebas";
             public float SudutK, SudutN;
-            public float Fase, Gerak, Serang, SiapLama, KenaLama = -1f;
+            public float LajuHalus, Fase, Gerak, Serang, SiapLama, KenaLama = -1f;
             public Vector3 PosLama;
             public bool PosAda;
             public float Kerja;

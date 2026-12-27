@@ -57,6 +57,15 @@ namespace AsSiyadah.Inti
             }
         }
 
+        /// <summary>Game tetap berjalan saat jendela lain aktif; VSync mencegah gambar robek dan tersendat.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void AturBingkai()
+        {
+            if (Application.isBatchMode) return;   // benchmark dan uji tidak dibatasi
+            Application.runInBackground = true;
+            QualitySettings.vSyncCount = 1;
+        }
+
         private void Update()
         {
             var k = Keyboard.current;

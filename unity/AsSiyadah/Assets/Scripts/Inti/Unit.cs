@@ -190,18 +190,6 @@ namespace AsSiyadah.Inti
                 // Berhenti bila sampai, atau terhalang teman di dekat tujuan.
                 if (sisa <= JarakSampai || _lamaDiam > BatasDiam || (_lamaMacet > BatasMacet && sisa < 1.5f))
                     Berhenti();
-                else
-                {
-                    var v = _agen.velocity;
-                    v.y = 0f;
-                    if (v.sqrMagnitude > 0.0025f)
-                    {
-                        float sudut = Mathf.Atan2(v.x, v.z) * Mathf.Rad2Deg;
-                        var rot = transform.eulerAngles;
-                        rot.y = Mathf.LerpAngle(rot.y, sudut, 0.25f);
-                        transform.eulerAngles = new Vector3(0f, rot.y, 0f);
-                    }
-                }
             }
             else if (_adaPosTinggal)
             {
@@ -212,6 +200,18 @@ namespace AsSiyadah.Inti
                 }
                 else _lamaTergeser = 0f;
             }
+        }
+
+        /// <summary>Badan diputar tiap bingkai gambar (bukan 60 Hz) supaya belokan halus di monitor cepat.</summary>
+        private void Update()
+        {
+            if (!Berjalan || !Hidup || DiAtas != null || _agen == null) return;
+            var v = _agen.velocity;
+            v.y = 0f;
+            if (v.sqrMagnitude <= 0.0025f) return;
+            float sudut = Mathf.Atan2(v.x, v.z) * Mathf.Rad2Deg;
+            float porsi = 1f - Mathf.Pow(0.75f, Time.deltaTime * 60f);   // setara 0,25 per 1/60 detik
+            transform.rotation = Quaternion.Euler(0f, Mathf.LerpAngle(transform.eulerAngles.y, sudut, porsi), 0f);
         }
 
         /// <summary>Setelah navmesh dipanggang ulang: unit yang terjebak di dalam rintangan baru dipindahkan ke titik jalan terdekat.</summary>

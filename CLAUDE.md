@@ -57,6 +57,8 @@ UI selesai digabung. Sisa UI (dari `docs/status-unity/integrasi-ui.md`): dua lap
 
 **27 Desember 2026:** `.exe` dibangun ulang dari `1211530` (sudah memuat medan Jatim, UI baru, Warga dan Roziq), build sukses; belum dimainkan dengan tangan. Kalimat "`.exe` terakhir dibangun sebelum medan/UI baru" di bawah sudah tidak berlaku.
 
+**27 Desember 2026 (PC rumah), umpan balik pemilik setelah mencoba:** (1) warga kini punya klip `Kerja` dengan beliung (batu, emas) dan kapak (kayu, bangun), renderer terpisah yang hanya aktif saat bekerja (`PengendaliAnimasi.SetKerja`; `warga-ringan` belum punya klip ini, tidak dipakai game); (2) `runInBackground` hidup, VSync hidup, putaran badan per bingkai, laju animasi dihaluskan; (3) deskripsi gambar acuan di `docs/DESKRIPSI-ALAM.md` dan `docs/DESKRIPSI-BANGUNAN.md`, **menunggu gambar dari pemilik**. Uji penuh EditMode 156 lulus, PlayMode 405 lulus (+1 uji kerja), 0 gagal. **Belum dinilai pemilik** di game.
+
 *Lain-lain:* menu jeda (Menu, Esc, F10: Lanjut, Layar penuh, Keluar) sudah di `main` (`Inti/MenuJeda.cs`). `.exe` terakhir dibangun sebelum medan/UI baru (build skrip-saja tidak menulis ulang stub `AsSiyadah.exe`; cek `AsSiyadah_Data/Managed/AsSiyadah.dll`). Belum disetujui pemilik: MSAA 4x + SMAA. Konfirmasi layar penuh `.exe` di monitor 2560x1080 sudah tampak benar di tangkapan layar pemilik. Worktree agen ada di `C:\w\*` hanya di PC ini (akun/PC lain: `git fetch` lalu `git worktree add C:/w/<nama> <cabang>`); `C:\w` boleh dihapus pemilik dengan `git worktree remove`. `.meta` liar `Assets/Models/*` dan `Assets/Settings/UniversalRenderPipelineGlobalSettings.asset` yang berubah sendiri jangan di-commit.
 
 PC kantor: RTX 3050, i5-12400F, RAM 48 GB, Windows 10 64-bit, Godot 4.8 (winget). Di rumah RTX 3060.

@@ -23,6 +23,9 @@ namespace AsSiyadah.Tampilan
             }
             w.PosLama = pos;
             w.PosAda = true;
+            // Laju dihaluskan supaya animasi jalan tidak terputus sesaat saat unit saling menghindar.
+            w.LajuHalus = Mathf.Lerp(w.LajuHalus, laju, 1f - Mathf.Exp(-delta * 14f));
+            laju = w.LajuHalus;
             bool jalan = laju > 0.7f;
             w.Gerak = Mathf.MoveTowards(w.Gerak, jalan ? 1f : 0f, delta * 8f);
             if (jalan) w.Fase += Mathf.Min(laju, 8f) * delta * 2.1f;
@@ -55,8 +58,20 @@ namespace AsSiyadah.Tampilan
             if (w.Anim != null) w.Anim.SetLaju(jalan ? laju : 0f);
             if (w.Prefab)
             {
-                // Model Blender belum punya klip bekerja (hanya Diam, Jalan, Serang, Mati): bunyi dan serpih tetap mengikuti irama ayunan.
-                if (kerja && w.Serang <= 0f) MajuKerja(w, u, delta);
+                // Klip Kerja baru dimiliki warga; bunyi dan serpih mengikuti irama ayunannya.
+                bool ayunKerja = kerja && w.Serang <= 0f;
+                {
+                    var bahan = ayunKerja && macam == TugasInfo.Macam.Kumpul ? TugasInfo.Bahan(u.Tugas) : "";
+                    bool beliung = bahan == "batu" || bahan == "emas" || bahan == "uranium" || bahan == "minyak";
+                    bool kapak = bahan == "kayu" || (ayunKerja && macam == TugasInfo.Macam.Bangun);
+                    (w.Anim as PengendaliAnimasi)?.SetKerja(ayunKerja, beliung, kapak);
+                }
+                if (ayunKerja) MajuKerja(w, u, delta);
+                else
+                {
+                    w.Kerja = 0f;   // ayunan berikutnya mulai dari awal, seirama dengan klip
+                    w.KerjaN = 0;
+                }
                 return;
             }
 

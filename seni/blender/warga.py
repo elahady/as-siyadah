@@ -368,6 +368,30 @@ print("TITIK z_helm=%.3f z_ransel=%.3f y_ransel=%.3f" % (z_helm, z_ransel, y_ran
 kotak("HelmGarisTim", (0, 0.02, z_helm - 0.006), (0.05, 0.22, 0.014), TIM, lebar=0.004)
 kotak("RanselPelatTim", (0, y_ransel, z_ransel - 0.004), (0.18, 0.12, 0.014), TIM, lebar=0.004)
 
+# Alat kerja di tangan kanan (renderer terpisah; game menampilkannya hanya saat bekerja). Gagang menunjuk depan-bawah.
+KAYU = mat("Gagang", (0.23, 0.12, 0.05), 0.8)
+BAJA = mat("Baja", (0.16, 0.17, 0.19), 0.45, 0.6)
+GENGGAM = Vector((0.41, 0.07, 0.80))
+ARAH = Vector((0.0, math.cos(math.radians(30)), -math.sin(math.radians(30))))
+
+
+def alat(nama, kepala):
+    bagian = [kotak(nama, GENGGAM + ARAH * 0.20, (0.035, 0.56, 0.035), KAYU, rot=(-30, 0, 0))]
+    for i, (jarak, geser_, ukuran, sudut) in enumerate(kepala):
+        tegak = Vector((0.0, math.sin(math.radians(30)), math.cos(math.radians(30))))
+        bagian.append(kotak(nama + str(i), GENGGAM + ARAH * jarak + tegak * geser_, ukuran, BAJA, rot=(sudut, 0, 0)))
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in bagian:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = bagian[0]
+    bpy.ops.object.join()
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+
+
+alat("Beliung", [(0.46, 0.0, (0.05, 0.07, 0.11), -30), (0.445, 0.12, (0.035, 0.045, 0.15), -45),
+                 (0.445, -0.12, (0.035, 0.045, 0.15), -15)])
+alat("Kapak", [(0.45, -0.07, (0.03, 0.12, 0.17), -30)])
+
 # ================================================================== 4. rangka dan animasi
 if bpy.context.object and bpy.context.object.mode != "OBJECT":
     bpy.ops.object.mode_set(mode="OBJECT")
@@ -454,7 +478,7 @@ for o in list(bpy.data.objects):
     if o.type != "MESH" or o == badan:
         continue
     n = o.name
-    t = "Kepala" if n.startswith("Helm") else "Dada"
+    t = "Kepala" if n.startswith("Helm") else "Tangan_K" if n in ("Beliung", "Kapak") else "Dada"
     vg = o.vertex_groups.new(name=t)
     vg.add([v.index for v in o.data.vertices], 1.0, "REPLACE")
     md = o.modifiers.new("Rangka", "ARMATURE")
@@ -538,6 +562,17 @@ for fr, (putar_b, sentak, bungkuk, tekuk) in {1: (0, 0, 0, 0), 5: (-12, 0, 4, 14
                "LenganBawah_K": [(X, tekuk)], "LenganBawah_N": [(X, tekuk * 0.9)],
                "Paha_K": [(X, 10 if putar_b else 0)], "Paha_N": [(X, -12 if putar_b else 0)],
                "Panggul": [("geser", (0, -0.01 * sentak / 6.0, 0))]})
+
+aksi_baru("Kerja-loop")
+# Ayunan kerja 33 bingkai (1,375 s, sama dengan irama bunyi di game); hantaman di bingkai 17.
+# (lengan atas, lengan bawah, bungkuk perut; positif = ke depan untuk lengan, negatif = membungkuk untuk badan)
+for fr, (atas, bawah, bungkuk) in {1: (30, 35, -8), 9: (68, 62, 2), 13: (72, 66, 4), 17: (22, 12, -26),
+                                   21: (26, 18, -22), 34: (30, 35, -8)}.items():
+    kunci(fr, {"Perut": [(X, bungkuk)], "Dada": [(X, bungkuk * 0.4)], "Kepala": [(X, -bungkuk * 0.6)],
+               "LenganAtas_K": [(X, atas)], "LenganBawah_K": [(X, bawah)],
+               "LenganAtas_N": [(X, atas * 0.6)], "LenganBawah_N": [(X, bawah * 0.7)],
+               "Paha_K": [(X, 8)], "Betis_K": [(X, -12)], "Paha_N": [(X, -10)], "Betis_N": [(X, -6)],
+               "Panggul": [("geser", (0, 0, -0.02))]})
 
 aksi_baru("Mati")
 # Roboh ke depan memutar badan -90 derajat pada kaki: bagian depan (+Y, dada setebal ±0,15 m) jadi bawah. Nilai lama -0,2

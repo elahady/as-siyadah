@@ -63,6 +63,27 @@ namespace AsSiyadah.Tests.Warga.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Kerja_MengayunDenganAlat_LaluDiam()
+        {
+            var go = Buat();
+            var pa = go.GetComponent<PengendaliAnimasi>();
+            var an = go.GetComponent<Animator>();
+            var beliung = go.transform.Find("Beliung").gameObject;
+            var kapak = go.transform.Find("Kapak").gameObject;
+            yield return null; yield return null;
+            pa.SetKerja(true, true, false);
+            yield return new WaitForSeconds(0.4f);
+            Assert.IsTrue(Di(an, "Kerja"), "harus mengayun");
+            Assert.IsTrue(beliung.activeSelf, "beliung tampak saat menambang");
+            Assert.IsFalse(kapak.activeSelf);
+            pa.SetKerja(false);
+            yield return new WaitForSeconds(0.4f);
+            Assert.IsTrue(Di(an, "Diam"), "selesai kerja kembali Diam");
+            Assert.IsFalse(beliung.activeSelf);
+            Object.Destroy(go);
+        }
+
+        [UnityTest]
         public IEnumerator Serang_SelesaiLaluKembaliKeDiam()
         {
             var go = Buat();

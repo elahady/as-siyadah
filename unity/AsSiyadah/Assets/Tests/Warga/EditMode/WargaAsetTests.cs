@@ -161,7 +161,13 @@ namespace AsSiyadah.Tests.Warga.EditMode
             Assert.That(sp, Is.InRange(8000, 16000), "model penuh ±13,6 ribu segitiga, ada " + sp);
             Assert.That(sr, Is.InRange(2500, 7000), "model ringan ±4,8 ribu segitiga, ada " + sr);
             Assert.Less(sr, sp);
-            Assert.LessOrEqual(penuh.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length, 4, "renderer model penuh");
+            Assert.LessOrEqual(penuh.GetComponentsInChildren<SkinnedMeshRenderer>().Length, 4, "renderer model penuh yang selalu tampak");
+            foreach (var alat in new[] { "Beliung", "Kapak" })
+            {
+                var t = penuh.transform.Find(alat);
+                Assert.IsNotNull(t, "alat kerja " + alat + " tidak ada");
+                Assert.IsFalse(t.gameObject.activeSelf, alat + " tersembunyi sampai warga bekerja");
+            }
             Assert.AreEqual(1, ringan.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length, "model ringan satu renderer");
         }
 

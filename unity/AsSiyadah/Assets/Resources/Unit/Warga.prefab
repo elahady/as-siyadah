@@ -76,12 +76,44 @@ PrefabInstance:
       propertyPath: m_Name
       value: Warga
       objectReference: {fileID: 0}
+    - target: {fileID: 925173567666636769, guid: 485abab9e2e27594eb26927a04c32369, type: 3}
+      propertyPath: m_LightProbeUsage
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 925173567666636769, guid: 485abab9e2e27594eb26927a04c32369, type: 3}
+      propertyPath: m_ReflectionProbeUsage
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 925173567666636769, guid: 485abab9e2e27594eb26927a04c32369, type: 3}
+      propertyPath: m_SkinnedMotionVectors
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3725109519139057889, guid: 485abab9e2e27594eb26927a04c32369, type: 3}
+      propertyPath: m_LightProbeUsage
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3725109519139057889, guid: 485abab9e2e27594eb26927a04c32369, type: 3}
+      propertyPath: m_ReflectionProbeUsage
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3725109519139057889, guid: 485abab9e2e27594eb26927a04c32369, type: 3}
+      propertyPath: m_SkinnedMotionVectors
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 5866666021909216657, guid: 485abab9e2e27594eb26927a04c32369, type: 3}
       propertyPath: m_Controller
       value: 
       objectReference: {fileID: 9100000, guid: 5ab0bdac91a484349824ffd45647beed, type: 2}
     - target: {fileID: 5866666021909216657, guid: 485abab9e2e27594eb26927a04c32369, type: 3}
       propertyPath: m_CullingMode
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6083741163491522590, guid: 485abab9e2e27594eb26927a04c32369, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7128916080517906822, guid: 485abab9e2e27594eb26927a04c32369, type: 3}
+      propertyPath: m_IsActive
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8953022905080400492, guid: 485abab9e2e27594eb26927a04c32369, type: 3}

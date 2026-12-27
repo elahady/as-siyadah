@@ -100,6 +100,7 @@ namespace AsSiyadah.Tampilan
             ("Rangka|Jalan-loop", "Jalan", true, 1),
             ("Rangka|Serang", "Serang", false, 0),
             ("Rangka|Mati", "Mati", false, 0),
+            ("Rangka|Kerja-loop", "Kerja", true, 1),   // hanya warga
         };
 
         /// <summary>Model ringan prajurit (hasil Blender --segiempat 2400 --gabung): satu mesh, dua submesh, ±4,8 ribu segitiga.</summary>
@@ -268,7 +269,11 @@ namespace AsSiyadah.Tampilan
             {
                 ModelImporterClipAnimation sumber = null;
                 foreach (var d in bawaan) if (d.takeName == k.take) sumber = d;
-                if (sumber == null) { log.AppendLine("PERINGATAN: take tidak ditemukan: " + k.take); continue; }
+                if (sumber == null)
+                {
+                    if (k.nama != "Kerja") log.AppendLine("PERINGATAN: take tidak ditemukan: " + k.take);
+                    continue;
+                }
                 sumber.name = k.nama;
                 sumber.loopTime = k.ulang;
                 sumber.loopPose = false;
@@ -343,6 +348,18 @@ namespace AsSiyadah.Tampilan
             var s2 = T(serang, diam, true, 1f, campur);
             s2.AddCondition(AnimatorConditionMode.Less, ambang, "Laju");
 
+            // Kerja (menambang, menebang, membangun): masuk dari Diam, keluar bila selesai atau mulai berjalan.
+            if (klip.TryGetValue("Kerja", out var klipKerja))
+            {
+                c.AddParameter("Kerja", AnimatorControllerParameterType.Bool);
+                var kerja = sm.AddState("Kerja", new Vector3(260, 120));
+                kerja.motion = klipKerja;
+                kerja.writeDefaultValues = false;
+                T(diam, kerja, false, 0, campur).AddCondition(AnimatorConditionMode.If, 0, "Kerja");
+                T(kerja, jalan, false, 0, campur).AddCondition(AnimatorConditionMode.Greater, ambang, "Laju");
+                T(kerja, diam, false, 0, campur).AddCondition(AnimatorConditionMode.IfNot, 0, "Kerja");
+            }
+
             var tm = sm.AddAnyStateTransition(mati);
             tm.hasExitTime = false; tm.hasFixedDuration = true; tm.duration = campur; tm.canTransitionToSelf = false;
             tm.AddCondition(AnimatorConditionMode.If, 0, "Mati");
@@ -379,6 +396,8 @@ namespace AsSiyadah.Tampilan
                 r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
                 r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
             }
+            foreach (var t in go.GetComponentsInChildren<Transform>(true))
+                if (t.name == "Beliung" || t.name == "Kapak") t.gameObject.SetActive(false);
             PrefabUtility.SaveAsPrefabAsset(go, j.PathPrefab);
             Object.DestroyImmediate(go);
             log.AppendLine("Prefab: " + j.PathPrefab);

@@ -63,6 +63,8 @@ namespace AsSiyadah.Ekonomi
             else if (Geo.JarakDatar(u.transform.position, Sumber.transform.position) <= Sumber.Radius + JarakAmbil)
             {
                 Tiba(u);
+                var hadap = Geo.Datar(Sumber.transform.position - u.transform.position);
+                if (hadap.sqrMagnitude > 0.01f) u.transform.rotation = Quaternion.LookRotation(new Vector3(hadap.x, 0f, hadap.z));
                 _porsi += (double)Laju * u.Tim.Kali(KunciPengubah.Kumpul) * delta;
                 int n = Mathf.Min((int)_porsi, MuatanMaks - Muatan);
                 if (n > 0)

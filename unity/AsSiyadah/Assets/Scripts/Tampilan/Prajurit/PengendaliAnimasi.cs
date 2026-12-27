@@ -29,7 +29,11 @@ namespace AsSiyadah.Tampilan
         static readonly int pKecJalan = Animator.StringToHash("KecepatanJalan");
         static readonly int pKecSerang = Animator.StringToHash("KecepatanSerang");
 
+        static readonly int pKerja = Animator.StringToHash("Kerja");
+
         Animator animator;
+        GameObject beliung, kapak;
+        bool punyaKerja;
         float panjangKlipSerang = LamaSerang;
         bool mati;
 
@@ -40,6 +44,12 @@ namespace AsSiyadah.Tampilan
         {
             animator = GetComponent<Animator>();
             CariPanjangKlipSerang();
+            foreach (var p in animator.parameters) if (p.nameHash == pKerja) punyaKerja = true;
+            foreach (var t in GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "Beliung") beliung = t.gameObject;
+                else if (t.name == "Kapak") kapak = t.gameObject;
+            }
             animator.SetFloat(pKecSerang, panjangKlipSerang / LamaSerang);
             animator.SetFloat(pKecJalan, 1f);
         }
@@ -66,6 +76,15 @@ namespace AsSiyadah.Tampilan
             animator.SetFloat(pKecJalan, Mathf.Clamp(laju / LajuAcuanJalan, KecepatanJalanMin, KecepatanJalanMaks));
         }
 
+        /// <summary>Ayunan kerja berulang; alat di tangan hanya tampak selagi bekerja.</summary>
+        public void SetKerja(bool kerja, bool pakaiBeliung = false, bool pakaiKapak = false)
+        {
+            kerja &= !mati;
+            if (punyaKerja) animator.SetBool(pKerja, kerja);
+            if (beliung != null && beliung.activeSelf != (kerja && pakaiBeliung)) beliung.SetActive(kerja && pakaiBeliung);
+            if (kapak != null && kapak.activeSelf != (kerja && pakaiKapak)) kapak.SetActive(kerja && pakaiKapak);
+        }
+
         /// <summary>Mainkan ayunan serang selama LamaSerang (0,42 s); memulai ulang bila dipanggil lagi.</summary>
         public void Serang() { Serang(LamaSerang); }
 
@@ -82,6 +101,7 @@ namespace AsSiyadah.Tampilan
         public void Mati()
         {
             if (mati) return;
+            SetKerja(false);
             mati = true;
             animator.ResetTrigger(pSerang);
             animator.SetTrigger(pMati);
