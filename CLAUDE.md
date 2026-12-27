@@ -55,6 +55,8 @@ Urutan gabung ke `main`: A -> C -> E -> B -> G -> F (P0 dan D sudah). Tiap gabun
 
 UI selesai digabung. Sisa UI (dari `docs/status-unity/integrasi-ui.md`): dua lapisan gaya belum disatukan (`GayaLayar` milik UI-2 untuk dialog/kampanye, `GayaFuturistik` milik UI-1 untuk HUD/menu jeda); selisih terhadap referensi (kaca bilah dan panel kurang tegas, tanpa ornamen tepi, bilah atas kosong di tengah pada 2560x1080, huruf kartu bangun mengecil sampai 8 pt pada 1000x640, dialog tanpa blur latar); peta kampanye belum ditangkap pada 1000x640. Tangkapan layar di `docs/grafis/integrasi-ui-*.png`. Teks layar akhir kini berlabel huruf besar (WAKTU, UNIT HILANG, DAERAH DIKUASAI).
 
+**27 Desember 2026:** `.exe` dibangun ulang dari `1211530` (sudah memuat medan Jatim, UI baru, Warga dan Roziq), build sukses; belum dimainkan dengan tangan. Kalimat "`.exe` terakhir dibangun sebelum medan/UI baru" di bawah sudah tidak berlaku.
+
 *Lain-lain:* menu jeda (Menu, Esc, F10: Lanjut, Layar penuh, Keluar) sudah di `main` (`Inti/MenuJeda.cs`). `.exe` terakhir dibangun sebelum medan/UI baru (build skrip-saja tidak menulis ulang stub `AsSiyadah.exe`; cek `AsSiyadah_Data/Managed/AsSiyadah.dll`). Belum disetujui pemilik: MSAA 4x + SMAA. Konfirmasi layar penuh `.exe` di monitor 2560x1080 sudah tampak benar di tangkapan layar pemilik. Worktree agen ada di `C:\w\*` hanya di PC ini (akun/PC lain: `git fetch` lalu `git worktree add C:/w/<nama> <cabang>`); `C:\w` boleh dihapus pemilik dengan `git worktree remove`. `.meta` liar `Assets/Models/*` dan `Assets/Settings/UniversalRenderPipelineGlobalSettings.asset` yang berubah sendiri jangan di-commit.
 
 PC kantor: RTX 3050, i5-12400F, RAM 48 GB, Windows 10 64-bit, Godot 4.8 (winget). Di rumah RTX 3060.
